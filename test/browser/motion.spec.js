@@ -23,11 +23,32 @@ test.describe('moving between pages', () => {
         await expect.poll(() => played(page)).toBe(true);
         // Named, so it moves rather than fading: one highlight, and the bar it's in
         const names = await page.evaluate(() => [...document.querySelectorAll('*')]
-            .filter(el => el.checkVisibility() && getComputedStyle(el).viewTransitionName !== 'none')
-            .map(el => getComputedStyle(el).viewTransitionName));
-        expect(names.sort()).toEqual(expect.arrayContaining(['nav-current']));
+            .filter(el => el.checkVisibility())
+            .flatMap(el => [getComputedStyle(el).viewTransitionName, getComputedStyle(el, '::before').viewTransitionName])
+            .filter(name => name !== 'none'));
         expect(names.filter(name => name === 'nav-current')).toHaveLength(1);
         expect(names.some(name => name === 'bottom-nav' || name === 'side-nav')).toBe(true);
+    });
+
+    // The highlight is a layer of its own (the tab's ::before), so no icon or
+    // label slides in it, and it only moves: a resize can't be played off the
+    // page's main thread, so on a busy phone the highlight stood still while
+    // the icons turned, then slid (29 November 2026)
+    test('the highlight slides on its own, and only moves', async ({ page }) => {
+        await page.addInitScript(() => addEventListener('pagereveal', e => {
+            e.viewTransition?.ready.then(() => {
+                window.__slide = document.getAnimations().find(a => a.effect?.pseudoElement === '::view-transition-group(nav-current)');
+            }, () => {});
+        }));
+        await page.goto('/subway');
+        await page.locator('nav:visible a[data-tool="buses"]').click();
+        await expect(page).toHaveURL(/\/buses$/);
+        const tab = page.locator('nav:visible a[aria-current="page"]');
+        expect(await tab.evaluate(el => [getComputedStyle(el).viewTransitionName, getComputedStyle(el, '::before').viewTransitionName]))
+            .toEqual(['none', 'nav-current']);
+        // What the slide changes, once the script in <head> has had it
+        await expect.poll(() => page.evaluate(() => window.__slide && [...new Set(window.__slide.effect.getKeyframes().flatMap(Object.keys))]
+            .filter(key => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)))).toEqual(['transform']);
     });
 
     test.describe('with reduced motion', () => {
@@ -42,6 +63,20 @@ test.describe('moving between pages', () => {
             expect(await played(page)).toBe(false);
         });
     });
+});
+
+// On a phone a tap leaves the tab "hovered": no grey box there for the new
+// page's highlight to slide onto. A mouse still gets one
+test('a tab hovered: a grey box with a mouse, none on a phone', async ({ page }, { project }) => {
+    await page.goto('/subway');
+    const tab = page.locator('nav:visible a[data-tool="buses"]');
+    await tab.hover();
+    const box = () => tab.evaluate(el => ({
+        background: getComputedStyle(el).backgroundColor,
+        fading: el.getAnimations().some(a => a.transitionProperty === 'background-color'),
+    }));
+    if (project.name === 'desktop') await expect.poll(async () => (await box()).background).not.toBe('rgba(0, 0, 0, 0)');
+    else expect(await box()).toEqual({ background: 'rgba(0, 0, 0, 0)', fading: false });
 });
 
 // Decision 82's times: a minute counted down rolls up (and grows once as it

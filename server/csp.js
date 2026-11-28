@@ -7,9 +7,10 @@ import { createHash } from 'crypto';
 //   inlineScripts(html)                 → the text of each inline script the browser would run
 //   contentSecurityPolicy({ scripts, ads }) → the header's value
 //
-// - Scripts: our own files, and the inline ones by hash (the language
-//   redirect and the import map; pages are rendered once, so hashes fit
-//   better than per-request nonces).
+// - Scripts: our own files, and the inline ones by hash (the colour mode and
+//   moving between pages, before the first paint; the language redirect; the
+//   import map; pages are rendered once, so hashes fit better than
+//   per-request nonces).
 // - Styles: our own files and inline style="" attributes. Our pages have
 //   none (csp.test.js), but AdSense needs them; without ads 'unsafe-inline'
 //   could go (item 8 on the roadmap).

@@ -41,7 +41,13 @@ For all of them:
 - Each step's tests check it plays, and that it doesn't with reduced
   motion (`test/browser/motion.spec.js`).
 - A transition between pages cut short by the next page rejects its
-  promises; `shell.js` catches them, as they're nothing to report.
+  promises; a script in `<head>` catches them, as they're nothing to
+  report. It's there before the transition starts, which is mostly before
+  the page's own scripts run (`public/js/core/page-transition.js`).
+- The tab's highlight slides alone and only moves (29 November 2026): in
+  the browser's own slide the icons slid inside it, and its resize kept it
+  on the page's main thread, so on a busy phone the icon changed first and
+  the highlight followed.
 
 ## Look again when
 
