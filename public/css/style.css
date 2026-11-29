@@ -369,6 +369,9 @@ body {
 
 .nav-btn {
     flex: 1;
+    /* Holds the current tab's highlight (::before) under the icon and label */
+    position: relative;
+    isolation: isolate;
     /* var(--bs-secondary-color) meets WCAG AA against var(--bs-tertiary-bg) */
     color: var(--bs-secondary-color);
     text-decoration: none;
@@ -376,20 +379,37 @@ body {
     transition: color 0.15s, background-color 0.15s;
 }
 
-.nav-btn:hover {
-    color: var(--bs-body-color);
-    background-color: var(--bs-secondary-bg);
+/* Only where there's a pointer: on a phone a tap leaves the tab "hovered",
+   a grey box the new page's highlight would slide onto */
+@media (hover: hover) {
+    .nav-btn:hover {
+        color: var(--bs-body-color);
+        background-color: var(--bs-secondary-bg);
+    }
 }
 
 .nav-btn.active {
     color: var(--bs-primary);
+    background-color: transparent;
+    border-color: transparent;
+}
+
+/* The current tab's highlight, a layer of its own so that moving between
+   pages slides it alone, the icons and labels staying in the bar */
+.nav-btn.active::before {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--bs-btn-border-width));
+    z-index: -1;
+    border: var(--bs-btn-border-width) solid;
+    border-radius: inherit;
     background-color: rgba(var(--bs-primary-rgb), 0.1);
 }
 
 /* Moving between pages (decision 82): the page cross-fades, the current
-   tab's highlight slides to the new one, the bars stay where they are. Only
-   when the phone hasn't asked for less motion; a browser without it just
-   switches pages, as before */
+   tab's highlight slides to the new one, the bars stay where they are and
+   their icons turn as it passes. Only when the phone hasn't asked for less
+   motion; a browser without it just switches pages, as before */
 @media (prefers-reduced-motion: no-preference) {
     @view-transition {
         navigation: auto;
@@ -403,7 +423,7 @@ body {
         view-transition-name: side-nav;
     }
 
-    .nav-btn.active {
+    .nav-btn.active::before {
         view-transition-name: nav-current;
     }
 

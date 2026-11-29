@@ -444,7 +444,11 @@ the change.
 - **Moving between pages**: the page cross-fades and the current tab's
   highlight slides to the new one, a quarter of a second; the bottom bar
   and the sidebar stay put (`@view-transition` in `style.css`). The
-  station editor has none.
+  highlight is a layer of its own (the tab's `::before`): it slides alone,
+  the icons and labels staying in the bar and turning as it passes, and it
+  only moves, never resizes, so a phone plays it smoothly while the new
+  page starts (`public/js/core/page-transition.js`, in `<head>`). On a
+  phone a tapped tab gets no grey hover box. The station editor has none.
 - **Times**: a badge whose minute is counted down rolls the new number up
   (a third of a second), and one turning due grows once; a bus time a
   fresh answer from OASA changed gets one ring in the press colour, on the

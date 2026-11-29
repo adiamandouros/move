@@ -775,10 +775,11 @@ without its details. Look things up by an address's part with
 `server/security.js` adds the security headers to every response, including
 the Content-Security-Policy from `server/csp.js`
 ([decision 15](docs/decisions/0015-content-security-policy.md)). The policy is built at
-startup from the inline scripts the pages really have (two: the language
-redirect, the same on every page, and the import map), allowed by hash; so
-don't add inline scripts or `onclick="…"` attributes: put code in a file
-(`csp.test.js` fails otherwise). AdSense's hosts are added only when
+startup from the inline scripts the pages really have (four, the same on
+every page: the colour mode and moving between pages, which must be there
+before the page is first drawn, the language redirect, and the import map),
+allowed by hash; so don't add inline scripts or `onclick="…"` attributes:
+put code in a file (`csp.test.js` fails otherwise). AdSense's hosts are added only when
 `ADSENSE_CLIENT` is set. `CSP_MODE` in `.env` chooses `report-only` (the
 default for now: browsers report, nothing is blocked) or
 `enforce`; reports go to `/api/csp-report` (`server/csp-reports.js`) and

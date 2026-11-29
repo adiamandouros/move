@@ -23,6 +23,10 @@ Content-Security-Policy allows (server/csp.js). --}}
     (/js/core/theme.js). The same on every page, so the Content-Security-Policy
     allows it by one hash (server/csp.js). --}}
     <script>{{{themeScript}}}</script>
+    {{!-- Moving between pages: there before the transition starts, which is
+    mostly before the page's own scripts have run
+    (/js/core/page-transition.js). Hashed in the policy as the one above. --}}
+    <script>{{{transitionScript}}}</script>
     <script type="importmap">{{json importMap}}</script>
 {{#each fonts}}
     <link rel="preload" href="{{this}}" as="font" type="font/woff2" crossorigin>
