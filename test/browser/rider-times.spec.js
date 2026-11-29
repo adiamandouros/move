@@ -7,9 +7,13 @@
 import { axe, expect, keyboardWalk, onlyOn, test } from './fixtures.js';
 import { list, MENELAOU_45, moveTo, STAVROU_1, to, watchLive } from './trip-page.js';
 
-// Following a ride is a phone's
+// Following a ride is a phone's. With OASA down: its live times have no part
+// in riders' times, and with them another way can lead (decision 72) as the
+// rider walks to the tram, the M2's on GitHub's runners (28 November 2026),
+// so the ride followed and sent wasn't the T6. Without them, the way shown
+// in full is the timetable's, the T6
 test.beforeEach(onlyOn('phone'));
-test.use({ location: { at: STAVROU_1 } });
+test.use({ location: { at: STAVROU_1 }, scenario: 'oasa-down' });
 
 const question = page => page.locator('#trip-ask');
 const toggle = page => page.getByRole('switch', { name: 'Send my metro and tram times' });
