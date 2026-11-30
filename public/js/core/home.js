@@ -1,5 +1,5 @@
 import { favourites } from './favourites.js';
-import { closableNotice, externalLink, format, formatDate, html, icon, localName, setHtml, walkingUrl } from './html.js';
+import { closableNotice, externalLink, format, formatDate, heardAfter, html, icon, localName, setHtml, walkingUrl } from './html.js';
 import { language, localHref, t } from './i18n.js';
 import { linePill, stationSign } from './lines.js';
 import { lastPosition, locationPermission, onLocation, onLocationProblem, restartLocation, startLocation } from './location.js';
@@ -81,7 +81,7 @@ const state = {
 function drawStars(trains) {
     if (!state.metro) return;
     const shown = starredStations(state.metro, trains, favourites().station, language);
-    setHtml(stars, html`${shown.map(({ key, name }) => html`<li><a class="star-chip" href="${localHref('/trip')}?to=${encodeURIComponent(key)}">${icon('favourite', '', { filled: true })}<span class="sr-only">${t('near.trip-to')} </span>${name}</a></li>`)}`);
+    setHtml(stars, html`${shown.map(({ key, name }) => html`<li><a class="star-chip" href="${localHref('/trip')}?to=${encodeURIComponent(key)}">${icon('favourite', '', { filled: true })}${heardAfter(t('near.trip-to'), name, name)}</a></li>`)}`);
     stars.hidden = !shown.length;
     return shown.length < favourites().station.length;
 }
@@ -143,9 +143,10 @@ function stationCard() {
         ${expired}
         ${rows.length ? html`<ul class="near-rows list-unstyled mb-0" aria-label="${format(t('near.trains-from'), { station: local })}">${rows.map(({ line, dir, departures }) => {
             const clock = departures[0].departs - now.seconds > HOUR;
+            const end = localName(rail.stations[lineEnd(rail, line, dir)].name, language);
             return html`<li class="near-row">
                 ${linePill(line, rail.lines[line].name, 'l')}
-                <span class="near-to"><span class="sr-only">, ${t('near.toward')} </span>${localName(rail.stations[lineEnd(rail, line, dir)].name, language)}<span class="sr-only">, </span></span>
+                <span class="near-to">${heardAfter(`, ${t('near.toward')}`, end, end)}<span class="sr-only">, </span></span>
                 <span class="near-times" data-badges>${departures.map(d => departureChip(d, now, clock))}</span>
             </li>`;
         })}</ul>` : html`<p class="text-body-secondary small mb-0">${t('near.no-trains')}</p>`}

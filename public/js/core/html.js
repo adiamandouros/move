@@ -10,6 +10,8 @@
 // into the page with setHtml(element, view), and on the server as String(view)
 // or into a Handlebars view as {{value}} (server/pages/templates.js).
 
+import { accusative } from './greek.js';
+
 // Marks HTML as built safely; a global symbol, so pieces built by another
 // copy of this module (each language loads its own in the tests) count too
 const SAFE = Symbol.for('wayhop.html');
@@ -83,11 +85,23 @@ export function safeUrl(url) {
     }
 }
 
+// A Greek preposition right before a placeholder: a name put there is said
+// in the accusative, "προς {toward}" filled with Πειραιάς reads "προς
+// Πειραιά" (greek.js)
+const PREPOSITION = /(?:^|[^\p{L}])(?:προς|από|ως|έως|μέχρι|σε|για) $/iu;
+
+// What goes into a placeholder, given the text before it: a name after a
+// Greek preposition in the accusative, anything else as it is
+/** @param {unknown} value @param {string} before */
+const filled = (value, before) => typeof value === 'string' && accusative(value) !== value && PREPOSITION.test(before) ? accusative(value) : value;
+
 // Fill {name} placeholders: format(t('subway.stops-count'), { count: 3 }). Gives text;
-// put it into html`` to escape it.
+// put it into html`` to escape it. A name right after a Greek preposition goes
+// in as Greek says it there: format('προς {toward}', { toward: 'Πειραιάς' })
+// is 'προς Πειραιά'.
 /** @param {string} text @param {Record<string, unknown>} values @returns {string} */
 export function format(text, values) {
-    return text.replace(/\{(\w+)\}/g, (match, key) => String(values[key] ?? match));
+    return text.replace(/\{(\w+)\}/g, (match, key, offset) => String(filled(values[key], text.slice(0, offset)) ?? match));
 }
 
 // The same as HTML, for values that are pieces built with html`` (a line's
@@ -96,10 +110,23 @@ export function format(text, values) {
 // formatHtml(t('subway.change-to'), { line: linePill('M3', 'M3') })
 /** @param {string} text @param {Record<string, unknown>} values @returns {Html} */
 export function formatHtml(text, values) {
-    return new Html(text.split(/(\{\w+\})/).map((part, i) => {
+    const parts = text.split(/(\{\w+\})/);
+    return new Html(parts.map((part, i) => {
         const key = part.slice(1, -1);
-        return i % 2 && values[key] !== undefined && values[key] !== null ? piece(values[key]) : escapeHtml(part);
+        return i % 2 && values[key] !== undefined && values[key] !== null ? piece(filled(values[key], parts[i - 1])) : escapeHtml(part);
     }).join(''));
+}
+
+// A name shown as it is (a station's sign, a chip's label) after words only
+// screen readers hear ('προς', 'Διαδρομή προς'): they hear the name as said
+// after them, "προς Πειραιά", the sign hidden from them where that differs
+// from the name shown. heardAfter('προς', 'Πειραιάς', stationSign(…))
+/** @param {string} words @param {string} name @param {unknown} shown @returns {Html} */
+export function heardAfter(words, name, shown) {
+    const said = filled(name, `${words} `);
+    return said === name
+        ? html`<span class="sr-only">${words} </span>${shown}`
+        : html`<span class="sr-only">${words} ${said}</span><span aria-hidden="true">${shown}</span>`;
 }
 
 // A name in the page's language, or in English if it has none:
