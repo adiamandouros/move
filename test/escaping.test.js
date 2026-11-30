@@ -132,7 +132,7 @@ test('what goes into <head> is escaped: title, description, structured data', ()
     const html = renderAdmin({ title: EVIL, path: '/subway', description: EVIL, content: '', structuredData: { name: '</script><script>alert(1)</script>' }, styles: ['/admin/assets/admin.css'] });
     const head = html.slice(0, html.indexOf('</head>'));
     assert.doesNotMatch(head, /<img src=x|<\/script><script>alert/);
-    assert.match(head, /<meta property="og:title" content="&lt;img src&#x3D;x onerror&#x3D;&quot;alert\(1\)&quot;&gt; — Wayhop">/);
+    assert.match(head, /<meta property="og:title" content="&lt;img src&#x3D;x onerror&#x3D;&quot;alert\(1\)&quot;&gt; - Wayhop">/);
     assert.match(head, /<script type="application\/ld\+json">\{"name":"\\u003c\/script>\\u003cscript>alert\(1\)\\u003c\/script>"\}<\/script>/);
     // A page's own stylesheets (the admin pages')
     assert.match(head, /<link rel="stylesheet" href="\/admin\/assets\/admin\.css">\n/);

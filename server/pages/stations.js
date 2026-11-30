@@ -32,7 +32,7 @@ const NOT_BUILT_YET = Object.assign(new Error('rail.json is not built yet'), { s
 const DAY = 86_400;
 const ALL_NIGHT_GAP = 3600;
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
-// Monday first, for grouping days like "Mon–Fri"
+// Monday first, for grouping days like "Mon-Fri"
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
 
 // First and last train leaving stop `index` on one direction, for each run of
@@ -108,10 +108,10 @@ export function mainDestination(hours, direction, index) {
     return hours[trains.indexOf(Math.max(...trains))];
 }
 
-// "Mon–Fri", or "Sat, Sun", for a run of days (0 = Sunday)
+// "Mon-Fri", or "Sat, Sun", for a run of days (0 = Sunday)
 /** @param {number[]} list @param {(key: string) => string} s */
 export const daysText = (list, s) => list.length > 2
-    ? `${s(`stations.day.${list[0]}`)}–${s(`stations.day.${list.at(-1)}`)}`
+    ? `${s(`stations.day.${list[0]}`)}-${s(`stations.day.${list.at(-1)}`)}`
     : list.map(d => s(`stations.day.${d}`)).join(', ');
 
 // Trains from a stop to another destination than the table's, as a sentence:

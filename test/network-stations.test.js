@@ -60,7 +60,7 @@ test('a tram stop\'s page: its own sign, the walk to the metro station of the sa
     assert.equal(card.previous, null);
     assert.deepEqual(card.next, { href: '/tram/stops/zappeio', name: 'Zappio' });
     assert.equal(card.stepFree.text, 'Step-free access: not known yet');
-    assert.deepEqual(card.times.map(row => row.days), ['Mon–Thu', 'Fri', 'Sat', 'Sun']);
+    assert.deepEqual(card.times.map(row => row.days), ['Mon-Thu', 'Fri', 'Sat', 'Sun']);
     assert.equal(card.arriving, null, 'no exits recorded for the tram');
     assert.ok(!view.lifts && !view.liftCaution, 'no lifts, no step-free claim');
     assert.deepEqual(view.timetable.gtfs, { old: true, date: '31/10/2026' }, 'the metro\'s feed, which ended on 31 Oct');
@@ -207,7 +207,7 @@ test('the pages in both languages, a 404 for a stop that isn\'t one, and the sit
     ]) {
         const { status, html } = await get(path);
         assert.equal(status, 200, path);
-        assert.match(html, new RegExp(`<title>${title} — Wayhop</title>`), path);
+        assert.match(html, new RegExp(`<title>${title} - Wayhop</title>`), path);
     }
     // The indexes keep their names on the page
     assert.match((await get('/tram/stops')).html, /<h1 class="fw-semibold mb-2">Tram stops<\/h1>/);

@@ -10,13 +10,13 @@ import { firstAndLast } from './stations.js';
 // `first` for a fact about the first train). Each gets the trains from
 // `from` going at least as far as `to`: STASY's (the stop's hours) or,
 // without them, the timetable's. One that rail.json doesn't have is left out
-// (a fact says "–"); test/last-trains.test.js checks the real one has them all.
+// (a fact says "-"); test/last-trains.test.js checks the real one has them all.
 //   rows:  [{ badge?: { key, name, rows }, name, times: [{ text, colspan? }] }]
 //          its last train on Sundays to Thursdays, Fridays and Saturdays
 //          (one cell across when they're the same); the badge on a line's first row
 //   facts: { name: '22:54', … } on a Monday
 //   stasy: the date of STASY's copy (dd/mm/yyyy) when the times are STASY's
-// Before the first build (no rail.json): no rows, and "–" for each fact.
+// Before the first build (no rail.json): no rows, and "-" for each fact.
 
 /** @typedef {{ line: string, from: string, to: string, showTo?: boolean, first?: boolean }} Asked the trains a row or a fact of `spec` asks for */
 
@@ -53,9 +53,9 @@ function trains(rail, { line, from, to }) {
  * @param {import('../../types/pages.js').Lang} lang @param {(key: string) => string} s
  */
 export function lastTrains(rail, spec, lang, s) {
-    if (!rail) return { rows: [], facts: Object.fromEntries(Object.keys(spec.facts).map(key => [key, '–'])), stasy: null };
+    if (!rail) return { rows: [], facts: Object.fromEntries(Object.keys(spec.facts).map(key => [key, '-'])), stasy: null };
     /** @param {number | null | undefined} seconds */
-    const time = seconds => seconds === null ? s('info.all-night') : seconds === undefined ? '–' : clockTime(seconds);
+    const time = seconds => seconds === null ? s('info.all-night') : seconds === undefined ? '-' : clockTime(seconds);
     /** @param {string} id */
     const name = id => localName(rail.stations[id].name, lang);
     let stasy = true;
@@ -76,7 +76,7 @@ export function lastTrains(rail, spec, lang, s) {
     });
     const facts = Object.fromEntries(Object.entries(spec.facts).map(([key, fact]) => {
         const times = trains(rail, fact);
-        if (!times) return [key, '–'];
+        if (!times) return [key, '-'];
         stasy &&= times.stasy;
         return [key, time((fact.first ? times.first : times.last)[1])];
     }));

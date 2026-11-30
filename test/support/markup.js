@@ -97,11 +97,25 @@ export function bareLineProblems(html) {
     return [...shown.matchAll(/(?<![\p{L}\p{N}])\p{Lu}\d{1,3}(?![\p{L}\p{N}])/gu)].map(([name]) => `"${name}" shown without its pill`);
 }
 
+// A long dash, – or —, where people read: DESIGN.md has the plain hyphen
+// (Greek rarely uses them). The text, the title, what screen readers hear
+// and what search results show (meta content, structured data); other
+// scripts, styles and comments aren't text.
+export function dashProblems(html) {
+    const shown = String(html)
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/<style\b[^>]*>[\s\S]*?<\/style>/g, '')
+        .replace(/<script\b(?![^>]*application\/ld\+json)[^>]*>[\s\S]*?<\/script>/g, '');
+    const read = `${shown.replace(/<[^>]+>/g, ' ')} ${[...shown.matchAll(/\s(?:aria-label|title|placeholder|alt|content)="([^"]*)"/g)].map(m => m[1]).join(' ')}`;
+    return [...read.matchAll(/[^\n]{0,20}[–—][^\n]{0,20}/g)].map(([around]) => `a long dash in "${around.trim()}"`);
+}
+
 // Everything above, for a piece of a page (ids it points at must be in it too)
 export function markupProblems(view, { keys = [] } = {}) {
     const html = String(view);
     return [
         ...headingProblems(html), ...nameProblems(html), ...iconProblems(html), ...newTabProblems(html),
         ...idProblems(html), ...formProblems(html), ...untranslatedProblems(html, keys), ...bareLineProblems(html),
+        ...dashProblems(html),
     ];
 }

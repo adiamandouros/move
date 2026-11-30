@@ -31,11 +31,11 @@ test('minutes: "7\'" on screen, "7 minutes" for screen readers; one minute is on
     assert.equal(String(minutesMark(0, tEn)), '<span aria-hidden="true">0\'</span><span class="sr-only">0 minutes</span>');
 });
 
-test('minutes that are a guess: "~16\'", "about 16 minutes"; a range: "16–19\'", "16 to 19 minutes"', () => {
+test('minutes that are a guess: "~16\'", "about 16 minutes"; a range: "16-19\'", "16 to 19 minutes"', () => {
     assert.equal(String(minutesMark(16, tEn, { about: true })), '<span aria-hidden="true">~16\'</span><span class="sr-only">about 16 minutes</span>');
     assert.equal(String(minutesMark(16, tEl, { about: true })), '<span aria-hidden="true">~16\'</span><span class="sr-only">περίπου 16 λεπτά</span>');
-    assert.equal(String(minutesMark([16, 19], tEn)), '<span aria-hidden="true">16–19\'</span><span class="sr-only">16 to 19 minutes</span>');
-    assert.equal(String(minutesMark([16, 19], tEl)), '<span aria-hidden="true">16–19\'</span><span class="sr-only">16 έως 19 λεπτά</span>');
+    assert.equal(String(minutesMark([16, 19], tEn)), '<span aria-hidden="true">16-19\'</span><span class="sr-only">16 to 19 minutes</span>');
+    assert.equal(String(minutesMark([16, 19], tEl)), '<span aria-hidden="true">16-19\'</span><span class="sr-only">16 έως 19 λεπτά</span>');
     // In words alone, for what's announced
     assert.equal(minutesWords(1, tEn, true), 'about 1 minute');
     assert.equal(minutesWords([3, 5], tEl), '3 έως 5 λεπτά');
