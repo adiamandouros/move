@@ -37,6 +37,10 @@ export interface Tool {
     title: Names;
     shortTitle?: Names;
     description?: Names;
+    /** Its title in search results and the browser's tab, if not its title (tool.<id>.page-title) */
+    pageTitle?: Names;
+    /** Its description in search results, if not its description (tool.<id>.page-description) */
+    pageDescription?: Names;
     offline: boolean;
     scripts: string[];
     precache: string[];

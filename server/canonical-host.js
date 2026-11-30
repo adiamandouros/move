@@ -21,6 +21,17 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
 })()));
 `;
 
+// A page's address has no slash at its end: /subway/ redirects to /subway,
+// with its query, so each page is at one address. Not /api and /data, which
+// answer as they are. Slashes at the start become one, so //example.com/
+// can't become a redirect to another site.
+/** @type {import('express').RequestHandler} */
+export const noTrailingSlash = (req, res, next) => {
+    if (!['GET', 'HEAD'].includes(req.method) || req.path === '/' || !req.path.endsWith('/') || KEPT.test(req.path)) return next();
+    const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+    res.redirect(301, `/${req.path.replace(/^\/+|\/+$/g, '')}${query}`);
+};
+
 // siteUrl: SITE_URL (server/config.js), '' to redirect nothing
 /** @param {string} siteUrl */
 export function canonicalHost(siteUrl) {

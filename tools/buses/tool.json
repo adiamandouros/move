@@ -5,6 +5,8 @@
   "title": { "en": "Nearby Buses", "el": "Κοντινά Λεωφορεία" },
   "shortTitle": { "en": "Buses", "el": "Λεωφορεία" },
   "description": { "en": "Live arrivals at the bus stops around you", "el": "Αφίξεις σε πραγματικό χρόνο στις στάσεις γύρω σας" },
+  "pageTitle": { "en": "Live bus arrivals near you in Athens", "el": "Λεωφορεία Αθήνας: αφίξεις κοντά σας σε πραγματικό χρόνο" },
+  "pageDescription": { "en": "Live arrivals at the bus and trolley stops around you in Athens: find a stop or a line and see when the next one comes.", "el": "Αφίξεις σε πραγματικό χρόνο στις στάσεις λεωφορείων και τρόλεϊ γύρω σας στην Αθήνα: βρείτε στάση ή γραμμή και δείτε πότε έρχεται το επόμενο." },
   "offline": false,
   "scripts": ["main.js"],
   "readyBuses": true,

@@ -337,15 +337,18 @@ export function stationPage(rail, id, { tools, origin = '', trains = null }) {
     const common = { active: 'subway', ad: 'station', readyBuses: true, strings: mergeStrings(STATION_STRINGS, tools.find(t => t.id === 'subway')?.strings ?? {}) };
     if (!id) {
         return {
-            ...common, path: STATIONS_PATH, title: 'stations.title', description: 'stations.index-description',
+            ...common, path: STATIONS_PATH, title: 'stations.page-title', description: 'stations.index-description',
             content: (lang, strings) => view('server/views/stations/index.hbs')(indexView(rail, lang, stringGetter(strings, lang)), { lang, strings }),
         };
     }
+    // Line 1's stations in search results also name the line the way people
+    // search for it: Ilektrikos, as everyone calls it, and ISAP, its old operator
+    const m1 = rail.stations[id].lines.includes('M1') ? '-m1' : '';
     return {
         ...common,
         path: `${STATIONS_PATH}/${id}`,
-        title: 'stations.station-title',
-        description: 'stations.description',
+        title: `stations.station-title${m1}`,
+        description: `stations.description${m1}`,
         values: lang => ({ name: localName(rail.stations[id].name, lang), lines: rail.stations[id].lines.map(l => rail.lines[l].name).join(', ') }),
         structuredData: (lang, s) => stationData(rail, id, lang, s, origin),
         content: (lang, strings) => view('server/views/stations/station.hbs')(stationView(rail, id, lang, stringGetter(strings, lang), trains), { lang, strings }),

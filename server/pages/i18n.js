@@ -51,13 +51,17 @@ export function pageStrings(tools) {
 }
 
 // Every tool's name, short name and description, as strings ({ en, el }):
-// tool.<id>.title, tool.<id>.short, tool.<id>.description
+// tool.<id>.title, tool.<id>.short, tool.<id>.description; and, for the
+// tools that have them, its title and description in search results:
+// tool.<id>.page-title, tool.<id>.page-description
 /** @param {import('../../types/pages.js').Tool[]} tools @returns {import('../../types/pages.js').Strings} */
 export function toolNames(tools) {
     return Object.fromEntries(LANGS.map(lang => [lang, Object.fromEntries(tools.flatMap(tool => [
         [`tool.${tool.id}.title`, tool.title[lang]],
         [`tool.${tool.id}.short`, (tool.shortTitle ?? tool.title)[lang]],
         ...(tool.description ? [[`tool.${tool.id}.description`, tool.description[lang]]] : []),
+        ...(tool.pageTitle ? [[`tool.${tool.id}.page-title`, tool.pageTitle[lang]]] : []),
+        ...(tool.pageDescription ? [[`tool.${tool.id}.page-description`, tool.pageDescription[lang]]] : []),
     ]))]));
 }
 

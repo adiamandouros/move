@@ -8,13 +8,15 @@ const LOCALES = { en: 'en_US', el: 'el_GR' };
 // What search engines and link previews are told about a page, as data for
 // the layout's <head> (server/views/partials/meta.hbs). Pages that aren't
 // indexed (the 404, /offline, the admin pages) are kept out of search
-// results. path is the English one; origin is the public address
-// (SITE_URL), without which the tags that need it are left out.
+// results. path is the English one; title is the full one (fullTitle in
+// layout.js); imageAlt describes the share image in the page's language;
+// origin is the public address (SITE_URL), without which the tags that need
+// it are left out.
 /**
  * @param {{ path: string | null, index: boolean, lang: import('../../types/pages.js').Lang, title: string,
- *   description: string, origin?: string }} page
+ *   description: string, imageAlt?: string, origin?: string }} page
  */
-export function pageMeta({ path, index, lang, title, description, origin = '' }) {
+export function pageMeta({ path, index, lang, title, description, imageAlt = '', origin = '' }) {
     if (!path || !index) return { index: false };
     const url = origin && origin + localPath(path, lang);
     return {
@@ -30,23 +32,31 @@ export function pageMeta({ path, index, lang, title, description, origin = '' })
         locale: LOCALES[lang],
         otherLocales: LANGS.filter(l => l !== lang).map(l => LOCALES[l]),
         image: origin && `${origin}/icon/og-image.png`,
+        imageAlt,
     };
 }
 
-// Structured data (schema.org) for the home page, so search results can show
-// Wayhop as a free web app; the layout writes it into <head>
+// Structured data (schema.org) for the home page, which the layout writes
+// into <head>: the site's name, so search results name it Wayhop rather than
+// its address (only with the public address, which it needs), and Wayhop as
+// a free web app
 /** @param {string} description @param {string} lang */
 export function appData(description, lang, origin = '') {
     return {
         '@context': 'https://schema.org',
-        '@type': 'WebApplication',
-        name: 'Wayhop',
-        description,
-        ...(origin && { url: origin + localPath('/', lang) }),
-        applicationCategory: 'TravelApplication',
-        operatingSystem: 'Any',
-        inLanguage: ['en', 'el'],
-        offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
+        '@graph': [
+            ...(origin ? [{ '@type': 'WebSite', name: 'Wayhop', alternateName: new URL(origin).hostname, url: `${origin}/` }] : []),
+            {
+                '@type': 'WebApplication',
+                name: 'Wayhop',
+                description,
+                ...(origin && { url: origin + localPath('/', lang) }),
+                applicationCategory: 'TravelApplication',
+                operatingSystem: 'Any',
+                inLanguage: ['en', 'el'],
+                offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
+            },
+        ],
     };
 }
 

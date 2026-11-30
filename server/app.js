@@ -15,7 +15,7 @@ import { createTrainTimes } from './railway/index.js';
 import { VENDOR, staticFiles } from './pages/assets.js';
 import { createPages } from './pages/index.js';
 import { checkedFacts, loadTools } from './pages/registry.js';
-import { canonicalHost } from './canonical-host.js';
+import { canonicalHost, noTrailingSlash } from './canonical-host.js';
 import { createAnnouncements } from './info/announcements.js';
 import { createLifts } from './info/lifts.js';
 import { createHealth } from './health.js';
@@ -86,8 +86,10 @@ export function createApp({
     const app = express();
     // Behind cPanel's Apache proxy: trust its X-Forwarded-* headers for req.ip and req.secure
     app.set('trust proxy', 'loopback');
-    // Other addresses (the old move.sonovabitc.win) redirect to SITE_URL
+    // Other addresses (the old move.sonovabitc.win) redirect to SITE_URL,
+    // and a page's address with a slash at its end to the one without
     app.use(canonicalHost(config.siteUrl));
+    app.use(noTrailingSlash);
     app.use(securityHeaders({ csp: cspHeaders(csp, cspMode) }));
     app.use(compression());
 

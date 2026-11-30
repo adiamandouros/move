@@ -4,6 +4,8 @@
   "icon": "metro",
   "title": { "en": "Subway", "el": "Μετρό" },
   "description": { "en": "Plan a trip by metro, tram or suburban railway and see where to board for the exit", "el": "Σχεδιάστε μια διαδρομή με μετρό, τραμ ή Προαστιακό και δείτε πού να επιβιβαστείτε για την έξοδο" },
+  "pageTitle": { "en": "Athens metro, tram and suburban railway planner", "el": "Μετρό, τραμ και Προαστιακός Αθήνας: διαδρομές" },
+  "pageDescription": { "en": "Plan a trip on the Athens metro, tram or suburban railway and see which carriage to ride for your exit.", "el": "Σχεδιάστε μια διαδρομή με το μετρό, το τραμ ή τον Προαστιακό της Αθήνας και δείτε σε ποιο βαγόνι να μπείτε για την έξοδο." },
   "offline": true,
   "scripts": ["main.js"],
   "readyBuses": true,

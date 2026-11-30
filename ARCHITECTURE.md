@@ -789,7 +789,11 @@ show on `/admin/diagnostics`. The tests always enforce it.
 
 `server/ads.js`: Google AdSense, off until its `.env` settings exist; ad
 slots come after a page's content, never inside results.
-`server/canonical-host.js`: other addresses redirect to `SITE_URL`.
+`server/canonical-host.js`: other addresses redirect to `SITE_URL`, and a
+page's address with a slash at its end to the one without (`/subway/` →
+`/subway`). A page's title in the tab and in search results can differ from
+its name in the navigation (`tool.json`'s `pageTitle`, `home.page-title`,
+`stations.page-title`), worded the way people search.
 
 ## Checks
 

@@ -4,6 +4,8 @@
   "icon": "info",
   "title": { "en": "Info", "el": "Πληροφορίες" },
   "description": { "en": "Announcements, closing times, tickets and night buses", "el": "Ανακοινώσεις, ώρες λειτουργίας, εισιτήρια και νυχτερινά λεωφορεία" },
+  "pageTitle": { "en": "Athens tickets, airport, night buses and closing times", "el": "Εισιτήρια, αεροδρόμιο, νυχτερινά και ωράρια στην Αθήνα" },
+  "pageDescription": { "en": "Service announcements, metro and tram closing times, ticket prices, getting to the airport, night buses, accessibility and contacts for Athens public transport.", "el": "Ανακοινώσεις, ώρες λειτουργίας μετρό και τραμ, τιμές εισιτηρίων, μετάβαση στο αεροδρόμιο, νυχτερινά λεωφορεία, προσβασιμότητα και τηλέφωνα για τις συγκοινωνίες της Αθήνας." },
   "offline": true,
   "ad": "info",
   "scripts": ["main.js"],
