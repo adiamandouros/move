@@ -4,7 +4,9 @@ import { inlineScripts } from '../csp.js';
 import { adsTxt } from '../ads.js';
 import { sendFresh } from '../http.js';
 import { loadConfig } from '../config.js';
+import { messageOf } from '../errors.js';
 import { format } from '../../public/js/core/html.js';
+import { athensDate } from '../../tools/subway/client/network.js';
 import { askedLanguage, basePath, langOf, LANGS, localPath, pageStrings, stringGetter } from './i18n.js';
 import { cacheControl, staticFiles } from './assets.js';
 import { iconSprite } from './icons.js';
@@ -12,6 +14,7 @@ import { createRenderer } from './layout.js';
 import { loadTools, NOT_FOUND, SERVER_ERROR, sitePages, STATION_PATHS } from './registry.js';
 import { OPENED_HEADER, renderServiceWorker } from './service-worker.js';
 import { robotsTxt, sitemapXml } from './seo.js';
+import { fingerprint, pageDates } from './page-dates.js';
 import { railReader } from './rail-file.js';
 import { createNetworkStationPages } from './network-stations.js';
 import { createStationPages } from './stations.js';
@@ -25,6 +28,7 @@ const READY_BUSES = '/js/core/ready-buses.js';
 //   layout.js           render(): a page in the site's layout or the admin pages'
 //   i18n.js             languages, strings and putting a page into its language
 //   seo.js              meta tags, structured data, robots.txt, sitemap
+//   page-dates.js       when each page last changed, for the sitemap (decision 85)
 //   assets.js           stylesheets, scripts and their versions
 //   icons.js            the icon sprite
 //   service-worker.js   what the service worker caches for offline use
@@ -48,18 +52,26 @@ export function renderPages(tools = loadTools(), config = loadConfig({}), rail =
     const renderAdmin = createRenderer(tools, pagePaths, config, 'admin/layout.hbs');
     const stringsFor = pageStrings(tools);
 
-    // A page (registry.js) in one language, at its path or at `path`
+    // A page's title and description in one language, with its strings:
+    // what renderPage draws and fingerprintPage fingerprints
     /** @param {import('../../types/pages.js').Page} page @param {import('../../types/pages.js').Lang} lang */
-    const renderPage = (page, lang, path = page.path) => {
+    const pageText = (page, lang) => {
         const strings = stringsFor(lang, page.strings);
         const s = stringGetter(strings, lang);
         const values = page.values?.(lang) ?? {};
+        return { strings, s, title: format(s(page.title), values), description: page.description ? format(s(page.description), values) : '' };
+    };
+
+    // A page (registry.js) in one language, at its path or at `path`
+    /** @param {import('../../types/pages.js').Page} page @param {import('../../types/pages.js').Lang} lang */
+    const renderPage = (page, lang, path = page.path) => {
+        const { strings, s, title, description } = pageText(page, lang);
         return render({
             lang,
             path,
             index: page.index ?? true,
-            title: format(s(page.title), values),
-            description: page.description ? format(s(page.description), values) : '',
+            title,
+            description,
             content: page.content(lang, strings),
             // Its own strings go to the browser only for its own scripts;
             // ready-buses.js needs none
@@ -91,7 +103,19 @@ export function renderPages(tools = loadTools(), config = loadConfig({}), rail =
     const errorPage = path => renderPage(SERVER_ERROR, langOf(path), basePath(path));
     // The pages search engines should find (English paths), for the sitemap
     const indexed = list.filter(page => page.index !== false).map(page => page.path);
-    return { pages, railPages, indexed, notFound, errorPage, renderAdmin, renderPage };
+    // A page's fingerprint in one language, for the sitemap's dates
+    // (page-dates.js): its title, description and content, without the
+    // layout, and without what changes by itself each day (steadyContent)
+    /** @param {import('../../types/pages.js').Page} page @param {import('../../types/pages.js').Lang} lang */
+    const fingerprintPage = (page, lang) => {
+        const { strings, title, description } = pageText(page, lang);
+        return fingerprint([title, description, String((page.steadyContent ?? page.content)(lang, strings))]);
+    };
+    // The indexed pages in the list, in each language, for the sitemap's
+    // dates: [address, page, lang]
+    const indexedPages = () => list.filter(page => page.index !== false).flatMap(page =>
+        LANGS.map(lang => /** @type {[string, import('../../types/pages.js').Page, import('../../types/pages.js').Lang]} */ ([localPath(page.path, lang), page, lang])));
+    return { pages, railPages, indexed, notFound, errorPage, renderAdmin, renderPage, fingerprintPage, indexedPages };
 }
 
 // The app manifest in one language (public/icon/site.webmanifest is the
@@ -109,14 +133,18 @@ function appManifest(lang, description) {
 // at startup; `node --watch` restarts the server when these files change.
 // config: the settings (server/config.js); without them, no public address and no ads.
 // usage: where each page opened is counted, by the language the browser asks
-// for and the one served (server/oasa/usage.js)
+// for and the one served (server/oasa/usage.js). pageDatesFile: when each
+// page last changed (page-dates.js; data/local), null in memory only;
+// schedule(pass): when the pass that works it out runs (scheduleDating; tests
+// give their own)
 /**
  * @param {import('../../types/pages.js').Tool[]} [tools]
- * @param {{ railFile?: string, trainsFile?: string, config?: import('../../types/config.js').Config, usage?: Pick<import('../oasa/usage.js').Usage, 'page'> }} [options]
+ * @param {{ railFile?: string, trainsFile?: string, config?: import('../../types/config.js').Config, usage?: Pick<import('../oasa/usage.js').Usage, 'page'>,
+ *   pageDatesFile?: string | null, schedule?: (pass: () => Promise<boolean>) => void }} [options]
  */
-export function createPages(tools = loadTools(), { railFile, trainsFile, config = loadConfig({}), usage = { page() {} } } = {}) {
+export function createPages(tools = loadTools(), { railFile, trainsFile, config = loadConfig({}), usage = { page() {} }, pageDatesFile = null, schedule = scheduleDating } = {}) {
     const rail = railFile ? railReader(railFile) : () => ({ key: null, rail: null });
-    const { pages, railPages, indexed, notFound, errorPage, renderAdmin, renderPage } = renderPages(tools, config, () => rail().rail);
+    const { pages, railPages, indexed, notFound, errorPage, renderAdmin, renderPage, fingerprintPage, indexedPages } = renderPages(tools, config, () => rail().rail);
     const serviceWorker = renderServiceWorker(tools, pages);
     const router = express.Router();
     // A page sent because someone opened it: a browser's own request for it
@@ -143,6 +171,45 @@ export function createPages(tools = loadTools(), { railFile, trainsFile, config 
         if (key !== drawn.key) drawn = { key, html: {} };
         return (drawn.html[path] ??= railPages[path]());
     };
+    // When each page last changed, for the sitemap (decision 85). A pass draws
+    // every indexed page's text, keeps only its fingerprint (not the station
+    // pages' cache) and dates the ones that changed. It runs when rail.json,
+    // trains.json or the day changed since the last one (their readers' keys
+    // say so), or the server has just started, as a deploy may change any page.
+    // One page at a time, visitors' requests answered in between: drawn in one
+    // go, the 368 pages held every request for the whole pass (0.7 s on a fast
+    // machine, long enough on a busy one for the Trip page's address search
+    // to give up).
+    const dates = pageDates(pageDatesFile);
+    const trains = trainsFile ? railReader(trainsFile) : () => ({ key: null, rail: null });
+    let datedFor = /** @type {string | null} */ (null);
+    let passing = false;
+    // → whether it passed
+    const datePages = async () => {
+        const key = `${rail().key} ${trains().key}`;
+        // Before the data's there (the first build), the station pages would
+        // look gone and lose their dates
+        if (passing || key === datedFor || (railFile && !rail().rail) || (trainsFile && !trains().rail)) return false;
+        passing = true;
+        try {
+            /** @type {Record<string, string>} */
+            const prints = {};
+            for (const [path, page, lang] of [...indexedPages(), ...stations.flatMap(network => network.pages())]) {
+                prints[path] = fingerprintPage(page, lang);
+                await breathe();
+            }
+            dates.update(prints, athensDate());
+            datedFor = key;
+            return true;
+        } catch (err) {
+            console.error(`[pages] Couldn't work out when the pages changed, for the sitemap: ${messageOf(err)}`);
+            return false;
+        } finally {
+            passing = false;
+        }
+    };
+    schedule(datePages);
+
     // SITE_URL if set, so search engines only ever see the public address
     /** @param {import('express').Request} req */
     const origin = req => config.siteUrl || `${req.protocol}://${req.get('host')}`;
@@ -174,7 +241,7 @@ export function createPages(tools = loadTools(), { railFile, trainsFile, config 
     router.get('/ads.txt', (_req, res, next) => ads ? sendFresh(res, 'text', ads) : next());
 
     router.get('/sitemap.xml', (req, res) => {
-        sendFresh(res, 'xml', sitemapXml(origin(req), [...indexed, ...stations.flatMap(pages => pages.paths())]));
+        sendFresh(res, 'xml', sitemapXml(origin(req), [...indexed, ...stations.flatMap(pages => pages.paths())], dates.lastmod));
     });
 
     for (const path of Object.keys(pages)) {
@@ -201,5 +268,22 @@ export function createPages(tools = loadTools(), { railFile, trainsFile, config 
         notFound: (req, res) => res.status(404).type('html').send(notFound(req.path)),
         // The error page for an address, in its language (server/errors.js)
         errorPage,
+        // The pass for the sitemap's dates, run now (tests)
+        datePages,
     };
+}
+
+// Lets everything waiting run (visitors' requests) before going on
+const breathe = () => new Promise(resolve => setImmediate(resolve));
+
+// When the pass for the sitemap's dates runs (decision 85): 5 minutes after
+// the server starts, off the restart's busy moment, then a look every hour,
+// which passes only when something it's drawn from changed. The timers don't
+// keep the process alive.
+export const DATE_FIRST_MS = 5 * 60_000;
+export const DATE_EVERY_MS = 60 * 60_000;
+/** @param {() => unknown} pass */
+export function scheduleDating(pass) {
+    setTimeout(pass, DATE_FIRST_MS).unref();
+    setInterval(pass, DATE_EVERY_MS).unref();
 }

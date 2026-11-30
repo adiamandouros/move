@@ -794,6 +794,15 @@ page's address with a slash at its end to the one without (`/subway/` →
 `/subway`). A page's title in the tab and in search results can differ from
 its name in the navigation (`tool.json`'s `pageTitle`, `home.page-title`,
 `stations.page-title`), worded the way people search.
+The sitemap gives each page the day it last changed (`<lastmod>`, decision
+85): `server/pages/page-dates.js` keeps a fingerprint of each page's title,
+description and content, and the day it changed, in
+`data/local/page-dates.json`. A pass over every page works them out 5
+minutes after the server starts, then whenever rail.json, trains.json or the
+day changed (looked at every hour), one page at a time so requests are
+answered in between; it keeps nothing of the pages it draws.
+The layout doesn't count, nor a suburban station's rows by date
+(`steadyContent`).
 
 ## Checks
 

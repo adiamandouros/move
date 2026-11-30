@@ -65,13 +65,17 @@ export function robotsTxt(origin) {
     return `User-agent: *\nDisallow: /api/\n\nSitemap: ${origin}/sitemap.xml\n`;
 }
 
-// Every indexed page in each language, each listing all its languages
-/** @param {string} origin @param {string[]} paths */
-export function sitemapXml(origin, paths) {
+// Every indexed page in each language, each listing all its languages, and
+// the day it last changed where that's known (lastmod: page-dates.js)
+/** @param {string} origin @param {string[]} paths @param {(path: string) => string | undefined} [lastmod] */
+export function sitemapXml(origin, paths, lastmod = () => undefined) {
     /** @param {string} path */
     const alternates = path => [...LANGS.map(lang => [lang, localPath(path, lang)]), ['x-default', path]]
         .map(([lang, p]) => `        <xhtml:link rel="alternate" hreflang="${lang}" href="${origin}${p}"/>`).join('\n');
-    const urls = paths.flatMap(path => LANGS.map(lang =>
-        `    <url>\n        <loc>${origin}${localPath(path, lang)}</loc>\n${alternates(path)}\n    </url>`)).join('\n');
+    const urls = paths.flatMap(path => LANGS.map(lang => {
+        const local = localPath(path, lang);
+        const date = lastmod(local);
+        return `    <url>\n        <loc>${origin}${local}</loc>\n${date ? `        <lastmod>${date}</lastmod>\n` : ''}${alternates(path)}\n    </url>`;
+    })).join('\n');
     return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls}\n</urlset>\n`;
 }

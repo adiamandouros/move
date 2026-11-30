@@ -20,6 +20,8 @@ import { view } from './templates.js';
 //   index         false keeps it out of search results and the sitemap
 //   content       (lang, strings) → the HTML inside <main>, from its view;
 //                 strings: the page's, for {{t}}
+//   steadyContent the same without what changes by itself every day, for the
+//                 sitemap's dates (page-dates.js; the suburban stations')
 //   strings       its own strings ({ en, el }), for its view and its scripts
 //   scripts       browser modules to load
 //   structuredData  (lang, s) → its schema.org data, for <head> (seo.js)

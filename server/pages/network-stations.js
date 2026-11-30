@@ -235,18 +235,19 @@ function suburbanBreadcrumb(trains, id, lang, s) {
 }
 
 // What a suburban station's page shows, as data for server/views/stations/station.hbs.
-// today: Athens' date, the first of the dates shown
+// today: Athens' date, the first of the dates shown; dated: false leaves
+// the rows by date out (the page as the sitemap's dates see it, decision 85)
 /**
  * @param {Rail} rail @param {Trains} trains @param {string} id @param {Lang} lang @param {(key: string) => string} s
- * @param {string} [today]
+ * @param {string} [today] @param {boolean} [dated]
  */
-export function suburbanStationView(rail, trains, id, lang, s, today = athensDate()) {
+export function suburbanStationView(rail, trains, id, lang, s, today = athensDate(), dated = true) {
     const network = networkOf(trains);
     const station = network.stations[id];
     const name = localName(station.name, lang);
     /** @param {string | undefined} stationId */
     const link = stationId => stationId ? { href: `${SUBURBAN_PATH}/${stationId}`, name: localName(network.stations[stationId].name, lang) } : null;
-    const dates = Object.keys(trains.dates).filter(date => date >= today).sort();
+    const dates = dated ? Object.keys(trains.dates).filter(date => date >= today).sort() : [];
     /** @param {{ date: string, first: number | null, last: number | null }} t */
     const row = t => ({ days: dateText(t.date, today, s), first: t.first === null ? '' : clockTime(t.first), last: t.last === null ? '' : clockTime(t.last), none: t.first === null ? s('stations.no-trains') : null });
     const lines = directionCards(network, id, lang, s, link, (direction, index) => firstAndLastByDate(direction.timetable, index, dates).map(row));
@@ -323,6 +324,9 @@ export function suburbanStationPage(rail, trains, id, { tools, origin = '', toda
         values: lang => ({ name: name(lang), lines: networkOf(trains).stations[id].lines.join(', ') }),
         structuredData: (lang, s) => placeData({ type: 'TrainStation', name: name(lang), coords: [lat, lng], crumbs: suburbanBreadcrumb(trains, id, lang, s) }, lang, origin),
         content: (lang, strings) => view('server/views/stations/station.hbs')(suburbanStationView(rail, trains, id, lang, stringGetter(strings, lang), today), { lang, strings }),
+        // Its rows by date move on every day: the sitemap's dates count the
+        // page without them (decision 85)
+        steadyContent: (lang, strings) => view('server/views/stations/station.hbs')(suburbanStationView(rail, trains, id, lang, stringGetter(strings, lang), today, false), { lang, strings }),
     };
 }
 

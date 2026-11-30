@@ -5,7 +5,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import express from 'express';
 import { loadConfig } from '../server/config.js';
-import { createPages } from '../server/pages/index.js';
+import { createPages, renderPages } from '../server/pages/index.js';
 import { loadTools } from '../server/pages/registry.js';
 import { stringGetter } from '../server/pages/i18n.js';
 import {
@@ -221,4 +221,25 @@ test('the pages in both languages, a 404 for a stop that isn\'t one, and the sit
     for (const path of ['/tram/stops', '/tram/stops/syntagma', '/el/tram/stops/syntagma', '/suburban/stations', '/suburban/stations/chalkida', '/el/suburban/stations/chalkida']) {
         assert.ok(sitemap.includes(`https://wayhop.example${path}<`), path);
     }
+});
+
+// The sitemap's dates (decision 85)
+test('a suburban station\'s rows by date move on every day, and the sitemap\'s dates don\'t count that as a change', () => {
+    const { renderPage, fingerprintPage } = renderPages(tools, loadConfig({}));
+    const main = html => html.match(/<main[\s\S]*<\/main>/)[0];
+    const [today, tomorrow] = ['2026-10-21', '2026-10-22'].map(day => suburbanStationPage(rail, trains, 'kifisias', { tools, today: day }));
+    for (const lang of /** @type {const} */ (['en', 'el'])) {
+        assert.notEqual(main(renderPage(today, lang)), main(renderPage(tomorrow, lang)));
+        assert.equal(fingerprintPage(today, lang), fingerprintPage(tomorrow, lang));
+    }
+    // What it counts is the page without the rows by date, and the rest as it is
+    const steady = main(renderPage({ ...today, content: /** @type {NonNullable<typeof today.steadyContent>} */ (today.steadyContent) }, 'en'));
+    assert.match(main(renderPage(today, 'en')), /Today, Wed 21\/10/);
+    assert.doesNotMatch(steady, /Wed 21\/10|Thu 22\/10|First and last trains/);
+    assert.match(steady, /Kifisias/);
+    // its directions and the stations either side
+    assert.match(steady, /href="\/suburban\/stations\/[a-z-]+"/);
+    // Another station is another fingerprint; a tram stop has no rows by date, so its content is what counts
+    assert.notEqual(fingerprintPage(suburbanStationPage(rail, trains, 'piraeus', { tools, today: '2026-10-21' }), 'en'), fingerprintPage(today, 'en'));
+    assert.equal(tramStopPage(rail, 'syntagma', { tools, trains }).steadyContent, undefined);
 });

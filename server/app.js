@@ -46,6 +46,8 @@ const DATA_DIR = path.join(ROOT, 'data');
 //             data/local/bus-passes); null keeps none
 //   riderTimesFile: the totals of the times riders measured on the metro and
 //             the tram (server/riders/, decision 84; data/local); null counts in memory only
+//   pageDatesFile: when each page last changed, for the sitemap
+//             (server/pages/page-dates.js, decision 85; data/local); null keeps them in memory only
 //   fetch:    how OASA, STASY and the relays are reached
 //   oasaClient, limiter: stand-ins for OASA and the per-visitor limits (oasa/index.js, places, riders), for tests
 //   logError: where failed requests are logged (server/errors.js)
@@ -55,7 +57,7 @@ const DATA_DIR = path.join(ROOT, 'data');
 //             (loadCurated in server/data/index.js); tests give their own
 /**
  * @param {{
- *   config?: import('../types/config.js').Config, buildDir?: string, cacheDir?: string, usageFile?: string | null, passesDir?: string | null, riderTimesFile?: string | null,
+ *   config?: import('../types/config.js').Config, buildDir?: string, cacheDir?: string, usageFile?: string | null, passesDir?: string | null, riderTimesFile?: string | null, pageDatesFile?: string | null,
  *   fetch?: typeof globalThis.fetch, usage?: ReturnType<typeof createUsage>, oasaClient?: ReturnType<typeof createOasaClient>,
  *   limiter?: { take(key: string, stops: number): number }, logError?: (message: string) => void,
  *   processGuard?: ReturnType<typeof createProcessGuard>, curated?: typeof loadCurated,
@@ -68,6 +70,7 @@ export function createApp({
     usageFile = path.join(DATA_DIR, 'local', 'oasa-usage.json'),
     passesDir = path.join(DATA_DIR, 'local', 'bus-passes'),
     riderTimesFile = path.join(DATA_DIR, 'local', 'rider-times.json'),
+    pageDatesFile = path.join(DATA_DIR, 'local', 'page-dates.json'),
     fetch = globalThis.fetch,
     // With the nightly bus-network fetch's requests, from its record
     usage = createUsage({ file: usageFile, networkFile: lastFetchFile(path.join(path.dirname(buildDir), 'raw')) }),
@@ -79,7 +82,7 @@ export function createApp({
 } = {}) {
     const { relays, cspMode } = config;
     // Pages first: the Content-Security-Policy is built from their inline scripts
-    const pages = createPages(undefined, { railFile: path.join(buildDir, 'rail.json'), trainsFile: path.join(buildDir, 'trains.json'), config, usage });
+    const pages = createPages(undefined, { railFile: path.join(buildDir, 'rail.json'), trainsFile: path.join(buildDir, 'trains.json'), config, usage, pageDatesFile });
     const csp = contentSecurityPolicy({ scripts: pages.inlineScripts, ads: Boolean(config.adsense.client) });
     const cspReports = createCspReports();
 
