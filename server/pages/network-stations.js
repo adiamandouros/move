@@ -192,7 +192,7 @@ export function tramStopPage(rail, id, { tools, origin = '', trains = null }) {
     const common = commonPage(tools);
     if (!id) {
         return {
-            ...common, path: TRAM_PATH, title: 'stations.tram-title', description: 'stations.tram-index-description',
+            ...common, path: TRAM_PATH, title: 'stations.tram-page-title', description: 'stations.tram-index-description',
             content: (lang, strings) => view('server/views/stations/index.hbs')(tramIndexView(rail, lang, stringGetter(strings, lang)), { lang, strings }),
         };
     }
@@ -308,7 +308,7 @@ export function suburbanStationPage(rail, trains, id, { tools, origin = '', toda
     const common = commonPage(tools);
     if (!id) {
         return {
-            ...common, path: SUBURBAN_PATH, title: 'stations.suburban-title', description: 'stations.suburban-index-description',
+            ...common, path: SUBURBAN_PATH, title: 'stations.suburban-page-title', description: 'stations.suburban-index-description',
             content: (lang, strings) => view('server/views/stations/index.hbs')(suburbanIndexView(rail, trains, lang, stringGetter(strings, lang)), { lang, strings }),
         };
     }

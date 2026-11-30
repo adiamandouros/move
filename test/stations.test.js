@@ -166,8 +166,8 @@ test('a station with STASY\'s times shows its note, and the other destinations u
 test('a station page shows lines, neighbours, where to ride, connections and times', async () => {
     const { status, html } = await get('/subway/stations/x');
     assert.equal(status, 200);
-    assert.match(html, /<title>Cross metro station — Wayhop<\/title>/);
-    assert.match(html, /<meta name="description" content="Cross metro station \(L1, L2\): which carriage/);
+    assert.match(html, /<title>Cross metro station, Athens — Wayhop<\/title>/);
+    assert.match(html, /<meta name="description" content="Cross metro station in Athens \(L1, L2\): which carriage/);
     assert.match(html, /<link rel="canonical" href="https:\/\/wayhop\.example\/subway\/stations\/x">/);
     assert.match(html, /<html lang="en"/);
     assert.match(html, /<a href="\/el\/subway\/stations\/x" hreflang="el"/);
@@ -253,6 +253,31 @@ test('the index lists every station by line, marking changes', async () => {
     assert.ok(t.includes('Metro stations') && t.includes('Line 1') && t.includes('Line 2'));
     assert.ok(t.includes('Cross · Change to L2'), t);
     assert.equal((html.match(/href="\/subway\/stations\/[a-z]+"/g) ?? []).length, 5);
+    // In search results and the tab, worded the way people search; the page keeps its name
+    assert.match(html, /<title>Athens metro stations: Lines 1, 2 and 3 — Wayhop<\/title>/);
+    assert.match(html, /<h1 class="fw-semibold mb-2">Metro stations<\/h1>/);
+});
+
+test('the index names the lines as people do: by colour, and line 1 as Ilektrikos (ISAP)', async () => {
+    assert.ok(text((await get('/subway/stations')).html).includes('Line 1 is the green line, also called Elektrikos, Line 2 the red and Line 3 the blue.'));
+    const { html } = await get('/el/subway/stations');
+    assert.ok(text(html).includes('η Γραμμή 1 είναι η πράσινη, ο Ηλεκτρικός (πρώην ΗΣΑΠ), η Γραμμή 2 η κόκκινη και η Γραμμή 3 η μπλε.'));
+    assert.match(html, /<title>Σταθμοί μετρό Αθήνας: Γραμμή 1 \(Ηλεκτρικός\), 2 και 3 — Wayhop<\/title>/);
+    assert.match(html, /<meta name="description" content="[^"]*από τον Ηλεκτρικό \(ΗΣΑΠ\) ως τη Γραμμή 3/);
+});
+
+test('a line 1 station is named in search results as people search for it: Ilektrikos, ISAP', () => {
+    // Cross, as if it were on M1
+    const onM1 = { ...rail, lines: { ...rail.lines, M1: rail.lines.L1 }, stations: { ...rail.stations, x: { ...rail.stations.x, lines: ['M1', 'L2'] } } };
+    const page = stationPage(onM1, 'x', { tools, origin: 'https://wayhop.example' });
+    assert.deepEqual([page.title, page.description], ['stations.station-title-m1', 'stations.description-m1']);
+    const { renderPage } = renderPages(tools, loadConfig({ SITE_URL: 'https://wayhop.example' }));
+    const el = renderPage(page, 'el');
+    assert.match(el, /<title>Σταθμός μετρό Κόμβος \(Ηλεκτρικός\) — Wayhop<\/title>/);
+    assert.match(el, /<meta name="description" content="Σταθμός μετρό Κόμβος \(L1, L2\), στον Ηλεκτρικό \(πρώην ΗΣΑΠ\): σε ποιο βαγόνι/);
+    assert.match(renderPage(page, 'en'), /<title>Cross metro station, Athens — Wayhop<\/title>/);
+    // A station on other lines keeps the plain ones
+    assert.match(renderPage(stationPage(rail, 'x', { tools }), 'el'), /<title>Σταθμός μετρό Κόμβος — Wayhop<\/title>/);
 });
 
 test('an unknown station is a 404', async () => {
@@ -289,7 +314,7 @@ test('a station page is a page like the others: title and description with its v
     // Its strings: its own and the subway page's
     assert.ok(page.strings.en['stations.next'] && page.strings.el['subway.doors-left']);
     const index = stationPage(rail, null, { tools });
-    assert.deepEqual([index.path, index.title, index.values], ['/subway/stations', 'stations.title', undefined]);
+    assert.deepEqual([index.path, index.title, index.values], ['/subway/stations', 'stations.page-title', undefined]);
 });
 
 test('a string a station page needs but doesn\'t have fails, as in every other view', () => {

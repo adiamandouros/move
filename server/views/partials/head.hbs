@@ -12,7 +12,7 @@ Content-Security-Policy allows (server/csp.js). --}}
         try { var root = document.documentElement; if (localStorage.getItem('language') === root.dataset.otherLang) location.replace(root.dataset.otherPath + location.search + location.hash); } catch (e) {}
     </script>
 {{/if}}
-    <title>{{title}} — Wayhop</title>
+    <title>{{title}}</title>
 {{> meta seo}}
 {{#if adsenseClient}}
     {{!-- Tells AdSense which account the site belongs to (its site review checks for it) --}}

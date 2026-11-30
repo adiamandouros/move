@@ -20,6 +20,7 @@ tools/<id>/
 | `order` | Position in the navigation |
 | `icon` | [Bootstrap icon](https://icons.getbootstrap.com/) name, without `bi-`; add it to `ICONS` in `server/pages/icons.js` |
 | `title`, `shortTitle`, `description` | `{ "en": …, "el": … }`. `shortTitle` is used in the mobile nav, if given |
+| `pageTitle`, `pageDescription` | `{ "en": …, "el": … }`, optional: the page's title and description in search results and the browser's tab, worded the way people search (with "Athens", say), where `title` and `description` are its name in the navigation and on tiles |
 | `offline` | `true` to cache the page and its `client/` files (and those of the tools it borrows from) for offline use |
 | `scripts` | Files in `client/` to load as modules, e.g. `["main.js"]` |
 | `precache` | Data URLs to cache for offline use, e.g. `["/data/rail.json"]` (best-effort: a missing file doesn't break the cache) |

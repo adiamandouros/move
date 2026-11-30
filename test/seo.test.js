@@ -162,8 +162,8 @@ const pageLinks = html => (html.match(/<a\b[^>]*>/g) ?? []).filter(a => !/\shref
 test('Greek pages are in Greek before any script runs', () => {
     const html = pages['/el/subway'];
     assert.match(html, /<html lang="el"/);
-    assert.equal(html.match(/<title>(.*?)<\/title>/)[1], 'Μετρό — Wayhop');
-    assert.equal(meta(html, 'name', 'description'), tools.find(t => t.id === 'subway').description.el);
+    assert.equal(html.match(/<title>(.*?)<\/title>/)[1], 'Μετρό, τραμ και Προαστιακός Αθήνας: διαδρομές — Wayhop');
+    assert.equal(meta(html, 'name', 'description'), tools.find(t => t.id === 'subway').pageDescription.el);
     assert.equal(meta(html, 'property', 'og:locale'), 'el_GR');
     assert.match(html, /class="skip-link">Μετάβαση στο περιεχόμενο</);
     assert.match(html, /<nav id="side-nav"[^>]*aria-label="Κύρια πλοήγηση"/);
@@ -283,11 +283,48 @@ test('the Greek pages work offline', async () => {
     assert.match(sw, /'\/el\/offline'/);
 });
 
-test('the home page describes Wayhop as a web app', () => {
-    const data = JSON.parse(pages['/'].match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);
-    assert.equal(data['@type'], 'WebApplication');
-    assert.equal(data.url, 'https://move.example/');
-    assert.equal(data.offers.price, '0');
+const structuredData = html => JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);
+
+test('the home page names the site Wayhop, for search results, and describes it as a web app', () => {
+    for (const path of ['/', '/el']) {
+        const [site, app] = structuredData(pages[path])['@graph'];
+        assert.deepEqual(site, { '@type': 'WebSite', name: 'Wayhop', alternateName: 'move.example', url: 'https://move.example/' });
+        assert.equal(app['@type'], 'WebApplication');
+        assert.equal(app.url, `https://move.example${path}`);
+        assert.equal(app.offers.price, '0');
+    }
+    // The site's name needs its address
+    const graph = structuredData(renderPages(tools, loadConfig({})).pages['/'])['@graph'];
+    assert.deepEqual(graph.map(part => part['@type']), ['WebApplication']);
+});
+
+test('a tool\'s title and description in search results are worded the way people search; the page keeps its name', () => {
+    const tool = tools.find(t => t.id === 'buses');
+    for (const lang of /** @type {const} */ (['en', 'el'])) {
+        const html = pages[localPath('/buses', lang)];
+        assert.equal(html.match(/<title>(.*?)<\/title>/)[1], `${tool.pageTitle[lang]} — Wayhop`);
+        assert.equal(meta(html, 'name', 'description'), tool.pageDescription[lang]);
+        assert.match(html, new RegExp(`<h1 class="sr-only">${tool.title[lang]}</h1>`));
+        assert.match(html, new RegExp(`aria-current="page">.*?<span>${tool.title[lang]}</span></a>`));
+    }
+    assert.equal(pages['/buses'].match(/<title>(.*?)<\/title>/)[1], 'Live bus arrivals near you in Athens — Wayhop');
+    // The offline page's tiles keep the short description
+    assert.ok(pages['/offline'].includes(tools.find(t => t.id === 'info').description.en));
+    // Every tool has them, in both languages
+    for (const t of tools) assert.ok(t.pageTitle?.en && t.pageTitle.el && t.pageDescription?.en && t.pageDescription.el, t.id);
+});
+
+test('a title that names Wayhop already has no " — Wayhop" after it', () => {
+    assert.equal(pages['/about'].match(/<title>(.*?)<\/title>/)[1], 'About Wayhop: a free app for Athens public transport');
+    assert.equal(pages['/el/about'].match(/<title>(.*?)<\/title>/)[1], 'Σχετικά με το Wayhop, δωρεάν εφαρμογή για την Αθήνα');
+    assert.equal(meta(pages['/about'], 'property', 'og:title'), 'About Wayhop: a free app for Athens public transport');
+    assert.equal(pages['/'].match(/<title>(.*?)<\/title>/)[1], 'Athens public transport: trips, live buses, metro — Wayhop');
+    assert.equal(pages['/el'].match(/<title>(.*?)<\/title>/)[1], 'Συγκοινωνίες Αθήνας: διαδρομές, λεωφορεία, μετρό — Wayhop');
+});
+
+test('the share image is described in the page\'s language', () => {
+    assert.equal(meta(pages['/'], 'property', 'og:image:alt'), 'Wayhop: live buses and metro in Athens');
+    assert.equal(meta(pages['/el/subway'], 'property', 'og:image:alt'), 'Wayhop: λεωφορεία και μετρό της Αθήνας σε πραγματικό χρόνο');
 });
 
 test('without SITE_URL the pages leave out absolute URLs', () => {

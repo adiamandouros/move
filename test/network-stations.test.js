@@ -195,15 +195,22 @@ test('before trains.json is built, the railway\'s pages can\'t be drawn yet (503
 
 test('the pages in both languages, a 404 for a stop that isn\'t one, and the sitemap', async () => {
     writeFileSync(trainsFile, JSON.stringify(trains));
+    // Titles in search results and the tab: English says "Athens" (people
+    // searching in English often mean somewhere else), the indexes their lines
     for (const [path, title] of [
-        ['/tram/stops', 'Tram stops'], ['/el/tram/stops/syntagma', 'Στάση τραμ Σύνταγμα'],
-        ['/suburban/stations', 'Suburban railway stations'], ['/suburban/stations/piraeus', 'Piraeus suburban railway station'],
+        ['/tram/stops', 'Athens tram stops: Lines 6 and 7'], ['/el/tram/stops', 'Στάσεις τραμ Αθήνας: Γραμμές 6 και 7'],
+        ['/tram/stops/syntagma', 'Syntagma tram stop, Athens'], ['/el/tram/stops/syntagma', 'Στάση τραμ Σύνταγμα'],
+        ['/suburban/stations', 'Athens suburban railway \\(Proastiakos\\) stations'], ['/el/suburban/stations', 'Σταθμοί Προαστιακού Αθήνας'],
+        ['/suburban/stations/piraeus', 'Piraeus suburban railway station, Athens'],
         ['/el/suburban/stations/megara', 'Σταθμός Προαστιακού Μέγαρα'],
     ]) {
         const { status, html } = await get(path);
         assert.equal(status, 200, path);
-        assert.match(html, new RegExp(`<title>${title}`), path);
+        assert.match(html, new RegExp(`<title>${title} — Wayhop</title>`), path);
     }
+    // The indexes keep their names on the page
+    assert.match((await get('/tram/stops')).html, /<h1 class="fw-semibold mb-2">Tram stops<\/h1>/);
+    assert.match((await get('/suburban/stations/piraeus')).html, /<meta name="description" content="Piraeus suburban railway \(Proastiakos\) station in Athens/);
     const { html } = await get('/tram/stops/syntagma');
     assert.match(html, /href="\/subway\?from=syntagma-tram"/, 'planned from the planner\'s id');
     assert.ok(!html.includes('id="lift-status"'), 'no lift status: STASY lists the metro\'s lifts');

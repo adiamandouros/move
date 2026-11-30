@@ -21,6 +21,11 @@ const SITE_PAGES = [{ href: STATION_PAGES.metro, iconName: 'stations', textKey: 
     ...[{ name: 'about', iconName: 'info' }, { name: 'privacy', iconName: 'private' }, { name: 'terms', iconName: 'terms' }, { name: 'contact', iconName: 'email' }]
         .map(({ name, iconName }) => ({ href: `/${name}`, iconName, textKey: `menu.${name}` }))];
 
+// A page's title in the browser's tab and in search results: with
+// " — Wayhop" after it, unless it already names Wayhop ("About Wayhop: …")
+/** @param {string} title */
+export const fullTitle = title => /\bWayhop\b/.test(title) ? title : `${title} — Wayhop`;
+
 // Each language's name in its own language, as is usual for language links
 const LANGUAGE_NAMES = { en: 'English', el: 'Ελληνικά' };
 const LANGUAGE_LABELS = { en: 'EN', el: 'ΕΛ' };
@@ -40,7 +45,7 @@ export const BROWSER_SHARED = /^(shell|announcements|location|favourites|lifts)\
 //                language; pages without one (the admin pages) are English only
 //   index        false keeps it out of search results; description is for
 //                the pages that are in them
-//   title        in the page's language, without " — Wayhop"
+//   title        in the page's language, without " — Wayhop" (fullTitle adds it)
 //   active       the tool whose navigation entry is highlighted
 //   content      the HTML inside <main> (a string, or built with html``)
 //   strings      the page's own strings ({ en, el }), for its view and its scripts
@@ -81,12 +86,12 @@ export function createRenderer(tools, pagePaths, config, layoutFile = 'server/vi
             other: other && path && { lang: other, path: localPath(path, other), name: LANGUAGE_NAMES[other] },
             languages: LANGS.map(l => ({ label: LANGUAGE_LABELS[l], active: l === lang })),
             suggestion: other && { text: stringsFor(other)['language.suggest'], close: stringsFor(other)['language.close'] },
-            title,
+            title: fullTitle(title),
             // Both alphabets: English pages have Greek too (the «ΕΛ» language link)
             fonts: Object.values(FONTS),
             // The installed app opens in the language it was installed in
             manifest: localPath('/manifest.webmanifest', lang),
-            seo: pageMeta({ path, index, lang, title: `${title} — Wayhop`, description, origin: config.siteUrl }),
+            seo: pageMeta({ path, index, lang, title: fullTitle(title), description, imageAlt: strings['share.image-alt'], origin: config.siteUrl }),
             adsenseClient: config.adsense.client ?? null,
             structuredData,
             styles,

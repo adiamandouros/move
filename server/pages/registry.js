@@ -82,8 +82,10 @@ export function sitePages(tools, config = loadConfig({}), rail = () => null) {
             const page = view(tool.view);
             return {
                 path: tool.path,
-                title: `tool.${tool.id}.title`,
-                description: `tool.${tool.id}.description`,
+                // In search results and the tab: tool.json's pageTitle and
+                // pageDescription, worded the way people search, if it has them
+                title: `tool.${tool.id}.${tool.pageTitle ? 'page-title' : 'title'}`,
+                description: `tool.${tool.id}.${tool.pageDescription ? 'page-description' : 'description'}`,
                 // Its data.json gives the view its values; with "rail", also its
                 // data.json "lastTrains" rows' times, as `metro` (last-trains.js);
                 // with "fares", its prices as the page shows them, as `prices` (fares.js)
