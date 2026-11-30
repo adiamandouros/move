@@ -362,7 +362,8 @@ export function stationPage(rail, id, { tools, origin = '', trains = null }) {
 // with a page; page(data, id): one's page, or the index for id null, as a
 // page of the site (registry.js lists the fields). renderPage puts a page in
 // its language and the layout (index.js, renderPages); paths() lists the
-// English paths for the sitemap. opened(req, lang): each page sent, for the
+// English paths for the sitemap, fingerprints() its pages' fingerprints for
+// the sitemap's dates. opened(req, lang): each page sent, for the
 // count of pages opened (index.js).
 /**
  * @template T
@@ -411,6 +412,16 @@ export function stationRouter({ base, read, ids, page, renderPage, opened = () =
         paths: () => {
             const { data } = current();
             return data ? [base, ...ids(data).map(id => `${base}/${id}`)] : [];
+        },
+        // Every page's fingerprint, for the sitemap's dates (page-dates.js):
+        // [address in its language, fingerprint], drawn from the data as it is
+        // now and not kept (the cache above holds only pages someone opened)
+        /** @param {(page: import('../../types/pages.js').Page, lang: Lang) => string} fingerprintPage */
+        fingerprints: fingerprintPage => {
+            const { data } = current();
+            if (!data) return [];
+            return [null, ...ids(data)].flatMap(id => LANGS.map(lang =>
+                /** @type {[string, string]} */ ([localPath(id ? `${base}/${id}` : base, lang), fingerprintPage(page(data, id), lang)])));
         },
     };
 }

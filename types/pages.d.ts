@@ -75,6 +75,8 @@ export interface Page {
     index?: boolean;
     /** The HTML inside <main>, from its view; strings: the page's, for {{t}} */
     content: (lang: Lang, strings: Record<string, string>) => string;
+    /** Its content without what changes by itself every day (the suburban stations' rows by date), for the sitemap's dates (page-dates.js, decision 85); without it, content */
+    steadyContent?: (lang: Lang, strings: Record<string, string>) => string;
     strings?: Strings;
     scripts?: string[];
     /** Its schema.org data, for <head> (seo.js) */

@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, utimesSync, writeFileSync } from 'fs';
+import { mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import express from 'express';
@@ -10,6 +10,7 @@ import { loadTools } from '../server/pages/registry.js';
 import { renderPages } from '../server/pages/index.js';
 import { breadcrumb, firstAndLast, indexView, mainDestination, stationPage, stationView } from '../server/pages/stations.js';
 import { rail } from './fixtures/rail.js';
+import { athensDate } from '../tools/subway/client/network.js';
 import { listen } from './support/listen.js';
 
 // The station pages (/subway/stations/<id>), built from rail.json
@@ -341,4 +342,66 @@ test('the breadcrumb: from the subway page to the page itself, in the views and 
     assert.deepEqual(breadcrumb(rail, null, 'en', s).map(c => c.path), ['/subway', '/subway/stations']);
     assert.deepEqual(stationView(rail, 'x', 'en', s).crumbs, breadcrumb(rail, 'x', 'en', s));
     assert.deepEqual(indexView(rail, 'en', s).crumbs, breadcrumb(rail, null, 'en', s));
+});
+
+// The sitemap's dates (decision 85): drawn from rail.json, a station's page
+// keeps its date until it changes
+test('a station page keeps its date in the sitemap until its page changes; a look with nothing changed doesn\'t pass', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'station-dates-'));
+    const [file, railCopy] = [join(dir, 'page-dates.json'), join(dir, 'rail.json')];
+    // With a tram network, empty: the tram's index is one of the pages
+    const withTram = { ...rail, tram: { stations: {}, lines: {} } };
+    writeFileSync(railCopy, JSON.stringify(withTram));
+    const config = loadConfig({ SITE_URL: 'https://wayhop.example' });
+    /** @param {() => boolean} [pass] */
+    const start = (pass = () => false) => {
+        createPages(tools, { railFile: railCopy, config, pageDatesFile: file, schedule: run => { pass = run; } });
+        return () => pass();
+    };
+    const read = () => JSON.parse(readFileSync(file, 'utf8'));
+    assert.equal(start()(), true);
+    assert.equal(read()['/el/subway/stations/x'][1], athensDate());
+    // As if dated long ago; after a restart, nothing changed, so every page keeps its date
+    const old = Object.fromEntries(Object.entries(read()).map(([path, [print]]) => [path, [print, '2026-01-01']]));
+    writeFileSync(file, JSON.stringify(old));
+    const pass = start();
+    assert.equal(pass(), true);
+    assert.deepEqual(read(), old);
+    // Gamma renamed: its page, the index and Cross (its neighbour on L2) change; Alpha and Beta, on L1 only, don't
+    writeFileSync(railCopy, JSON.stringify({ ...withTram, stations: { ...rail.stations, c: { ...rail.stations.c, name: { en: 'Gamma Square', el: 'Πλατεία Γάμμα' } } } }));
+    utimesSync(railCopy, new Date(), new Date(Date.now() + 5_000));
+    assert.equal(pass(), true);
+    const dates = read();
+    for (const path of ['/subway/stations/c', '/el/subway/stations/c', '/subway/stations', '/subway/stations/x']) assert.equal(dates[path][1], athensDate(), path);
+    for (const path of ['/subway/stations/a', '/el/subway/stations/b', '/about', '/el/trip']) assert.equal(dates[path][1], '2026-01-01', path);
+    assert.equal(pass(), false);
+});
+
+test('before rail.json is there, the pass waits: the station pages would look gone and lose their dates', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'station-dates-'));
+    /** @type {() => boolean} */
+    let pass = () => true;
+    createPages(tools, { railFile: join(dir, 'rail.json'), pageDatesFile: join(dir, 'page-dates.json'), schedule: run => { pass = run; } });
+    assert.equal(pass(), false);
+});
+
+test('a page that can\'t be drawn stops the pass and keeps every date: none dropped', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'station-dates-'));
+    const [file, railCopy] = [join(dir, 'page-dates.json'), join(dir, 'rail.json')];
+    writeFileSync(file, JSON.stringify({ '/subway/stations/x': ['old', '2026-01-01'] }));
+    // No tram network: its index can't be drawn
+    writeFileSync(railCopy, JSON.stringify(rail));
+    /** @type {() => boolean} */
+    let pass = () => true;
+    const errors = [];
+    const log = console.error;
+    console.error = message => errors.push(message);
+    try {
+        createPages(tools, { railFile: railCopy, pageDatesFile: file, schedule: run => { pass = run; } });
+        assert.equal(pass(), false);
+    } finally {
+        console.error = log;
+    }
+    assert.match(errors.join('\n'), /\[pages\] Couldn't work out when the pages changed, for the sitemap: /);
+    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { '/subway/stations/x': ['old', '2026-01-01'] });
 });

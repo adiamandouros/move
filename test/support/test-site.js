@@ -181,6 +181,7 @@ export const site = ({ env = {}, ...overrides } = {}) => createApp({
     usageFile: null,
     passesDir: null,
     riderTimesFile: null,
+    pageDatesFile: null,
     fetch: fakeNetwork(),
     oasaClient,
     // Every test comes from 127.0.0.1, so the per-visitor limit would be shared

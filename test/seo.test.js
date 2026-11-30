@@ -5,7 +5,8 @@ import express from 'express';
 import { loadConfig } from '../server/config.js';
 import { localPath } from '../server/pages/i18n.js';
 import { createPages, renderPages } from '../server/pages/index.js';
-import { loadTools } from '../server/pages/registry.js';
+import { loadTools, sitePages } from '../server/pages/registry.js';
+import { athensDate } from '../tools/subway/client/network.js';
 import { listen } from './support/listen.js';
 
 // What search engines and link previews see: meta tags, the Greek pages under
@@ -387,4 +388,39 @@ test('the sitemap lists every indexed page at the public address', async () => {
     const locs = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]);
     assert.deepEqual(locs, indexed.flatMap(p => [`https://move.example${p}`, `https://move.example${localPath(p, 'el')}`]));
     assert.match(xml, /<xhtml:link rel="alternate" hreflang="el" href="https:\/\/move\.example\/el\/subway"\/>/);
+});
+
+// The sitemap's dates (decision 85; page-dates.test.js has how they're kept)
+
+test('once the pass has run, the sitemap says the day each page last changed', async () => {
+    /** @type {() => boolean} */
+    let pass = () => false;
+    const app = express();
+    app.use(createPages(tools, { config, schedule: run => { pass = run; } }).router);
+    const site = await listen(app);
+    try {
+        assert.doesNotMatch(await (await fetch(`${site.url}/sitemap.xml`)).text(), /<lastmod>/);
+        assert.equal(pass(), true);
+        const xml = await (await fetch(`${site.url}/sitemap.xml`)).text();
+        const dated = [...xml.matchAll(/<url>\s*<loc>([^<]+)<\/loc>\s*<lastmod>([^<]+)<\/lastmod>\s*<xhtml:link/g)];
+        assert.deepEqual(dated.map(m => m[1]), indexed.flatMap(p => [`https://move.example${p}`, `https://move.example${localPath(p, 'el')}`]));
+        assert.ok(dated.every(m => m[2] === athensDate()));
+        // Nothing it's drawn from changed: the next look doesn't pass
+        assert.equal(pass(), false);
+    } finally {
+        site.close();
+    }
+});
+
+test('a page\'s fingerprint is its title, description and content in its language, not the layout around it', () => {
+    const plain = renderPages(tools, config);
+    const withAds = renderPages(tools, loadConfig({ SITE_URL: 'https://move.example/', ADSENSE_CLIENT: 'ca-pub-1234567890123456', ADSENSE_SLOT_INFO: '1234567' }));
+    const info = /** @type {import('../types/pages.js').Page} */ (sitePages(tools, config).find(page => page.path === '/info'));
+    // With ads the Info page has an ad slot and AdSense's tag; its fingerprint is the same
+    assert.notEqual(plain.pages['/info'], withAds.pages['/info']);
+    assert.equal(withAds.fingerprintPage(info, 'en'), plain.fingerprintPage(info, 'en'));
+    assert.notEqual(plain.fingerprintPage(info, 'el'), plain.fingerprintPage(info, 'en'));
+    for (const changed of [{ ...info, title: 'tool.subway.title' }, { ...info, description: 'tool.subway.description' }, { ...info, content: () => '<p>Other</p>' }]) {
+        assert.notEqual(plain.fingerprintPage(changed, 'en'), plain.fingerprintPage(info, 'en'));
+    }
 });

@@ -98,7 +98,7 @@ test('announcements: titles are text, and only web addresses are linked', async 
 // views (.hbs) and html`` (/js/core/html.js). Not in plain strings, and not
 // put into a view with {{{three braces}}}, except the page inside the layout.
 // (Strings may still start an XML or SVG document: the sitemap, the icon sprite.)
-const XML = new Set(['xml', 'urlset', 'url', 'loc', 'xhtml:link', 'svg', 'symbol']);
+const XML = new Set(['xml', 'urlset', 'url', 'loc', 'lastmod', 'xhtml:link', 'svg', 'symbol']);
 const sources = dirs => dirs.flatMap(dir => listFiles(dir)).map(file => ({ file, text: readFileSync(file, 'utf8') }));
 
 test('no HTML in plain strings: views or html`` only', () => {
