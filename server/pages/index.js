@@ -111,11 +111,11 @@ export function renderPages(tools = loadTools(), config = loadConfig({}), rail =
         const { strings, title, description } = pageText(page, lang);
         return fingerprint([title, description, String((page.steadyContent ?? page.content)(lang, strings))]);
     };
-    // The fingerprints of the indexed pages in the list, in each language,
-    // drawn as they are now: [address, fingerprint]
-    const fingerprints = () => list.filter(page => page.index !== false).flatMap(page =>
-        LANGS.map(lang => /** @type {[string, string]} */ ([localPath(page.path, lang), fingerprintPage(page, lang)])));
-    return { pages, railPages, indexed, notFound, errorPage, renderAdmin, renderPage, fingerprintPage, fingerprints };
+    // The indexed pages in the list, in each language, for the sitemap's
+    // dates: [address, page, lang]
+    const indexedPages = () => list.filter(page => page.index !== false).flatMap(page =>
+        LANGS.map(lang => /** @type {[string, import('../../types/pages.js').Page, import('../../types/pages.js').Lang]} */ ([localPath(page.path, lang), page, lang])));
+    return { pages, railPages, indexed, notFound, errorPage, renderAdmin, renderPage, fingerprintPage, indexedPages };
 }
 
 // The app manifest in one language (public/icon/site.webmanifest is the
@@ -140,11 +140,11 @@ function appManifest(lang, description) {
 /**
  * @param {import('../../types/pages.js').Tool[]} [tools]
  * @param {{ railFile?: string, trainsFile?: string, config?: import('../../types/config.js').Config, usage?: Pick<import('../oasa/usage.js').Usage, 'page'>,
- *   pageDatesFile?: string | null, schedule?: (pass: () => boolean) => void }} [options]
+ *   pageDatesFile?: string | null, schedule?: (pass: () => Promise<boolean>) => void }} [options]
  */
 export function createPages(tools = loadTools(), { railFile, trainsFile, config = loadConfig({}), usage = { page() {} }, pageDatesFile = null, schedule = scheduleDating } = {}) {
     const rail = railFile ? railReader(railFile) : () => ({ key: null, rail: null });
-    const { pages, railPages, indexed, notFound, errorPage, renderAdmin, renderPage, fingerprintPage, fingerprints } = renderPages(tools, config, () => rail().rail);
+    const { pages, railPages, indexed, notFound, errorPage, renderAdmin, renderPage, fingerprintPage, indexedPages } = renderPages(tools, config, () => rail().rail);
     const serviceWorker = renderServiceWorker(tools, pages);
     const router = express.Router();
     // A page sent because someone opened it: a browser's own request for it
@@ -176,22 +176,36 @@ export function createPages(tools = loadTools(), { railFile, trainsFile, config 
     // pages' cache) and dates the ones that changed. It runs when rail.json,
     // trains.json or the day changed since the last one (their readers' keys
     // say so), or the server has just started, as a deploy may change any page.
+    // One page at a time, visitors' requests answered in between: drawn in one
+    // go, the 368 pages held every request for the whole pass (0.7 s on a fast
+    // machine, long enough on a busy one for the Trip page's address search
+    // to give up).
     const dates = pageDates(pageDatesFile);
     const trains = trainsFile ? railReader(trainsFile) : () => ({ key: null, rail: null });
     let datedFor = /** @type {string | null} */ (null);
+    let passing = false;
     // → whether it passed
-    const datePages = () => {
+    const datePages = async () => {
         const key = `${rail().key} ${trains().key}`;
         // Before the data's there (the first build), the station pages would
         // look gone and lose their dates
-        if (key === datedFor || (railFile && !rail().rail) || (trainsFile && !trains().rail)) return false;
+        if (passing || key === datedFor || (railFile && !rail().rail) || (trainsFile && !trains().rail)) return false;
+        passing = true;
         try {
-            dates.update(Object.fromEntries([...fingerprints(), ...stations.flatMap(network => network.fingerprints(fingerprintPage))]), athensDate());
+            /** @type {Record<string, string>} */
+            const prints = {};
+            for (const [path, page, lang] of [...indexedPages(), ...stations.flatMap(network => network.pages())]) {
+                prints[path] = fingerprintPage(page, lang);
+                await breathe();
+            }
+            dates.update(prints, athensDate());
             datedFor = key;
             return true;
         } catch (err) {
             console.error(`[pages] Couldn't work out when the pages changed, for the sitemap: ${messageOf(err)}`);
             return false;
+        } finally {
+            passing = false;
         }
     };
     schedule(datePages);
@@ -258,6 +272,9 @@ export function createPages(tools = loadTools(), { railFile, trainsFile, config 
         datePages,
     };
 }
+
+// Lets everything waiting run (visitors' requests) before going on
+const breathe = () => new Promise(resolve => setImmediate(resolve));
 
 // When the pass for the sitemap's dates runs (decision 85): 5 minutes after
 // the server starts, off the restart's busy moment, then a look every hour,

@@ -799,7 +799,8 @@ The sitemap gives each page the day it last changed (`<lastmod>`, decision
 description and content, and the day it changed, in
 `data/local/page-dates.json`. A pass over every page works them out 5
 minutes after the server starts, then whenever rail.json, trains.json or the
-day changed (looked at every hour); it keeps nothing of the pages it draws.
+day changed (looked at every hour), one page at a time so requests are
+answered in between; it keeps nothing of the pages it draws.
 The layout doesn't count, nor a suburban station's rows by date
 (`steadyContent`).
 

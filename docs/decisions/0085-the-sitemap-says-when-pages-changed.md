@@ -35,6 +35,11 @@ numbers; every option as recommended.
   day's date (Athens). Measured: 0.5 s for all 368 here, the heap at most
   0.3 MB larger meanwhile, nothing kept. It doesn't use the station pages'
   cache, which with all of them in would hold about 25 MB of heap.
+- **One page at a time**, letting visitors' requests be answered between
+  pages: the server is never held for more than one page (17 ms at most
+  measured). Drawn in one go, the pass held every request for all of it
+  (0.7 s here); on GitHub's busy runner the Trip page's address search
+  waited past its 10 seconds and gave up, which the browser tests caught.
 - **It runs 5 minutes after the server starts** (a deploy can change any
   page; not at the restart's busy moment), **then looks every hour** and
   passes only when rail.json, trains.json or the day changed: about two or

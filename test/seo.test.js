@@ -393,20 +393,20 @@ test('the sitemap lists every indexed page at the public address', async () => {
 // The sitemap's dates (decision 85; page-dates.test.js has how they're kept)
 
 test('once the pass has run, the sitemap says the day each page last changed', async () => {
-    /** @type {() => boolean} */
-    let pass = () => false;
+    /** @type {() => Promise<boolean>} */
+    let pass = async () => false;
     const app = express();
     app.use(createPages(tools, { config, schedule: run => { pass = run; } }).router);
     const site = await listen(app);
     try {
         assert.doesNotMatch(await (await fetch(`${site.url}/sitemap.xml`)).text(), /<lastmod>/);
-        assert.equal(pass(), true);
+        assert.equal(await pass(), true);
         const xml = await (await fetch(`${site.url}/sitemap.xml`)).text();
         const dated = [...xml.matchAll(/<url>\s*<loc>([^<]+)<\/loc>\s*<lastmod>([^<]+)<\/lastmod>\s*<xhtml:link/g)];
         assert.deepEqual(dated.map(m => m[1]), indexed.flatMap(p => [`https://move.example${p}`, `https://move.example${localPath(p, 'el')}`]));
         assert.ok(dated.every(m => m[2] === athensDate()));
         // Nothing it's drawn from changed: the next look doesn't pass
-        assert.equal(pass(), false);
+        assert.equal(await pass(), false);
     } finally {
         site.close();
     }
