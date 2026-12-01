@@ -1,4 +1,4 @@
-import { html, icon, localName, setHtml } from '/js/core/html.js';
+import { format, html, icon, localName, setHtml } from '/js/core/html.js';
 import { language, localHref, t } from '/js/core/i18n.js';
 import { linePill, pillList } from '/js/core/lines.js';
 import { suburbanId } from '/tools/subway/network.js';
@@ -330,7 +330,7 @@ export function drawMap(network, layout, { id: mapId, colors, link, changes, wal
             return html`<linearGradient id="${gradient}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">
                 <stop offset="0.3" stop-color="${lineColor(line)}"/><stop offset="1" stop-color="${lineColor(line)}" stop-opacity="0"/>
             </linearGradient><path class="map-beyond" d="M${x1} ${y1}L${x2} ${y2}" stroke="url(#${gradient})"/>
-            <g class="map-beyond-name"><text x="${x2 + lx * LABEL_GAP}" y="${y2 + ly * LABEL_GAP}" text-anchor="${anchor}" dominant-baseline="${baseline}">${t('info.toward-end').replace('{toward}', localName(network.stations[to].name, language))}</text></g>`;
+            <g class="map-beyond-name"><text x="${x2 + lx * LABEL_GAP}" y="${y2 + ly * LABEL_GAP}" text-anchor="${anchor}" dominant-baseline="${baseline}">${format(t('info.toward-end'), { toward: localName(network.stations[to].name, language) })}</text></g>`;
         });
     });
 
@@ -650,8 +650,8 @@ export function stationList(network, { link = () => null, changes = () => [], sh
         });
         const { extra } = lineParts(line);
         const ways = Object.values(line.directions).slice(1).filter(d => extra.some(run => directionStations(d).includes(run[1])))
-            .map(d => html`<p class="station-way">${t('info.other-way').replace('{toward}', localName(d.toward, language))} ${extra.map(run => run.map(name).join(' – ')).join('; ')}.</p>`);
-        const further = on.map(to => html`<p class="station-way">${t('info.goes-on').replace('{toward}', name(to))}</p>`);
+            .map(d => html`<p class="station-way">${format(t('info.other-way'), { toward: localName(d.toward, language) })} ${extra.map(run => run.map(name).join(' – ')).join('; ')}.</p>`);
+        const further = on.map(to => html`<p class="station-way">${format(t('info.goes-on'), { toward: name(to) })}</p>`);
         return html`<h5 class="station-line">${linePill(lineId, line.name)} ${name(ids[0])} – ${name(last)}</h5>
             <ol class="station-stops">${items}</ol>${ways}${further}`;
     })}`;

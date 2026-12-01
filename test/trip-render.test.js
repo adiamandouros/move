@@ -193,8 +193,10 @@ for (const lang of ['en', 'el']) {
         const view = String(drawTrip(network, trip, kyprou));
         check(view);
         const card = view.slice(view.indexOf('trip-card'), view.indexOf(s['trip.other-ways']));
-        const stop = s['trip.walk-to'].replace('{place}', lang === 'el' ? 'Νέος Κόσμος (τραμ)' : 'Neos Kosmos (tram)');
+        const stop = format(s['trip.walk-to'], { place: lang === 'el' ? 'Νέος Κόσμος (τραμ)' : 'Neos Kosmos (tram)' });
         assert.ok(card.includes(stop), 'the walk to the tram stop');
+        // In Greek, as said after «ως» (greek.js)
+        if (lang === 'el') assert.ok(card.includes('Περπάτημα ως Νέο Κόσμο (τραμ)'), card);
         assert.ok(card.indexOf(stop) < card.indexOf('line-t6'), 'before the tram');
         assert.ok(card.includes(`<li class="trip-leg strip-t6">${subwayCard(network, trip.options[0].plan.legs[0], null, NOW.seconds)}</li>`), 'the Subway page\'s card');
         assert.ok(!card.includes('train-diagram'), 'a tram has no front or back');
@@ -215,7 +217,7 @@ for (const lang of ['en', 'el']) {
 
     test(`${lang}: a change on foot and a last walk to a stop are steps, each in its place`, () => {
         const named = id => lang === 'el' ? network.stations[id].name.el : network.stations[id].name.en;
-        const walkTo = id => s['trip.walk-to'].replace('{place}', named(id));
+        const walkTo = id => format(s['trip.walk-to'], { place: named(id) });
         const station = id => ({ lat: network.stations[id].coords[0], lng: network.stations[id].coords[1], station: id, title: named(id), exact: null });
         // M1 to Faliro, on foot to Gipedo Karaiskaki, T7
         const change = String(drawTrip(network, doorToDoor(network, station('kifisia'), station('evangelistria'), NOW), station('evangelistria')));

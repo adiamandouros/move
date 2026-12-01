@@ -341,7 +341,7 @@ test('a station\'s words in the search: none when its lifts work', async () => {
     const gaps = [{ station: 'omonia', toward: 'Piraeus' }];
     assert.deepEqual(en.liftWords(lifts, 'omonia', gaps), { text: 'Steps only toward Piraeus', closed: true });
     assert.deepEqual(en.liftWords(lifts, 'kerameikos', [{ station: 'kerameikos', toward: 'Airport' }]), { text: 'No step-free access right now', closed: true });
-    assert.deepEqual(el.liftWords(null, 'thiseio', [{ station: 'thiseio', toward: 'Πειραιάς' }]), { text: 'Μόνο με σκαλοπάτια προς Πειραιάς', closed: true });
+    assert.deepEqual(el.liftWords(null, 'thiseio', [{ station: 'thiseio', toward: 'Πειραιάς' }]), { text: 'Μόνο με σκαλοπάτια προς Πειραιά', closed: true });
 });
 
 test('the platforms with steps only, from the data: each once, with where their trains go', async () => {

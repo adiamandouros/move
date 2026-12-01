@@ -6,7 +6,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import express from 'express';
 import { favouriteButton } from '../../public/js/core/favourites.js';
-import { format, formatDate, localName, walkingUrl } from '../../public/js/core/html.js';
+import { format, formatDate, heardAfter, localName, walkingUrl } from '../../public/js/core/html.js';
 import { linePill, pillList, stationSign } from '../../public/js/core/lines.js';
 import { centralPlatformBadge, clockTime, diagramLegend, diagramSymbols, exitDiagram, lineEnd, liftCaution, STATION_PAGES, stopNote } from '../../public/js/core/metro.js';
 import { athensDate } from '../../tools/subway/client/network.js';
@@ -166,7 +166,7 @@ export function directionCard({ n, lineId, lineName, dirId, end, previous, next,
     return {
         headingId: `${lineId}-${dirId}-${n}`.toLowerCase(),
         lineBadge: linePill(lineId, lineName, 'l'),
-        endSign: stationSign(end, [lineId]),
+        endSign: heardAfter(s('subway.toward'), end, stationSign(end, [lineId])),
         previous,
         next,
         stepFree: { text: s(`stations.step-free.${stepFree ?? 'unknown'}`), none: stepFree === 'no' },

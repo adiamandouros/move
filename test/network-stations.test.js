@@ -53,8 +53,9 @@ test('a tram stop\'s page: its own sign, the walk to the metro station of the sa
     assert.equal(view.changes.length, 1);
     assert.match(String(view.changes[0].text), /<a href="\/subway\/stations\/syntagma">Syntagma<\/a>/);
     assert.match(text(view.changes[0].text), /M2 , M3 Syntagma · ~4' about 4 minutes on foot/);
-    // Syntagma is T6's end: one direction leaves from here
-    assert.deepEqual(cards(view).map(card => text(card.endSign)), ['Pikrodafni']);
+    // Syntagma is T6's end: one direction leaves from here ("toward" for
+    // screen readers, before the sign)
+    assert.deepEqual(cards(view).map(card => text(card.endSign)), ['toward Pikrodafni']);
     const [card] = cards(view);
     assert.equal(card.previous, null);
     assert.deepEqual(card.next, { href: '/tram/stops/zappeio', name: 'Zappio' });
@@ -94,7 +95,7 @@ test('a suburban station\'s page: by its own id, its trains by date from today, 
     assert.match(view.changes[0].note, /isn’t in the metro’s building/);
     assert.equal(view.ticket, null, 'inside OASA\'s ticket');
     // Piraeus is where A1 and A4 begin
-    assert.deepEqual(cards(view).map(card => text(card.lineBadge) + ' ' + text(card.endSign)), ['A1 Airport', 'A4 Kiato']);
+    assert.deepEqual(cards(view).map(card => text(card.lineBadge) + ' ' + text(card.endSign)), ['A1 toward Airport', 'A4 toward Kiato']);
     const [a1] = cards(view);
     assert.deepEqual(a1.times.map(row => row.days), ['Today, Wed 21/10', 'Thu 22/10', 'Fri 23/10', 'Sat 24/10', 'Sun 25/10'], 'yesterday left out');
     assert.ok(a1.times.every(row => /^\d\d:\d\d$/.test(row.first) && /^\d\d:\d\d$/.test(row.last) && row.none === null));
@@ -221,6 +222,19 @@ test('the pages in both languages, a 404 for a stop that isn\'t one, and the sit
     for (const path of ['/tram/stops', '/tram/stops/syntagma', '/el/tram/stops/syntagma', '/suburban/stations', '/suburban/stations/chalkida', '/el/suburban/stations/chalkida']) {
         assert.ok(sitemap.includes(`https://wayhop.example${path}<`), path);
     }
+});
+
+// Greek puts a name after προς or από in the accusative (public/js/core/greek.js):
+// Google and screen readers read "M1 → προς Πειραιάς" on every M1 station page
+test('a Greek station page says where its trains go as Greek does: “προς Πειραιά”, “από Πειραιά”, its sign still “Πειραιάς”', async () => {
+    const omonia = (await get('/el/subway/stations/omonia')).html;
+    assert.match(omonia, /<span class="sr-only">προς Πειραιά<\/span><span aria-hidden="true"><span class="station-sign[^"]*">Πειραιάς<\/span><\/span>/);
+    assert.ok(text(omonia).includes('Πρώτα και τελευταία δρομολόγια από Ομόνοια προς Πειραιά'), 'the times table\'s caption');
+    const piraeus = text((await get('/el/subway/stations/piraeus')).html);
+    assert.ok(piraeus.includes('Πρώτα και τελευταία δρομολόγια από Πειραιά προς'), piraeus);
+    const antonios = text((await get('/el/subway/stations/agios-antonios')).html);
+    assert.ok(antonios.includes('από Άγιο Αντώνιο προς'), antonios);
+    for (const page of [omonia, piraeus, antonios]) assert.doesNotMatch(text(page), /(προς|από) (Πειραιάς|Άγιος Αντώνιος)/);
 });
 
 // The sitemap's dates (decision 85)

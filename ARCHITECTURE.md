@@ -113,7 +113,9 @@ pieces both the subway page and the station pages show are built once, in
 
 - `{{t "key"}}`: the page's string; `{{t "stations.toward" name=toward}}`
   fills its `{name}` (with a piece built with ``html`` `` as it is, a pill
-  say; `formatHtml()` in `/js/core/html.js`).
+  say; `formatHtml()` in `/js/core/html.js`). A station's name right after
+  a Greek preposition goes in as Greek says it there, "προς Πειραιά", not
+  "προς Πειραιάς" (`greek.js`, the same in `format()`).
 - `{{#ifLang "en"}}…{{else}}…{{/ifLang}}`: text written in both languages
   (paragraphs with links, lists), the English first.
 - `{{icon "geo-alt" "me-1"}}`: an icon from the sprite.
@@ -198,7 +200,8 @@ pages use.
 - `public/js/core/`: modules any page can import. `shell.js` runs on every
   page (location, language link, service worker). `i18n.js`, `html.js`
   (`html`, `setHtml`, `safeUrl`, `format`, `localName`, `walkingUrl`,
-  `icon`, `formatHtml`), `lines.js` (lines' pills and buses' plates),
+  `icon`, `formatHtml`, `heardAfter`), `greek.js` (names as Greek says
+  them after a preposition), `lines.js` (lines' pills and buses' plates),
   `metro.js` (what the subway page and the station pages share: train
   diagram, central platform badge, stop notes, times),
   `location.js`, `announcements.js`, `lifts.js` (lifts out of service, for

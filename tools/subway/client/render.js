@@ -1,5 +1,5 @@
 import { language, localHref, t } from '/js/core/i18n.js';
-import { closableNotice, format, formatDate, formatHtml, html, icon, localName, notice, walkingUrl as walkingTo } from '/js/core/html.js';
+import { closableNotice, format, formatDate, formatHtml, heardAfter, html, icon, localName, notice, walkingUrl as walkingTo } from '/js/core/html.js';
 import { liftNotice, liftSummary, metroStations, ridePlatforms, stationPlatforms, stepFreeGaps } from '/js/core/lifts.js';
 import { linePill, pillList, stationSign } from '/js/core/lines.js';
 import { epochAt, minutesBadge, minutesLeft, minutesMark, minutesWords, timeBadge } from '/js/core/times.js';
@@ -189,7 +189,7 @@ export function legCard(rail, leg, next, now, level, tomorrow, timed, key, open)
             <div class="result-header d-flex align-items-center gap-2 mb-2">
                 <${heading} class="leg-title">
                     ${linePill(leg.line, line.name, 'l')}
-                    <span class="direction-text"><span aria-hidden="true">→ </span><span class="sr-only">${t('subway.toward')} </span>${stationSign(toward, [leg.line])}</span>
+                    <span class="direction-text"><span aria-hidden="true">→ </span>${heardAfter(t('subway.toward'), toward, stationSign(toward, [leg.line]))}</span>
                 </${heading}>
                 <div class="schedule-section ms-auto" data-badges>${now && departureChips(leg.departures, now, tomorrow, words)}</div>
             </div>
@@ -416,5 +416,5 @@ export function routeSummary(rail, plans, now, tomorrow = false, lifts = null) {
     const total = time ? ` ${t('subway.arrive')} ${t('subway.about')} ${clockTime(time.arrives)}, ${minutesWords(time.minutes, t)}.` : '';
     const access = liftSummary(lifts, tripStations(rail, plans), id => stationName(rail, id), tripGaps(rail, plans));
     const walk = plans[0].walkFirst ? `${format(t('subway.walk-to'), { station: stationName(rail, leg.from) })}, ${minutesWords(plans[0].walkFirst, t, true)}. ` : '';
-    return `${tomorrow ? `${t('subway.tomorrow')} ` : ''}${options}${walk}${line.name} ${t('subway.toward')} ${toward}${when}.${total}${access ? ` ${access}` : ''}`;
+    return `${tomorrow ? `${t('subway.tomorrow')} ` : ''}${options}${walk}${line.name} ${format(`${t('subway.toward')} {toward}`, { toward })}${when}.${total}${access ? ` ${access}` : ''}`;
 }
