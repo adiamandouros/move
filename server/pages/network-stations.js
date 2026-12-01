@@ -8,10 +8,10 @@ import { favouriteButton } from '../../public/js/core/favourites.js';
 import { linePill, pillList, stationSign } from '../../public/js/core/lines.js';
 import { clockTime, STATION_PAGES } from '../../public/js/core/metro.js';
 import { athensDate, suburbanId, withSuburban, withTram } from '../../tools/subway/client/network.js';
-import { mergeStrings, stringGetter } from './i18n.js';
+import { stringGetter } from './i18n.js';
 import { railReader } from './rail-file.js';
 import { stationChanges, stationWalks } from './station-changes.js';
-import { daysText, directionCard, firstAndLast, lineNumber, placeData, seeAlso, STATION_STRINGS, stationRouter } from './stations.js';
+import { daysText, directionCard, firstAndLast, infoLinks, lineNumber, placeData, seeAlso, stationRouter, stationStrings } from './stations.js';
 import { view } from './templates.js';
 
 // A page for every tram stop and every suburban railway station, and an
@@ -148,6 +148,8 @@ export function tramStopView(rail, id, lang, s, trains = null) {
         lines,
         walking: walkingUrl(lat, lng),
         favourite: favouriteButton({ kind: 'station', key: plannerId, text: s('favourites.star'), cls: 'btn btn-sm btn-outline-secondary rounded-pill', hidden: true }),
+        // The tram's closing times are in Info's, with the metro's
+        moreInfo: infoLinks(['hours'], s),
         // The tram's timetable is the metro's feed
         timetable: { gtfs: lines.some(line => line.directions.some(d => d.times.length)) ? { old: athensDate() > rail.feed.validTo, date: formatDate(rail.feed.validTo) } : null },
     };
@@ -263,6 +265,8 @@ export function suburbanStationView(rail, trains, id, lang, s, today = athensDat
         changes: stationChanges(rail, trains, `suburban:${id}`, lang, s),
         // Beyond OASA's ticket: a Hellenic Train ticket, as the planner says
         ticket: station.oasaTicket === false ? format(s('subway.train-ticket'), { station: name }) : null,
+        // Info's closing times are the metro's and the tram's: only the airport here
+        airportInfo: id === 'airport' ? infoLinks(['airport'], s) : [],
         lines,
         walking: walkingUrl(lat, lng),
         favourite: favouriteButton({ kind: 'station', key: plannerId, text: s('favourites.star'), cls: 'btn btn-sm btn-outline-secondary rounded-pill', hidden: true }),
@@ -334,7 +338,7 @@ export function suburbanStationPage(rail, trains, id, { tools, origin = '', toda
 
 // What every station page shares (registry.js lists a page's fields)
 /** @param {import('../../types/pages.js').Tool[]} tools */
-const commonPage = tools => ({ active: 'subway', ad: 'station', readyBuses: true, strings: mergeStrings(STATION_STRINGS, tools.find(t => t.id === 'subway')?.strings ?? {}) });
+const commonPage = tools => ({ active: 'subway', ad: 'station', readyBuses: true, strings: stationStrings(tools) });
 
 // The tram's and the suburban railway's station pages: → [{ router, paths() }]
 // (stationRouter). The tram's are drawn from rail.json, the railway's from

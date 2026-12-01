@@ -1,8 +1,9 @@
 {{!-- A smaller toggle inside a section, styled like its sub-headings, around
 what it shows: {{#> subsection id="tram-map" level=3 title="info.tram"}}…{{/subsection}}.
-Closed at first. Its button is #toggle-<id>, its content #<id>; `level` is
-the heading's (3 inside a section). --}}
+Closed at first, hidden="until-found" like a section's. Its button is
+#toggle-<id>, its content #<id> (so /info#<id> opens it and its section);
+`level` is the heading's (3 inside a section). --}}
 <h{{level}} class="info-subhead"><button type="button" class="accordion-button collapsed info-subtoggle" data-bs-toggle="collapse" data-bs-target="#{{id}}" aria-expanded="false" aria-controls="{{id}}" id="toggle-{{id}}"><span>{{t title}}</span></button></h{{level}}>
-<div id="{{id}}" class="collapse">
+<div id="{{id}}" class="collapse" hidden="until-found">
 {{> @partial-block}}
 </div>

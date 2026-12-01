@@ -3225,6 +3225,25 @@ body {
     --bs-accordion-btn-focus-box-shadow: inset var(--focus-ring);
 }
 
+/* A closed section is hidden="until-found", so find in page and links to a
+   piece of its text open it (tools/info/client/sections.js). Bootstrap's
+   display: none would hide it from them, and so would its reboot's
+   [hidden] { display: none !important }: closed, it's a box with nothing in
+   it shown instead. Without content-visibility (older browsers) it stays
+   display: none, as before. */
+@supports (content-visibility: hidden) {
+    .info-accordion .collapse:not(.show)[hidden="until-found"] {
+        display: block !important;
+        content-visibility: hidden;
+    }
+}
+
+/* An address like /info#airport scrolls to its section with a little room above */
+.info-accordion > .accordion-item,
+.info-subhead {
+    scroll-margin-top: var(--wh-space-3);
+}
+
 .info-accordion > .accordion-item {
     margin-bottom: var(--wh-space-3);
     border-top: var(--bs-accordion-border-width) solid var(--bs-accordion-border-color);

@@ -143,3 +143,128 @@ test.describe('with a keyboard', () => {
         await expect(page.locator('#stop-search-to')).toHaveValue('Athens');
     });
 });
+
+// ── A section by its address (SEO · 4) ───────────────────────────────────────
+
+// A heading at the top of the screen, or as near as the page scrolls (the
+// box that scrolls), once the page has loaded and settled
+async function atTop(page, heading) {
+    await page.waitForLoadState('load');
+    await expect.poll(async () => {
+        const top = (await heading.boundingBox()).y;
+        if (top < 0) return `above the screen (${top})`;
+        if (top < 60) return 'at the top';
+        // Every box it's in that scrolls (#app-content, <main> on a phone, the window) at its end
+        const end = await heading.evaluate(el => {
+            const boxes = [document.scrollingElement];
+            for (let box = el.parentElement; box; box = box.parentElement) {
+                if (/auto|scroll/.test(getComputedStyle(box).overflowY)) boxes.push(box);
+            }
+            return boxes.filter(box => box.scrollHeight > box.clientHeight + 1)
+                .every(box => Math.ceil(box.scrollTop + box.clientHeight) >= box.scrollHeight - 1);
+        });
+        return end ? 'at the top' : `${top} px down, the page not scrolled to its end`;
+    }).toBe('at the top');
+}
+
+for (const lang of ['', '/el']) {
+    test(`${lang || '/'}info#airport opens that section at the top of the screen, the others closed`, async ({ page }, { project }) => {
+        await page.goto(`${lang}/info#airport`);
+        await expect(page.locator('#toggle-airport')).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.locator('#toggle-airport')).not.toHaveClass(/collapsed/);
+        await expect(page.locator('#sec-airport')).toBeVisible();
+        await expect(page.locator('#sec-airport')).not.toHaveAttribute('hidden');
+        await expect(page.locator('#sec-airport')).toContainText('X95');
+        await expect(page.locator('#sec-hours')).toBeHidden();
+        await expect(page.locator('.accordion-button[aria-expanded="true"]')).toHaveCount(1);
+        await atTop(page, page.locator('#airport'));
+        // The address stays as it came
+        await expect(page).toHaveURL(new RegExp(`${lang}/info#airport$`));
+        expect(await axe(page)).toEqual([]);
+        if (project.name !== 'iphone') {
+            const walk = await keyboardWalk(page);
+            expect(walk.problems, `keyboard walk: ${walk.stops.join(' → ')}`).toEqual([]);
+        }
+        // It closes by hand like any other, and the address forgets it
+        await page.locator('#toggle-airport').click();
+        await expect(page.locator('#sec-airport')).toBeHidden();
+        await expect(page.locator('#sec-airport')).toHaveAttribute('hidden', 'until-found');
+        await expect(page).toHaveURL(new RegExp(`${lang}/info$`));
+    });
+}
+
+test('a part inside a section by its address: /info#metro opens Maps and the metro map, drawn', async ({ page }) => {
+    await page.goto('/info#metro');
+    await expect(page.locator('#toggle-map')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#toggle-metro')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#metro-map > .map-svg .map-station').first()).toBeAttached();
+    await expect(page.locator('#toggle-tram')).toHaveAttribute('aria-expanded', 'false');
+    // The tram's map left undrawn, as when opened by hand
+    await expect(page.locator('#tram-map .map-svg')).toHaveCount(0);
+    await atTop(page, page.locator('h3:has(#toggle-metro)'));
+});
+
+test('Home\'s "All announcements" address opens the announcements; a new address on the page opens its section', async ({ page }) => {
+    await page.goto('/info#announcements');
+    await expect(page.locator('#toggle-announcements')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#announcements li').first()).toBeVisible();
+    await page.evaluate(() => { location.hash = 'night'; });
+    await expect(page.locator('#toggle-night')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#sec-night')).toBeVisible();
+    // An address naming nothing, or malformed, leaves the page as it is
+    for (const hash of ['nope', '%']) {
+        await page.goto('/about');
+        await page.goto(`/info#${hash}`);
+        await expect(page.locator('h1')).toBeVisible();
+        await expect(page.locator('.accordion-button[aria-expanded="true"]')).toHaveCount(0);
+    }
+});
+
+test('the address follows a section opened by hand, without a step for Back', async ({ page }) => {
+    await page.goto('/about');
+    await page.goto('/info');
+    await openSection(page, '#toggle-tickets');
+    await expect(page).toHaveURL(/\/info#tickets$/);
+    await openSection(page, '#toggle-map');
+    await expect(page).toHaveURL(/\/info#map$/);
+    await openSection(page, '#toggle-tram');
+    await expect(page).toHaveURL(/\/info#tram$/);
+    // Closing the part: back to its section's address
+    await page.locator('#toggle-tram').click();
+    await expect(page.locator('#tram')).toHaveAttribute('hidden', 'until-found');
+    await expect(page).toHaveURL(/\/info#map$/);
+    // Closing another than the address's leaves it
+    await page.locator('#toggle-tickets').click();
+    await expect(page.locator('#sec-tickets')).toBeHidden();
+    await expect(page).toHaveURL(/\/info#map$/);
+    // Back: the page before, not a section
+    await page.goBack();
+    await expect(page).toHaveURL(/\/about$/);
+    // Reopened from the address it had, with the language it's switched to
+    await page.goto('/info#map');
+    await expect(page.locator('#toggle-map')).toHaveAttribute('aria-expanded', 'true');
+});
+
+test.describe('found in a closed section', () => {
+    // hidden="until-found" and links to a piece of text: Chromium's
+    test.beforeEach(onlyOn('phone', 'desktop'));
+
+    test('a search result\'s link to a piece of its text opens it', async ({ page }) => {
+        await page.goto('/info#:~:text=X96');
+        await expect(page.locator('#toggle-airport')).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.locator('#sec-airport')).toBeVisible();
+        // Inside a part of a section: both open
+        await page.goto('/about');
+        await page.goto('/info#:~:text=Stations%20by%20line');
+        await expect(page.locator('#toggle-map')).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.locator('#toggle-metro')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    test('closed, the text is in the page for search, though not shown', async ({ page }) => {
+        await page.goto('/info');
+        const panel = page.locator('#sec-tickets');
+        await expect(panel).toBeHidden();
+        await expect(panel).toHaveCSS('content-visibility', 'hidden');
+        expect(await panel.evaluate(el => el.textContent.length)).toBeGreaterThan(200);
+    });
+});

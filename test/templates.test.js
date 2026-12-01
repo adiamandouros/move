@@ -159,22 +159,27 @@ test('{{#external}}: a link to another site, in a new tab, that says so; nothing
     assert.throws(() => render('{{#external href="https://x.gr/"}}x{{/external}}', {}, { lang: 'el', strings: {} }), /no string "shell\.new-tab" \(el\)/);
 });
 
-test('{{#> section}}: an accordion section around its content, closed unless open=true', () => {
+test('{{#> section}}: an accordion section around its content, closed (and found in page) unless open=true, its address its id', () => {
     const strings = { 'info.map': 'Map' };
     const html = source => render(source, { inside: 'x' }, { lang: 'en', strings }).replace(/\s+</g, '<');
     const closed = html('{{#> section id="map" iconName="map" title="info.map"}}<p>{{inside}}</p>{{/section}}');
     assert.match(closed, /<button type="button" class="accordion-button collapsed" data-bs-toggle="collapse" data-bs-target="#sec-map" aria-expanded="false" aria-controls="sec-map" id="toggle-map"><svg [^]*#map"><\/use><\/svg><span>Map<\/span><\/button>/);
-    // The content, with the page's values, inside the section's body
-    assert.match(closed, /<div class="accordion-collapse collapse" id="sec-map"><div class="accordion-body info-body"><p>x<\/p><\/div>/);
+    // The section is #map, for /info#map
+    assert.match(closed, /^<section class="accordion-item" id="map">/);
+    // The content, with the page's values, inside the section's body, hidden
+    // until found (find in page, a link to a piece of its text)
+    assert.match(closed, /<div class="accordion-collapse collapse" id="sec-map" hidden="until-found"><div class="accordion-body info-body"><p>x<\/p><\/div>/);
     const open = html('{{#> section id="map" iconName="map" title="info.map" open=true}}{{/section}}');
     assert.match(open, /class="accordion-button" [^>]*aria-expanded="true"/);
-    assert.match(open, /class="accordion-collapse collapse show"/);
+    assert.match(open, /class="accordion-collapse collapse show" id="sec-map">/);
+    // An element inside with the section's id: the section goes without
+    assert.match(html('{{#> section id="map" anchorInside=true iconName="map" title="info.map"}}<div id="map"></div>{{/section}}'), /^<section class="accordion-item"><h2/);
 });
 
-test('{{#> subsection}}: a closed toggle at a heading level, around its content', () => {
+test('{{#> subsection}}: a closed toggle at a heading level, around its content (found in page)', () => {
     const html = source => render(source, { inside: 'x' }, { lang: 'en', strings: { 'info.tram': 'Tram' } }).replace(/\s+</g, '<');
     const part = html('{{#> subsection id="tram" level=3 title="info.tram"}}<p>{{inside}}</p>{{/subsection}}');
-    assert.equal(part, '<h3 class="info-subhead"><button type="button" class="accordion-button collapsed info-subtoggle" data-bs-toggle="collapse" data-bs-target="#tram" aria-expanded="false" aria-controls="tram" id="toggle-tram"><span>Tram</span></button></h3><div id="tram" class="collapse"><p>x</p></div>\n');
+    assert.equal(part, '<h3 class="info-subhead"><button type="button" class="accordion-button collapsed info-subtoggle" data-bs-toggle="collapse" data-bs-target="#tram" aria-expanded="false" aria-controls="tram" id="toggle-tram"><span>Tram</span></button></h3><div id="tram" class="collapse" hidden="until-found"><p>x</p></div>\n');
 });
 
 test('fill() fills a script\'s slots as they are, and fails on a missing one', () => {

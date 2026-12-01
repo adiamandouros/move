@@ -438,6 +438,26 @@ the keyboard and the page hasn't changed for 2 seconds, and goes as soon as
 the person scrolls or touches the page (`toast` in
 `public/js/core/shell.js`).
 
+### Sections
+
+Info's sections (the `section` and `subsection` partials) start closed, and
+each one is still found, by people and by search:
+
+- Each has an address: `/info#airport` opens the airport section, at once,
+  and scrolls its heading to the top of the screen; a part inside one,
+  like `/info#metro`, opens its section too. The address follows a
+  section opened by hand, in place (Back leaves the page, not a section),
+  and goes back to the section around it when one is closed.
+- Closed, the content is still in the page, `hidden="until-found"`: find in
+  page, and a search result's link to a piece of its text, open it.
+- Each opens with a sentence or two answering its question in the words
+  people search with ("To Athens airport from the centre: metro line 3…"),
+  then the details.
+- Other pages link to a section by its own name ("Closing times", "Getting
+  to the airport"), so the link reads as the heading it opens: every metro
+  station and tram stop to Closing times, the Airport's two stations to
+  Getting to the airport.
+
 ### Motion
 
 Only where it shows what changed (decision 82), and never when the phone

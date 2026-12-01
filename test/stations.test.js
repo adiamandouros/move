@@ -427,3 +427,22 @@ test('a page that can\'t be drawn stops the pass and keeps every date: none drop
     assert.match(errors.join('\n'), /\[pages\] Couldn't work out when the pages changed, for the sitemap: /);
     assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { '/subway/stations/x': ['old', '2026-01-01'] });
 });
+
+test('a station page links to Info\'s closing times by the section\'s name, the Airport to getting to the airport', () => {
+    const { renderPage } = renderPages(tools);
+    const info = tools.find(t => t.id === 'info').strings;
+    const en = renderPage(stationPage(rail, 'x', { tools }), 'en');
+    assert.ok(en.includes(`<a href="/info#hours">${info.en['info.hours']}</a> of the metro and the tram, with the exceptions.`));
+    assert.doesNotMatch(en, /info#airport/);
+    const el = renderPage(stationPage(rail, 'x', { tools }), 'el');
+    assert.ok(el.includes(`<a href="/el/info#hours">${info.el['info.hours']}</a> μετρό και τραμ, με τις εξαιρέσεις.`));
+    // The Airport (Cross, as if it were the Airport)
+    const airport = structuredClone(rail);
+    airport.stations.airport = airport.stations.x;
+    for (const line of Object.values(airport.lines)) for (const direction of Object.values(line.directions)) {
+        direction.stops = direction.stops.map(stop => stop.station === 'x' ? { ...stop, station: 'airport' } : stop);
+    }
+    assert.ok(renderPage(stationPage(airport, 'airport', { tools }), 'el').includes(`<a href="/el/info#airport">${info.el['info.airport']}</a>: μετρό, Προαστιακός και λεωφορεία express, με τις τιμές.`));
+    // Only those two names, of Info's strings
+    assert.deepEqual(Object.keys(stationPage(rail, 'x', { tools }).strings.en).filter(key => key.startsWith('info.')), ['info.hours', 'info.airport']);
+});

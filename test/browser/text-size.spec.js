@@ -22,7 +22,9 @@ function problems() {
     if (document.documentElement.scrollWidth > innerWidth) found.push('the window scrolls sideways');
     const content = document.getElementById('app-content');
     if (content && content.scrollWidth > content.clientWidth) found.push('the page scrolls sideways');
-    const shown = el => el.checkVisibility() && !el.closest('.sr-only, svg');
+    // A box with content-visibility: hidden (a closed Info section,
+    // hidden="until-found") shows none of its text, so none of it spills
+    const shown = el => el.checkVisibility() && getComputedStyle(el).contentVisibility !== 'hidden' && !el.closest('.sr-only, svg');
     // Boxes whose text doesn't fit in them, innermost first, and only the
     // innermost one is named; the page's own scrolling box isn't one
     const spilled = [];

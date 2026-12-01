@@ -1,4 +1,6 @@
 import '/js/core/announcements.js';
+// First: a section the address names is open before the maps look
+import './sections.js';
 import { html, setHtml } from '/js/core/html.js';
 import { t } from '/js/core/i18n.js';
 import { createMetroMap, createSuburbanMap, createTramMap, metroChanges, metroChangesOfRailway, metroStationChanges, stationList, suburbanLink, suburbanNetwork, subwayLink } from './map.js';

@@ -1,10 +1,13 @@
 {{!-- One section of an accordion, around what's inside it:
 {{#> section id="map" iconName="map" title="info.map"}}…{{/section}}, and
-open=true for one that starts open. Its button is #toggle-<id>, its content
-#sec-<id>. --}}
-<section class="accordion-item">
+open=true for one that starts open. The section is #<id>, so an address
+like /info#map opens it (tools/info/client/sections.js), unless
+anchorInside=true (an element inside has that id, which does the same); its button is #toggle-<id>, its
+content #sec-<id>. Closed, the content is hidden="until-found": find in page
+and links to a piece of its text open it. --}}
+<section class="accordion-item"{{#unless anchorInside}} id="{{id}}"{{/unless}}>
     <h2 class="accordion-header"><button type="button" class="accordion-button{{#unless open}} collapsed{{/unless}}" data-bs-toggle="collapse" data-bs-target="#sec-{{id}}" aria-expanded="{{#if open}}true{{else}}false{{/if}}" aria-controls="sec-{{id}}" id="toggle-{{id}}">{{icon iconName}}<span>{{t title}}</span></button></h2>
-    <div class="accordion-collapse collapse{{#if open}} show{{/if}}" id="sec-{{id}}">
+    <div class="accordion-collapse collapse{{#if open}} show{{/if}}" id="sec-{{id}}"{{#unless open}} hidden="until-found"{{/unless}}>
         <div class="accordion-body info-body">
 {{> @partial-block}}
         </div>
