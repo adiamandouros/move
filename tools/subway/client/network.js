@@ -641,16 +641,21 @@ export function planTrip(rail, from, to, now) {
 }
 
 // Where to stand on a leg: at an interchange, near the way to the next line;
-// otherwise near the exit, with how it's reached (escalators, stairs: those
-// are the exit's, not the change's)
+// otherwise near the exit. Each with how it's reached, where recorded: the
+// platform's escalators and stairs are the exit's, a change has its own
 /**
  * @param {Rail} rail @param {Leg} leg @param {Leg | null} next
  * @returns {{ stop: Stop, exits: Position[], elevators: Position[], escalators: Position[], stairs: Position[] }}
  */
 export function legPositions(rail, leg, next) {
     const stop = rail.lines[leg.line].directions[leg.dir].stops[leg.toIndex];
-    const exits = next ? stop.transfers?.[`${next.line}/${next.dir}`] ?? stop.exits : stop.exits;
-    return { stop, exits, elevators: stop.elevators ?? [], escalators: next ? [] : stop.escalators ?? [], stairs: next ? [] : stop.stairs ?? [] };
+    const change = next && `${next.line}/${next.dir}`;
+    const exits = change ? stop.transfers?.[change] ?? stop.exits : stop.exits;
+    return {
+        stop, exits, elevators: stop.elevators ?? [],
+        escalators: (change ? stop.transferEscalators?.[change] : stop.escalators) ?? [],
+        stairs: (change ? stop.transferStairs?.[change] : stop.stairs) ?? [],
+    };
 }
 
 // tram: true for the nearest tram stop, false for the nearest metro station.

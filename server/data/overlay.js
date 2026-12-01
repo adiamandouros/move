@@ -136,7 +136,8 @@ export function sameEntry(a, b, kind = EDITED.positions) {
 export function tidyEntry(saved) {
     // As saved: the platform's fields, some perhaps in an older form
     const entry = /** @type {{ exits?: Position[], elevators?: unknown, escalators?: Position[], stairs?: Position[], centralPlatform?: unknown,
-        stepFree?: import('../../types/data.js').StepFree, transfers?: Record<string, Position[] | null>, crossing?: unknown, note?: unknown }} */ (saved);
+        stepFree?: import('../../types/data.js').StepFree, transfers?: Record<string, Position[] | null>,
+        transferEscalators?: Record<string, Position[] | null>, transferStairs?: Record<string, Position[] | null>, crossing?: unknown, note?: unknown }} */ (saved);
     /** @type {import('../../types/data.js').CuratedPlatform} */
     const out = { exits: order(entry.exits) };
     const elevators = tidyElevators(entry.elevators);
@@ -149,6 +150,14 @@ export function tidyEntry(saved) {
         .filter(([, list]) => list?.length)
         .sort(([a], [b]) => a.localeCompare(b));
     if (transfers.length) out.transfers = Object.fromEntries(transfers.map(([k, v]) => [k, order(v)]));
+    // How each change is reached, only at that change's cars
+    for (const key of /** @type {const} */ (['transferEscalators', 'transferStairs'])) {
+        const ways = transfers.flatMap(([k, cars]) => {
+            const at = (entry[key]?.[k] ?? []).filter(p => cars?.includes(p));
+            return at.length ? [[k, order(at)]] : [];
+        });
+        if (ways.length) out[key] = Object.fromEntries(ways);
+    }
     const crossing = tidyCrossing(entry.crossing);
     if (crossing) out.crossing = crossing;
     if (typeof entry.note === 'string' && entry.note.trim()) out.note = entry.note.trim();

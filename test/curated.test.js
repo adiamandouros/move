@@ -31,6 +31,24 @@ test('escalators and stairs are lists of positions', () => {
     assert.deepEqual(errors, ['positions.json: M1/kifisia/faliro.stairs: unknown position "top" (use back, center-back, center, center-front, front)']);
 });
 
+test('a change\'s escalator and stairs: positions among that change\'s own cars', () => {
+    const c = real();
+    c.positions.M1.kifisia.omonia = {
+        exits: ['back'],
+        transfers: { 'M2/anthoupoli': ['back', 'center'] },
+        transferEscalators: { 'M2/anthoupoli': ['back'] },
+        transferStairs: { 'M2/anthoupoli': ['center'] },
+    };
+    assert.deepEqual(validateCurated(c).errors, []);
+
+    c.positions.M1.kifisia.omonia.transferEscalators = { 'M2/anthoupoli': ['front', 'top'], 'M2/elliniko': ['back'] };
+    assert.deepEqual(validateCurated(c).errors, [
+        'positions.json: M1/kifisia/omonia.transferEscalators.M2/anthoupoli: unknown position "top" (use back, center-back, center, center-front, front)',
+        'positions.json: M1/kifisia/omonia.transferEscalators.M2/anthoupoli: front, top not among the change\'s cars',
+        'positions.json: M1/kifisia/omonia.transferEscalators: "M2/elliniko" is not one of its transfers',
+    ]);
+});
+
 test('elevators: "none", or each with where it is and, once known, its name', () => {
     const c = real();
     c.positions.M1.kifisia.faliro = { exits: ['center'], elevators: [{ at: 'center', name: 'Προς Πειραιά' }, { at: 'front' }] };

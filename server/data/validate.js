@@ -17,7 +17,7 @@ export const STEP_FREE = ['lift', 'ramp', 'level', 'yes', 'no'];
 export const NO_ELEVATOR = 'none';
 const ELEVATOR_KEYS = new Set(['at', 'name']);
 
-const POSITION_KEYS = new Set(['exits', 'elevators', 'escalators', 'stairs', 'centralPlatform', 'stepFree', 'transfers', 'crossing', 'note']);
+const POSITION_KEYS = new Set(['exits', 'elevators', 'escalators', 'stairs', 'centralPlatform', 'stepFree', 'transfers', 'transferEscalators', 'transferStairs', 'crossing', 'note']);
 
 // How a street exit is reached from inside: up the stairs, an escalator up
 // (toward the street), an escalator down
@@ -139,6 +139,16 @@ export function validateCurated({ stations, lines, positions, airport, tram, str
                     if (!directionRefs.has(ref)) errors.push(`${where}.transfers: unknown direction "${ref}"`);
                     else if (ref.startsWith(`${lineId}/`)) errors.push(`${where}.transfers: "${ref}" is on the same line`);
                     checkPositions(`${where}.transfers.${ref}`, list);
+                }
+                // How a change is reached: only at its own cars
+                for (const key of /** @type {const} */ (['transferEscalators', 'transferStairs'])) {
+                    for (const [ref, list] of Object.entries(p[key] ?? {})) {
+                        const cars = p.transfers?.[ref];
+                        if (!cars) { errors.push(`${where}.${key}: "${ref}" is not one of its transfers`); continue; }
+                        checkPositions(`${where}.${key}.${ref}`, list);
+                        const others = list.filter(pos => !cars.includes(pos));
+                        if (others.length) errors.push(`${where}.${key}.${ref}: ${others.join(', ')} not among the change's cars`);
+                    }
                 }
             }
         }

@@ -16,7 +16,7 @@ import { offeredExits } from '../../public/js/core/osm-exits.js';
 //   stations:  { id: { name: { el, en }, coords: [lat, lng], lines: ['M1', …], exits?: [{ name?, at: [lat, lng], way? }, …] } },
 //   lines: { M1: { name, color, directions: { kifisia: {
 //       toward: { el, en },
-//       stops:  [{ station, exits, elevators?, escalators?, stairs?, centralPlatform?, transfers?, note?, hours? }, …],   ← in travel order
+//       stops:  [{ station, exits, elevators?, escalators?, stairs?, centralPlatform?, transfers?, transferEscalators?, transferStairs?, note?, hours? }, …],   ← in travel order
 //       timetable: {
 //         profiles: [{ stops: [stopIndex, …], offsets: [seconds from first stop, …] }, …],
 //         patterns: [[[startSeconds, profileIndex], …], …],                              ← one list of trips per distinct day

@@ -70,6 +70,16 @@
     margin-bottom: 6px;
 }
 
+/* A change's escalator and stairs rows, under its cars */
+.entry-form .change-way {
+    margin: 8px 0 0;
+}
+
+.entry-form .change-way legend {
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
 .entry-state {
     font-size: 0.85rem;
     color: var(--bs-secondary-color);

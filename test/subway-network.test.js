@@ -245,9 +245,25 @@ test('legPositions uses transfer positions at interchanges', () => {
     assert.deepEqual(legPositions(rail, first, second).exits, ['center-front']);
     assert.deepEqual(legPositions(rail, first, null).exits, ['back']);
     assert.deepEqual(legPositions(rail, first, second).elevators, ['center']);
-    // The escalators are the exit's: not shown for the change
+    // The platform's escalators are the exit's: not shown for the change,
+    // which has none recorded here
     assert.deepEqual(legPositions(rail, first, null).escalators, ['back']);
     assert.deepEqual(legPositions(rail, first, second).escalators, []);
+    assert.deepEqual(legPositions(rail, first, second).stairs, []);
+});
+
+test('legPositions: a change shows its own escalator or stairs, the exit still the platform\'s', () => {
+    const changed = structuredClone(rail);
+    Object.assign(changed.lines.L1.directions.east.stops[1], {
+        transfers: { 'L2/east': ['center-back', 'center-front'] },
+        transferEscalators: { 'L2/east': ['center-front'] },
+        transferStairs: { 'L2/east': ['center-back'] },
+    });
+    const [first, second] = findRoutes(changed, 'a', 'c')[0].legs;
+    const change = legPositions(changed, first, second);
+    assert.deepEqual([change.exits, change.escalators, change.stairs], [['center-back', 'center-front'], ['center-front'], ['center-back']]);
+    const exit = legPositions(changed, first, null);
+    assert.deepEqual([exit.exits, exit.escalators, exit.stairs], [['back'], ['back'], []]);
 });
 
 test('athensNow converts to Athens time and the expiry check uses Athens dates', () => {
