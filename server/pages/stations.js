@@ -260,6 +260,9 @@ export function stationView(rail, id, lang, s, trains = null) {
         // Its star, shown and set by the page's script
         favourite: favouriteButton({ kind: 'station', key: id, text: s('favourites.star'), cls: 'btn btn-sm btn-outline-secondary rounded-pill', hidden: true }),
         legend: symbols.length ? diagramLegend(symbols, s) : null,
+        // The Info page's sections: getting to the airport at the Airport, the closing times at every station
+        airportInfo: id === 'airport' ? infoLinks(['airport'], s) : [],
+        moreInfo: infoLinks(['hours'], s),
         // When it says a platform is step-free: that lifts can stop working
         liftCaution: stepFree ? liftCaution(lang, s) : null,
         // Where the first and last trains come from: STASY's copy, the timetable, or both
@@ -293,6 +296,23 @@ export function indexView(rail, lang, s) {
             }),
         })),
     };
+}
+
+// The Info page's sections a station page links to, by their own names
+// (tools/info/strings.json's info.<section>), so the link reads as the
+// heading it opens: /info#hours for the closing times, /info#airport at the
+// Airport. → [{ href, name, rest }] for server/views/stations/station.hbs
+const INFO_SECTIONS = /** @type {const} */ (['hours', 'airport']);
+/** @param {(typeof INFO_SECTIONS)[number][]} sections @param {(key: string) => string} s */
+export const infoLinks = (sections, s) => sections.map(section => ({ href: `/info#${section}`, name: s(`info.${section}`), rest: s(`stations.info-${section}`) }));
+
+// Every station page's strings: its own, the Subway tool's, and the names of
+// the Info sections it links to
+/** @param {import('../../types/pages.js').Tool[]} tools */
+export function stationStrings(tools) {
+    const info = tools.find(t => t.id === 'info')?.strings ?? {};
+    const names = Object.fromEntries(Object.entries(info).map(([lang, table]) => [lang, Object.fromEntries(INFO_SECTIONS.map(id => [`info.${id}`, table[`info.${id}`]]))]));
+    return mergeStrings(STATION_STRINGS, tools.find(t => t.id === 'subway')?.strings ?? {}, names);
 }
 
 // The other networks' indexes, for the foot of a network's index
@@ -334,7 +354,7 @@ export function placeData({ type, name, coords: [latitude, longitude], crumbs },
  * @returns {import('../../types/pages.js').Page}
  */
 export function stationPage(rail, id, { tools, origin = '', trains = null }) {
-    const common = { active: 'subway', ad: 'station', readyBuses: true, strings: mergeStrings(STATION_STRINGS, tools.find(t => t.id === 'subway')?.strings ?? {}) };
+    const common = { active: 'subway', ad: 'station', readyBuses: true, strings: stationStrings(tools) };
     if (!id) {
         return {
             ...common, path: STATIONS_PATH, title: 'stations.page-title', description: 'stations.index-description',

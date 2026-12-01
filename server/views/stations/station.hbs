@@ -15,6 +15,10 @@ a tram stop's or a suburban station's (server/pages/network-stations.js) --}}
 {{#if ticket}}
     <p class="small">{{icon "info" "me-1"}}{{ticket}}</p>
 {{/if}}
+{{!-- At the Airport: Info's section on getting there, by its name --}}
+{{#each airportInfo}}
+    <p class="small">{{icon "airport" "me-1"}}<a href="{{href}}">{{name}}</a>{{rest}}</p>
+{{/each}}
     <div class="station-actions d-flex flex-wrap gap-2 mb-4">
         <a class="btn btn-sm btn-outline-primary rounded-pill" href="/subway?from={{plannerId}}">{{icon "trip-from" "me-1"}}{{t "stations.plan-from"}}</a>
         <a class="btn btn-sm btn-outline-primary rounded-pill" href="/subway?to={{plannerId}}">{{icon "trip-to" "me-1"}}{{t "stations.plan-to"}}</a>
@@ -37,6 +41,10 @@ a tram stop's or a suburban station's (server/pages/network-stations.js) --}}
 {{/each}}
 {{/each}}
     </div>
+{{!-- Under the first and last trains: Info's closing times for the whole network, by its name --}}
+{{#each moreInfo}}
+    <p class="small">{{icon "times" "me-1"}}<a href="{{href}}">{{name}}</a>{{rest}}</p>
+{{/each}}
 {{#if legend}}
     {{legend}}
 {{/if}}

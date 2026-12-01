@@ -257,3 +257,16 @@ test('a suburban station\'s rows by date move on every day, and the sitemap\'s d
     assert.notEqual(fingerprintPage(suburbanStationPage(rail, trains, 'piraeus', { tools, today: '2026-10-21' }), 'en'), fingerprintPage(today, 'en'));
     assert.equal(tramStopPage(rail, 'syntagma', { tools, trains }).steadyContent, undefined);
 });
+
+test('Info\'s sections by name: the tram\'s closing times on its stops, getting to the airport at the railway\'s Airport only', () => {
+    const { renderPage } = renderPages(tools, loadConfig({}));
+    const info = tools.find(t => t.id === 'info').strings;
+    const tram = renderPage(tramStopPage(rail, 'syntagma', { tools, trains }), 'el');
+    assert.ok(tram.includes(`<a href="/el/info#hours">${info.el['info.hours']}</a>`));
+    assert.doesNotMatch(tram, /info#airport/);
+    // The railway's hours aren't Info's: only the Airport links in, to getting there
+    const airport = renderPage(suburbanStationPage(rail, trains, 'airport', { tools, today: TODAY }), 'en');
+    assert.ok(airport.includes(`<a href="/info#airport">${info.en['info.airport']}</a>: the metro, the suburban railway and the express buses, with their fares.`));
+    assert.doesNotMatch(airport, /info#hours/);
+    assert.doesNotMatch(renderPage(suburbanStationPage(rail, trains, 'kifisias', { tools, today: TODAY }), 'en'), /\/info#/);
+});
