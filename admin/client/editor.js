@@ -310,7 +310,7 @@ function renderForm() {
             const toggles = document.createElement('div');
             toggles.className = 'car-toggles';
             carToggles(toggles, `transfer:${key}`, entry.transfers?.[key] ?? []);
-            fieldset.append(legend, toggles);
+            fieldset.append(legend, toggles, ...CHANGE_WAYS.map(([field, name]) => changeWay(field, name, key, entry[field]?.[key] ?? [])));
             rows.push(fieldset);
         }
     }
@@ -333,12 +333,35 @@ function renderForm() {
     shown = new Map([[refKey(ref), JSON.stringify(readPlatform())], [refKey(station), JSON.stringify(readStation())]]);
 }
 
-function readPlatform() {
-    const transfers = {};
-    document.querySelectorAll('#transfers [data-field^="transfer:"]').forEach(el => {
+// How a change is reached from the platform: the field in positions.json and
+// its name here. Only the change's own cars count (tidyEntry drops the rest)
+const CHANGE_WAYS = [['transferEscalators', 'By escalator'], ['transferStairs', 'By stairs']];
+
+// A change's cars that lead to an escalator, or to stairs
+function changeWay(field, name, key, selected) {
+    const fieldset = document.createElement('fieldset');
+    fieldset.className = 'change-way';
+    const legend = document.createElement('legend');
+    legend.textContent = name;
+    const toggles = document.createElement('div');
+    toggles.className = 'car-toggles';
+    carToggles(toggles, `${field}:${key}`, selected);
+    fieldset.append(legend, toggles);
+    return fieldset;
+}
+
+// The pressed cars of each "<prefix>:<change>" row, by change (none: left out)
+function byChange(prefix) {
+    const out = {};
+    document.querySelectorAll(`#transfers [data-field^="${prefix}:"]`).forEach(el => {
         const list = pressed(el);
-        if (list.length) transfers[el.dataset.field.slice('transfer:'.length)] = list;
+        if (list.length) out[el.dataset.field.slice(prefix.length + 1)] = list;
     });
+    return out;
+}
+
+function readPlatform() {
+    const transfers = byChange('transfer');
     const known = elevatorsKnown();
     const crossing = { at: pressed(document.querySelector('[data-field="crossing"]')), via: $('crossing-via').value, way: crossingWay() };
     return {
@@ -352,6 +375,7 @@ function readPlatform() {
         // '' (not known yet) is left out
         ...($('step-free').value && { stepFree: $('step-free').value }),
         transfers,
+        ...Object.fromEntries(CHANGE_WAYS.map(([field]) => [field, byChange(field)])),
         // Left out until any of it is known
         ...((crossing.at.length || crossing.via || crossing.way.length) && { crossing }),
         note: $('note').value.trim(),

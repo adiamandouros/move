@@ -115,6 +115,9 @@ export interface Stop {
     stepFree?: StepFree;
     /** "<line>/<direction>" → where to ride for that connection */
     transfers?: Record<string, Position[]>;
+    /** "<line>/<direction>" → which of that connection's cars lead to an escalator, and to stairs: how the change is reached, when recorded */
+    transferEscalators?: Record<string, Position[]>;
+    transferStairs?: Record<string, Position[]>;
     note?: string;
     /** STASY's first and last trains from here, by where they go (server/data/stasy.js); absent: use the timetable's */
     hours?: Hours[];
@@ -324,6 +327,8 @@ export interface CuratedPlatform {
     centralPlatform?: boolean;
     stepFree?: StepFree;
     transfers?: Record<string, Position[]>;
+    transferEscalators?: Record<string, Position[]>;
+    transferStairs?: Record<string, Position[]>;
     crossing?: Crossing;
     note?: string;
 }

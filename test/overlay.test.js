@@ -49,6 +49,25 @@ test('the way to the other side: positions back to front, ways in their order, w
     assert.deepEqual(Object.keys(tidyEntry({ note: 'x', crossing: { at: ['front'] }, transfers: { 'M3/x': ['back'] }, exits: [] })), ['exits', 'transfers', 'crossing', 'note']);
 });
 
+test('how a change is reached: its escalator and stairs cars, only among the change\'s own, back to front', () => {
+    assert.deepEqual(
+        tidyEntry({
+            exits: [],
+            transfers: { 'M3/x': ['front', 'back'], 'M2/y': [] },
+            // center isn't one of M3/x's cars; M2/y has none; M1/z isn't a change here
+            transferEscalators: { 'M3/x': ['front', 'center', 'back'], 'M2/y': ['back'], 'M1/z': ['back'] },
+            transferStairs: { 'M3/x': [] },
+        }),
+        { exits: [], transfers: { 'M3/x': ['back', 'front'] }, transferEscalators: { 'M3/x': ['back', 'front'] } },
+    );
+    // In their place among the fields: after the transfers, before the way across
+    assert.deepEqual(
+        Object.keys(tidyEntry({ crossing: { at: ['front'] }, transferStairs: { 'M3/x': ['back'] }, transferEscalators: { 'M3/x': ['back'] }, transfers: { 'M3/x': ['back'] }, exits: [] })),
+        ['exits', 'transfers', 'transferEscalators', 'transferStairs', 'crossing'],
+    );
+    assert.ok(!sameEntry({ exits: [], transfers: { 'M3/x': ['back'] } }, { exits: [], transfers: { 'M3/x': ['back'] }, transferStairs: { 'M3/x': ['back'] } }));
+});
+
 test('an overlay saved before elevators had names reads as it would be saved now', () => {
     const file = join(mkdtempSync(join(tmpdir(), 'overlay-')), 'positions.json');
     writeFileSync(file, JSON.stringify({ M1: { kifisia: { faliro: { exits: ['center'], elevators: ['center'] }, moschato: { exits: ['back'], elevators: [] } } } }));

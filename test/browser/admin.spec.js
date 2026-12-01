@@ -112,7 +112,7 @@ test('the station editor records how each exit is reached: escalators up and sta
     await page.getByRole('button', { name: 'Log in' }).click();
     // The first station is open; its back car is by an escalator, its front by stairs
     const escalators = page.getByRole('group', { name: 'Escalators up' });
-    const stairs = page.getByRole('group', { name: 'Stairs' });
+    const stairs = page.getByRole('group', { name: 'Stairs', exact: true });
     await escalators.getByRole('button').first().click();
     await stairs.getByRole('button').last().click();
     await expect(escalators.getByRole('button').first()).toHaveAttribute('aria-pressed', 'true');
@@ -120,6 +120,28 @@ test('the station editor records how each exit is reached: escalators up and sta
     await expect.poll(() => saved.length).toBe(1);
     expect(saved[0].entry).toMatchObject({ escalators: ['back'], stairs: ['front'] });
     expect(await axe(page)).toEqual([]);
+});
+
+test('the station editor records how each change to another line is reached: by escalator or by stairs, at the change\'s cars', async ({ page }) => {
+    const saved = await fakeSaves(page);
+    await openEditor(page);
+    // Piraeus on the M1: the changes to the M3, each with its cars and how they lead off the platform
+    const change = page.getByRole('group', { name: /^Change to M3 → / }).first();
+    await expect(change.getByRole('group', { name: 'By escalator' })).toBeVisible();
+    const escalator = change.getByRole('group', { name: 'By escalator' }).getByRole('button', { name: 'Back', exact: true });
+    const stairs = change.getByRole('group', { name: 'By stairs' }).getByRole('button', { name: 'Back', exact: true });
+    await escalator.click();
+    await expect(escalator).toHaveAttribute('aria-pressed', 'true');
+    await expect(stairs).toHaveAttribute('aria-pressed', 'false');
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => saved.filter(s => s.kind === 'positions').length).toBe(1);
+    const entry = saved.find(s => s.kind === 'positions').entry;
+    expect(Object.values(entry.transferEscalators)).toEqual([['back']]);
+    expect(entry.transferStairs).toEqual({});
+    // Saved under the change it was pressed for, which has the back car
+    const [ref] = Object.keys(entry.transferEscalators);
+    expect(entry.transfers[ref]).toContain('back');
 });
 
 test('the station editor records whether a platform is step-free, and "not known yet" saves nothing', async ({ page }) => {
