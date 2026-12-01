@@ -650,9 +650,9 @@ export function stationList(network, { link = () => null, changes = () => [], sh
         });
         const { extra } = lineParts(line);
         const ways = Object.values(line.directions).slice(1).filter(d => extra.some(run => directionStations(d).includes(run[1])))
-            .map(d => html`<p class="station-way">${format(t('info.other-way'), { toward: localName(d.toward, language) })} ${extra.map(run => run.map(name).join(' – ')).join('; ')}.</p>`);
+            .map(d => html`<p class="station-way">${format(t('info.other-way'), { toward: localName(d.toward, language) })} ${extra.map(run => run.map(name).join(' - ')).join('; ')}.</p>`);
         const further = on.map(to => html`<p class="station-way">${format(t('info.goes-on'), { toward: name(to) })}</p>`);
-        return html`<h5 class="station-line">${linePill(lineId, line.name)} ${name(ids[0])} – ${name(last)}</h5>
+        return html`<h5 class="station-line">${linePill(lineId, line.name)} ${name(ids[0])} - ${name(last)}</h5>
             <ol class="station-stops">${items}</ol>${ways}${further}`;
     })}`;
 }

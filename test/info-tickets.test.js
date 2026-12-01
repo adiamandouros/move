@@ -49,9 +49,9 @@ test('the page\'s prices, from data.json', () => {
     };
     assert.deepEqual(fares(data, 'el'), {
         single: { price: '€1,20', reduced: '€0,50' },
-        day: { price: '€4,10', reduced: '–' },
-        fiveDays: { price: '€8,20', reduced: '–' },
-        tourist: { price: '€20,00', reduced: '–' },
+        day: { price: '€4,10', reduced: '-' },
+        fiveDays: { price: '€8,20', reduced: '-' },
+        tourist: { price: '€20,00', reduced: '-' },
         packs: { price: '€2,30 / €12,00', reduced: '€1,00 / €5,00' },
         passes: [
             { days: 30, price: '€27,00', reduced: '€13,50', trips: 23, reducedTrips: 27 },

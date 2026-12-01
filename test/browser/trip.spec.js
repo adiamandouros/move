@@ -13,7 +13,7 @@ test.describe('the trip page', () => {
     test('from an address to a station: the trip under the fields, which stay as they are', async ({ page }) => {
         await pickBoth(page);
         await expect(page.locator('.trip-card').first()).toBeVisible();
-        await expect(page.locator('.trip-total [aria-hidden="true"]').first()).toHaveText(/^~?\d+(–\d+)?'$/);
+        await expect(page.locator('.trip-total [aria-hidden="true"]').first()).toHaveText(/^~?\d+(-\d+)?'$/);
         await expect(from(page)).toBeVisible();
         await expect(from(page)).toHaveValue('Μενελάου 45');
         await expect(to(page)).toHaveValue('Syggrou Fix');
@@ -288,7 +288,7 @@ test.describe('the trip page', () => {
         // One clear way at noon: any of the buses from the stops near the door
         const best = page.locator('.trip-card').first();
         // "16–19'" on screen, "16 to 19 minutes" for screen readers
-        await expect(best.locator('.trip-total [aria-hidden="true"]')).toHaveText(/^\d+–\d+'$/);
+        await expect(best.locator('.trip-total [aria-hidden="true"]')).toHaveText(/^\d+-\d+'$/);
         await expect(best.locator('.trip-total')).toHaveAccessibleName(/^\d+ to \d+ minutes$/);
         await expect(best).toContainText('Best on most departures');
         await expect(best).toContainText('Any of these buses, whichever comes first:');
@@ -360,7 +360,7 @@ test.describe('the trip page', () => {
         await page.getByRole('combobox', { name: 'Προς' }).fill('Συγγρού-Φιξ');
         await list(page, 'to').first().click();
         const best = page.locator('.trip-card').first();
-        await expect(best.locator('.trip-total [aria-hidden="true"]')).toHaveText(/^\d+–\d+'$/);
+        await expect(best.locator('.trip-total [aria-hidden="true"]')).toHaveText(/^\d+-\d+'$/);
         await expect(best.locator('.trip-total')).toHaveAccessibleName(/^\d+ έως \d+ λεπτά$/);
         await expect(best).toContainText('Ο καλύτερος στις περισσότερες αναχωρήσεις');
         await expect(best.locator('.bus-plate').first()).toBeVisible();
@@ -1632,7 +1632,7 @@ test.describe('the trip page', () => {
         test('a way by train: the Subway page\'s card, where its train goes, the ticket it needs, and nothing under it of where its times are from', async ({ page }) => {
             await toMegara(page, '/trip', { here: 'My location', there: 'To' });
             const best = page.locator('.trip-card').first();
-            await expect(best.locator('.trip-total [aria-hidden="true"]')).toHaveText(/^\d+–\d+'$/);
+            await expect(best.locator('.trip-total [aria-hidden="true"]')).toHaveText(/^\d+-\d+'$/);
             await expect(best.locator('.line-pill.line-a4').first()).toHaveText('A4');
             const card = trainCard(page);
             await expect(card.locator('.leg-boarding')).toHaveText('At Athens:');

@@ -116,7 +116,7 @@ test('STASY\'s times: the table for where most trains go, a sentence for each ot
     const [out] = stationView(r, 'p', 'en', key => key).lines.find(l => l.key === 'l3').directions;
     assert.equal(out.timesToward, 'Ro');
     assert.deepEqual(out.times, [
-        { days: 'stations.day.1–stations.day.4', first: '05:30', last: '23:57' },
+        { days: 'stations.day.1-stations.day.4', first: '05:30', last: '23:57' },
         { days: 'stations.day.5', first: '05:30', last: '01:30' },
         { days: 'stations.day.6', first: '05:30', last: 'stations.all-night' },
         { days: 'stations.day.0', first: 'stations.all-night', last: '23:57' },
@@ -128,8 +128,8 @@ test('STASY\'s times: the table for where most trains go, a sentence for each ot
         ...Object.fromEntries(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, i) => [`stations.day.${i}`, d])) };
     const english = stationView(r, 'p', 'en', key => strings[key] ?? key).lines.find(l => l.key === 'l3').directions[0];
     assert.deepEqual(english.others, [
-        'Only as far as Qu: Mon–Thu: last 00:30; Fri: last 01:30; Sat: last All night; Sun: last 00:30.',
-        'To Sigma: Mon–Fri: first 05:30, last 22:54; Sat, Sun: first 05:30, last 23:30.',
+        'Only as far as Qu: Mon-Thu: last 00:30; Fri: last 01:30; Sat: last All night; Sun: last 00:30.',
+        'To Sigma: Mon-Fri: first 05:30, last 22:54; Sat, Sun: first 05:30, last 23:30.',
     ]);
     // The same every day: "every day"; a nearer one never later than the table's: nothing
     q.last = Array(7).fill(23 * 3600);
@@ -150,16 +150,16 @@ test('a station with STASY\'s times shows its note, and the other destinations u
     const { renderPage } = renderPages(tools);
     const english = text(renderPage(stationPage(branching(), 'p', { tools }), 'en'));
     for (const expected of [
-        'Mon–Thu 05:30 23:57', 'Sat 05:30 All night', 'Sun All night 23:57',
-        'Only as far as Qu: Mon–Thu: last 00:30; Fri: last 01:30; Sat: last All night; Sun: last 00:30.',
-        'To Sigma: Mon–Fri: first 05:30, last 22:54; Sat, Sun: first 05:30, last 23:30.',
+        'Mon-Thu 05:30 23:57', 'Sat 05:30 All night', 'Sun All night 23:57',
+        'Only as far as Qu: Mon-Thu: last 00:30; Fri: last 01:30; Sat: last All night; Sun: last 00:30.',
+        'To Sigma: Mon-Fri: first 05:30, last 22:54; Sat, Sun: first 05:30, last 23:30.',
         'First and last trains from Pi toward Ro',
         'First and last trains from STASY\'s timetable, as of 01/10/2026.',
     ]) assert.ok(english.includes(expected), `"${expected}" in: ${english}`);
     assert.ok(!english.includes('OASA\'s timetable'));
     const greek = text(renderPage(stationPage(branching(), 'p', { tools }), 'el'));
     for (const expected of [
-        'Προς Sigma: Δευ–Παρ: πρώτο 05:30, τελευταίο 22:54; Σάβ, Κυρ: πρώτο 05:30, τελευταίο 23:30.',
+        'Προς Sigma: Δευ-Παρ: πρώτο 05:30, τελευταίο 22:54; Σάβ, Κυρ: πρώτο 05:30, τελευταίο 23:30.',
         'Πρώτα και τελευταία δρομολόγια από το πρόγραμμα της ΣΤΑΣΥ, όπως ήταν στις 01/10/2026.',
     ]) assert.ok(greek.includes(expected), `"${expected}" in: ${greek}`);
 });
@@ -167,7 +167,7 @@ test('a station with STASY\'s times shows its note, and the other destinations u
 test('a station page shows lines, neighbours, where to ride, connections and times', async () => {
     const { status, html } = await get('/subway/stations/x');
     assert.equal(status, 200);
-    assert.match(html, /<title>Cross metro station, Athens — Wayhop<\/title>/);
+    assert.match(html, /<title>Cross metro station, Athens - Wayhop<\/title>/);
     assert.match(html, /<meta name="description" content="Cross metro station in Athens \(L1, L2\): which carriage/);
     assert.match(html, /<link rel="canonical" href="https:\/\/wayhop\.example\/subway\/stations\/x">/);
     assert.match(html, /<html lang="en"/);
@@ -177,7 +177,7 @@ test('a station page shows lines, neighbours, where to ride, connections and tim
         'L1 → toward Beta', 'Previous stop: Alpha', 'Next stop: Beta',
         'Changing to L2 toward Gamma: ride in the Near Front of the train.',
         'Unreliable data',
-        'Mon–Fri 05:32 00:32', 'Sat, Sun 06:02 01:02',
+        'Mon-Fri 05:32 00:32', 'Sat, Sun 06:02 01:02',
         'L2 → toward Gamma', 'Sat 05:00 All night', 'Sun All night 00:00',
         // L2's times are STASY's, L1's the timetable's
         'First and last trains from STASY\'s timetable, as of 01/10/2026.',
@@ -224,10 +224,10 @@ test('arriving at a terminus shows the exit; leaving the first stop shows only t
 test('the Greek page is in Greek, with Greek links', async () => {
     const { status, html } = await get('/el/subway/stations/x');
     assert.equal(status, 200);
-    assert.match(html, /<title>Σταθμός μετρό Κόμβος — Wayhop<\/title>/);
+    assert.match(html, /<title>Σταθμός μετρό Κόμβος - Wayhop<\/title>/);
     assert.match(html, /<html lang="el"/);
     const t = text(html);
-    assert.ok(t.includes('L1 → προς Βήτα') && t.includes('Δευ–Παρ') && t.includes('Όλη τη νύχτα'), t);
+    assert.ok(t.includes('L1 → προς Βήτα') && t.includes('Δευ-Παρ') && t.includes('Όλη τη νύχτα'), t);
     assert.ok(t.includes('Πρόσβαση από τον δρόμο χωρίς σκαλοπάτια: με ανελκυστήρα'), t);
     assert.match(html, /href="\/el\/subway\/stations\/a">Άλφα</);
     assert.match(html, /href="\/el\/subway\?from=x"/);
@@ -255,7 +255,7 @@ test('the index lists every station by line, marking changes', async () => {
     assert.ok(t.includes('Cross · Change to L2'), t);
     assert.equal((html.match(/href="\/subway\/stations\/[a-z]+"/g) ?? []).length, 5);
     // In search results and the tab, worded the way people search; the page keeps its name
-    assert.match(html, /<title>Athens metro stations: Lines 1, 2 and 3 — Wayhop<\/title>/);
+    assert.match(html, /<title>Athens metro stations: Lines 1, 2 and 3 - Wayhop<\/title>/);
     assert.match(html, /<h1 class="fw-semibold mb-2">Metro stations<\/h1>/);
 });
 
@@ -263,7 +263,7 @@ test('the index names the lines as people do: by colour, and line 1 as Ilektriko
     assert.ok(text((await get('/subway/stations')).html).includes('Line 1 is the green line, also called Elektrikos, Line 2 the red and Line 3 the blue.'));
     const { html } = await get('/el/subway/stations');
     assert.ok(text(html).includes('η Γραμμή 1 είναι η πράσινη, ο Ηλεκτρικός (πρώην ΗΣΑΠ), η Γραμμή 2 η κόκκινη και η Γραμμή 3 η μπλε.'));
-    assert.match(html, /<title>Σταθμοί μετρό Αθήνας: Γραμμή 1 \(Ηλεκτρικός\), 2 και 3 — Wayhop<\/title>/);
+    assert.match(html, /<title>Σταθμοί μετρό Αθήνας: Γραμμή 1 \(Ηλεκτρικός\), 2 και 3 - Wayhop<\/title>/);
     assert.match(html, /<meta name="description" content="[^"]*από τον Ηλεκτρικό \(ΗΣΑΠ\) ως τη Γραμμή 3/);
 });
 
@@ -274,11 +274,11 @@ test('a line 1 station is named in search results as people search for it: Ilekt
     assert.deepEqual([page.title, page.description], ['stations.station-title-m1', 'stations.description-m1']);
     const { renderPage } = renderPages(tools, loadConfig({ SITE_URL: 'https://wayhop.example' }));
     const el = renderPage(page, 'el');
-    assert.match(el, /<title>Σταθμός μετρό Κόμβος \(Ηλεκτρικός\) — Wayhop<\/title>/);
+    assert.match(el, /<title>Σταθμός μετρό Κόμβος \(Ηλεκτρικός\) - Wayhop<\/title>/);
     assert.match(el, /<meta name="description" content="Σταθμός μετρό Κόμβος \(L1, L2\), στον Ηλεκτρικό \(πρώην ΗΣΑΠ\): σε ποιο βαγόνι/);
-    assert.match(renderPage(page, 'en'), /<title>Cross metro station, Athens — Wayhop<\/title>/);
+    assert.match(renderPage(page, 'en'), /<title>Cross metro station, Athens - Wayhop<\/title>/);
     // A station on other lines keeps the plain ones
-    assert.match(renderPage(stationPage(rail, 'x', { tools }), 'el'), /<title>Σταθμός μετρό Κόμβος — Wayhop<\/title>/);
+    assert.match(renderPage(stationPage(rail, 'x', { tools }), 'el'), /<title>Σταθμός μετρό Κόμβος - Wayhop<\/title>/);
 });
 
 test('an unknown station is a 404', async () => {

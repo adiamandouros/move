@@ -74,7 +74,7 @@ test('each row: its last train Sundays to Thursdays, Fridays and Saturdays, one 
         { name: 'Gamma', times: [{ text: '00:15' }, { text: '00:15' }, { text: '01:00' }] },
     ]);
     // A line rail.json doesn't have is left out of the table, and its fact says so
-    assert.deepEqual(facts, { toC: '22:54', firstToC: '06:00', nowhere: '–' });
+    assert.deepEqual(facts, { toC: '22:54', firstToC: '06:00', nowhere: '-' });
     // Some times aren't STASY's: no STASY date
     assert.equal(stasy, null);
     assert.equal(lastTrains(network(), spec, 'el', s).rows[0].name, 'Alpha (el)');
@@ -83,7 +83,7 @@ test('each row: its last train Sundays to Thursdays, Fridays and Saturdays, one 
 test('when every time is STASY\'s, the date of its copy; before the first build, nothing', () => {
     const out = { table: spec.table.slice(0, 2), facts: { toC: spec.facts.toC } };
     assert.equal(lastTrains(network(), out, 'en', s).stasy, '01/10/2026');
-    assert.deepEqual(lastTrains(null, out, 'en', s), { rows: [], facts: { toC: '–' }, stasy: null });
+    assert.deepEqual(lastTrains(null, out, 'en', s), { rows: [], facts: { toC: '-' }, stasy: null });
 });
 
 test('every row and fact of the Info page is on the real network', () => {

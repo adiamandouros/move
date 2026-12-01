@@ -92,7 +92,7 @@ export const epochAt = (at, { seconds, epoch = null }) => epoch === null ? null 
 
 // Minutes, as Wayhop writes them on every page (DESIGN.md, "Type"): "7'" on
 // screen, never ′ or "min", and "7 minutes" for screen readers, which don't
-// hear the mark. A range: "16–19'", "16 to 19 minutes". about: a guess (a
+// hear the mark. A range: "16-19'", "16 to 19 minutes". about: a guess (a
 // walk, a trip's total), "~7'" and "about 7 minutes". then: more words for
 // screen readers after the minutes (", arriving soon"). said: the sentence
 // screen readers hear them in ("next in {minutes}"). t: the page's strings
@@ -108,7 +108,7 @@ export function minutesWords(minutes, t, about = false) {
 
 /** @param {Minutes} minutes @param {(key: string) => string} t @param {{ about?: boolean, then?: string, said?: string }} [options] @returns {import('./html.js').Html} */
 export function minutesMark(minutes, t, { about = false, then = '', said = '{minutes}' } = {}) {
-    const shown = Array.isArray(minutes) ? `${minutes[0]}–${minutes[1]}` : minutes;
+    const shown = Array.isArray(minutes) ? `${minutes[0]}-${minutes[1]}` : minutes;
     return html`<span aria-hidden="true">${about ? '~' : ''}${shown}'</span><span class="sr-only">${format(said, { minutes: minutesWords(minutes, t, about) })}${then}</span>`;
 }
 

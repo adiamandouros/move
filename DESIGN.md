@@ -58,8 +58,12 @@ width, so `style.css` sets it); the station page's name is 2xl.
   "next in 12'"), never ′ or "min"; screen readers always hear "7 minutes"
   (the mark `aria-hidden`, the words `sr-only`). One helper writes them:
   `minutesMark` in `/js/core/times.js` (`{{minutes 36}}` in views), with
-  `~` and "about" for a guess and "16–19'" for a range. Ticket names
+  `~` and "about" for a guess and "16-19'" for a range. Ticket names
   ("90-minute ticket") and the text pages (About, Privacy) keep words.
+- Dashes are the plain hyphen, never – or —, which Greek rarely uses:
+  spaced between names ("Πειραιάς - Σύνταγμα") and before Wayhop in a
+  title ("Σταθμός μετρό Ομόνοια - Wayhop"), unspaced in a range
+  ("06:30-21:30", "Δευ-Παρ"), alone for no value.
 - Small capitals: one style, xs, weight 700, 0.06em letter spacing, the
   faint colour (`--bs-tertiary-color`). One rule in `style.css` for the
   route heading, the search headings and the Info sub-headings.

@@ -163,7 +163,7 @@ const pageLinks = html => (html.match(/<a\b[^>]*>/g) ?? []).filter(a => !/\shref
 test('Greek pages are in Greek before any script runs', () => {
     const html = pages['/el/subway'];
     assert.match(html, /<html lang="el"/);
-    assert.equal(html.match(/<title>(.*?)<\/title>/)[1], 'Μετρό, τραμ και Προαστιακός Αθήνας: διαδρομές — Wayhop');
+    assert.equal(html.match(/<title>(.*?)<\/title>/)[1], 'Μετρό, τραμ και Προαστιακός Αθήνας: διαδρομές - Wayhop');
     assert.equal(meta(html, 'name', 'description'), tools.find(t => t.id === 'subway').pageDescription.el);
     assert.equal(meta(html, 'property', 'og:locale'), 'el_GR');
     assert.match(html, /class="skip-link">Μετάβαση στο περιεχόμενο</);
@@ -225,7 +225,7 @@ test('every page links to itself in the other language: sidebar, menu and a sugg
 test('the admin pages have their own layout: the same head as every page, the page, and no navigation on any screen', () => {
     const admin = renderAdmin({ title: 'Station editor', content: '<p>The editor</p>', styles: ['/admin/assets/admin.css'], scripts: ['/admin/assets/editor.js'] });
     const head = html => html.match(/<head>([\s\S]*)<\/head>/)[1];
-    assert.match(admin, /<title>Station editor — Wayhop<\/title>/);
+    assert.match(admin, /<title>Station editor - Wayhop<\/title>/);
     // The head is the shared one (server/views/partials/head.hbs): the colour mode before anything is drawn, the stylesheets
     assert.ok(head(admin).includes(head(pages['/offline']).match(/<script>try\{var l=[\s\S]*?<\/script>/)[0]));
     assert.match(head(admin), /<link rel="stylesheet" href="\/css\/style\.css[^"]*">[\s\S]*<link rel="stylesheet" href="\/admin\/assets\/admin\.css[^"]*">/);
@@ -303,24 +303,24 @@ test('a tool\'s title and description in search results are worded the way peopl
     const tool = tools.find(t => t.id === 'buses');
     for (const lang of /** @type {const} */ (['en', 'el'])) {
         const html = pages[localPath('/buses', lang)];
-        assert.equal(html.match(/<title>(.*?)<\/title>/)[1], `${tool.pageTitle[lang]} — Wayhop`);
+        assert.equal(html.match(/<title>(.*?)<\/title>/)[1], `${tool.pageTitle[lang]} - Wayhop`);
         assert.equal(meta(html, 'name', 'description'), tool.pageDescription[lang]);
         assert.match(html, new RegExp(`<h1 class="sr-only">${tool.title[lang]}</h1>`));
         assert.match(html, new RegExp(`aria-current="page">.*?<span>${tool.title[lang]}</span></a>`));
     }
-    assert.equal(pages['/buses'].match(/<title>(.*?)<\/title>/)[1], 'Live bus arrivals near you in Athens — Wayhop');
+    assert.equal(pages['/buses'].match(/<title>(.*?)<\/title>/)[1], 'Live bus arrivals near you in Athens - Wayhop');
     // The offline page's tiles keep the short description
     assert.ok(pages['/offline'].includes(tools.find(t => t.id === 'info').description.en));
     // Every tool has them, in both languages
     for (const t of tools) assert.ok(t.pageTitle?.en && t.pageTitle.el && t.pageDescription?.en && t.pageDescription.el, t.id);
 });
 
-test('a title that names Wayhop already has no " — Wayhop" after it', () => {
+test('a title that names Wayhop already has no " - Wayhop" after it', () => {
     assert.equal(pages['/about'].match(/<title>(.*?)<\/title>/)[1], 'About Wayhop: a free app for Athens public transport');
     assert.equal(pages['/el/about'].match(/<title>(.*?)<\/title>/)[1], 'Σχετικά με το Wayhop, δωρεάν εφαρμογή για την Αθήνα');
     assert.equal(meta(pages['/about'], 'property', 'og:title'), 'About Wayhop: a free app for Athens public transport');
-    assert.equal(pages['/'].match(/<title>(.*?)<\/title>/)[1], 'Athens public transport: trips, live buses, metro — Wayhop');
-    assert.equal(pages['/el'].match(/<title>(.*?)<\/title>/)[1], 'Συγκοινωνίες Αθήνας: διαδρομές, λεωφορεία, μετρό — Wayhop');
+    assert.equal(pages['/'].match(/<title>(.*?)<\/title>/)[1], 'Athens public transport: trips, live buses, metro - Wayhop');
+    assert.equal(pages['/el'].match(/<title>(.*?)<\/title>/)[1], 'Συγκοινωνίες Αθήνας: διαδρομές, λεωφορεία, μετρό - Wayhop');
 });
 
 test('the share image is described in the page\'s language', () => {

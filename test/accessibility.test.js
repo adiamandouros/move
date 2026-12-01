@@ -9,7 +9,7 @@ import { loadTools, stringTables } from '../server/pages/registry.js';
 import { suburbanStationPage, tramStopPage } from '../server/pages/network-stations.js';
 import { stationPage } from '../server/pages/stations.js';
 import { rail } from './fixtures/rail.js';
-import { bareLineProblems, formProblems, headingProblems, iconProblems, idProblems, nameProblems, newTabProblems, untranslatedProblems } from './support/markup.js';
+import { bareLineProblems, dashProblems, formProblems, headingProblems, iconProblems, idProblems, nameProblems, newTabProblems, untranslatedProblems } from './support/markup.js';
 
 // Accessibility checks on every public page as the server sends it (WCAG 2.2
 // AA basics), and on the colours in style.css. Content drawn by the pages'
@@ -83,12 +83,24 @@ for (const [path, html] of Object.entries(all)) {
         assert.deepEqual(bareLineProblems(html.match(/<body[^>]*>([\s\S]*)<\/body>/)[1]), []);
     });
 
+    // DESIGN.md: dashes are the plain hyphen, in the title too
+    test(`${path}: no long dash (– or —), only the plain hyphen`, () => {
+        assert.deepEqual(dashProblems(html), []);
+    });
+
     // (Every string a view uses exists in both languages: templates.test.js)
     test(`${path}: no string shows as its key, and nothing is left of the templates`, () => {
         assert.deepEqual(untranslatedProblems(main(html), Object.keys(STRINGS.en)), []);
         assert.doesNotMatch(html, /\{\{|\sdata-(lang|i18n)/);
     });
 }
+
+// What the pages' scripts draw comes from the strings too
+test('no string has a long dash (– or —), in either language', () => {
+    for (const lang of ['en', 'el']) {
+        assert.deepEqual(Object.entries(STRINGS[lang]).filter(([, text]) => /[–—]/.test(text)), [], lang);
+    }
+});
 
 // ── Colours ─────────────────────────────────────────────────────────────────
 

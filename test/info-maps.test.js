@@ -93,8 +93,8 @@ test('lists of stops: metro stations are links; tram stops aren\'t, with their c
     assert.equal(count(tram, /<a /g), 0);
     assert.match(tram, /<li>Syntagma <span class="station-change">· change to <span class="line-pill pill-s line-m2">M2<\/span><span class="sr-only">,<\/span> <span class="line-pill pill-s line-m3">M3<\/span><\/span><\/li>/);
     assert.match(tram, /<li>Edem <span class="station-change">· change to <span class="line-pill pill-s line-t7">T7<\/span><\/span><\/li>/);
-    assert.match(tram, /pill-m line-t7">T7<\/span> Akti Posidonos – Asklipiio Voulas<\/h5>/);
-    assert.match(tram, /<p class="station-way">Toward Akti Posidonos, trams go back another way: Neo Faliro – Gipedo Karaiskaki – Mikras Asias – Lambraki – Evangelistria – Platia Deligianni – Dimarchio – Akti Posidonos\.<\/p>/);
+    assert.match(tram, /pill-m line-t7">T7<\/span> Akti Posidonos - Asklipiio Voulas<\/h5>/);
+    assert.match(tram, /<p class="station-way">Toward Akti Posidonos, trams go back another way: Neo Faliro - Gipedo Karaiskaki - Mikras Asias - Lambraki - Evangelistria - Platia Deligianni - Dimarchio - Akti Posidonos\.<\/p>/);
     // Only T7 goes another way
     assert.equal(count(tram, /station-way/g), 1);
     // Every line in them is its pill
@@ -201,7 +201,7 @@ test('the railway\'s list: only the stations on its map, as links, with their ch
     // A1 19, A2 12, A3 3, A4 13
     assert.equal(count(list, /<li>/g), 47);
     assert.equal(count(list, /<a href=/g), 47);
-    assert.match(list, /pill-m line-a4">A4<\/span> Kiato – Piraeus<\/h5>/);
+    assert.match(list, /pill-m line-a4">A4<\/span> Kiato - Piraeus<\/h5>/);
     assert.match(list, /<li><a href="\/subway\?to=athens">Athens<\/a> <span class="station-change">· change to <span class="line-pill pill-s line-a1">A1<\/span><span class="sr-only">,<\/span> <span class="line-pill pill-s line-a3">A3<\/span><span class="sr-only">,<\/span> <span class="line-pill pill-s line-m2">M2<\/span><\/span><\/li>/);
     assert.doesNotMatch(list, /Megara/);
     assert.deepEqual([...list.matchAll(/<p class="station-way">([^<]+)<\/p>/g)].map(m => m[1]), ['Trains go on to Chalkida, outside the city.', 'Trains go on to Kiato, outside the city.']);

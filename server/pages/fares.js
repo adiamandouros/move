@@ -5,7 +5,7 @@
 //   packs     [{ trips, price, reduced }]                  packs of 90-minute tickets
 //   passes    [{ days, price, reduced, withAirport }]      the same pass including the airport
 // becomes, for the page in `lang`:
-//   single, day, fiveDays, tourist   { price: '€1.20', reduced: '€0.50' | '–' }
+//   single, day, fiveDays, tourist   { price: '€1.20', reduced: '€0.50' | '-' }
 //   packs     { price: '€2.30 / €5.70 / €12.00', reduced: '€1.00 / …' }
 //   passes    [{ days, price, reduced, trips, reducedTrips }]
 //   withAirport  '€45 / €129 / …'
@@ -37,7 +37,7 @@ export function tripsFor(price, fare) {
 /** @param {Fares} fares data.json "fares" @param {string} lang */
 export function fares(fares, lang) {
     /** @param {Ticket} ticket */
-    const one = ({ price, reduced }) => ({ price: euro(price, lang), reduced: reduced === undefined ? '–' : euro(reduced, lang) });
+    const one = ({ price, reduced }) => ({ price: euro(price, lang), reduced: reduced === undefined ? '-' : euro(reduced, lang) });
     /** @template {string} K @param {Record<K, number>[]} items @param {K} key */
     const list = (items, key, cents = true) => items.map(item => euro(item[key], lang, cents)).join(' / ');
     const { single } = fares;

@@ -131,7 +131,7 @@ export function startTrace(after, followed) {
     // Not said as it changes, every second or so: read when wanted
     const show = () => {
         const { fixes, rough, accuracy, stations } = summary(entries);
-        counts.textContent = format(t('trip.trace-counts'), { fixes, rough, metres: ROUGH_METRES, accuracy: accuracy === null ? '–' : Math.round(accuracy), stations });
+        counts.textContent = format(t('trip.trace-counts'), { fixes, rough, metres: ROUGH_METRES, accuracy: accuracy === null ? '-' : Math.round(accuracy), stations });
     };
     show();
     /** @param {Entry} entry */
