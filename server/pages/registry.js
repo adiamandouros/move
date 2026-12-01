@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url';
 import { STASY_LIFTS_PAGE, STATION_PAGES } from '../../public/js/core/metro.js';
 import { loadConfig } from '../config.js';
 import { mergeStrings, SHELL_STRINGS, stringGetter, toolNames } from './i18n.js';
+import { airportRailway } from './airport-railway.js';
 import { fares } from './fares.js';
 import { lastTrains } from './last-trains.js';
 import { appData } from './seo.js';
@@ -54,9 +55,10 @@ const HOME_STRINGS = JSON.parse(readFileSync(join(ROOT, 'server', 'views', 'home
 /**
  * @param {Tool[]} tools @param {import('../../types/config.js').Config} [config]
  * @param {() => import('../../types/data.js').Rail | null} [rail]
+ * @param {() => import('../../types/data.js').Trains | null} [trains]
  * @returns {SitePage[]}
  */
-export function sitePages(tools, config = loadConfig({}), rail = () => null) {
+export function sitePages(tools, config = loadConfig({}), rail = () => null, trains = () => null) {
     const ads = Boolean(config.adsense.client);
     return [
         {
@@ -90,11 +92,14 @@ export function sitePages(tools, config = loadConfig({}), rail = () => null) {
                 description: `tool.${tool.id}.${tool.pageDescription ? 'page-description' : 'description'}`,
                 // Its data.json gives the view its values; with "rail", also its
                 // data.json "lastTrains" rows' times, as `metro` (last-trains.js);
-                // with "fares", its prices as the page shows them, as `prices` (fares.js)
+                // with "fares", its prices as the page shows them, as `prices` (fares.js);
+                // with "rail" and "airportRailway", the suburban railway's trains
+                // there from trains.json, as `railway` (airport-railway.js)
                 content: (lang, strings) => page({
                     ...tool.data,
                     ...tool.rail && tool.data.lastTrains && { metro: lastTrains(rail(), tool.data.lastTrains, lang, stringGetter(strings, lang)) },
                     ...tool.data.fares && { prices: fares(tool.data.fares, lang) },
+                    ...tool.rail && tool.data.airportRailway && { railway: airportRailway(trains(), tool.data.airportRailway) },
                 }, { lang, strings }),
                 // With the strings of the tools it borrows from (tool.json "borrows")
                 strings: tool.borrows ? mergeStrings(...tool.borrows.map(id => /** @type {Tool} */ (tools.find(other => other.id === id)).strings), tool.strings) : tool.strings,

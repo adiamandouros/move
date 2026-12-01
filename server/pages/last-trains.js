@@ -7,18 +7,19 @@ import { firstAndLast } from './stations.js';
 // they're never older than STASY's copy. `spec` is the info tool's data.json
 // "lastTrains": the table's rows and the facts its text mentions, each
 // { line, from, to } (and `showTo` for a row that names where it goes,
-// `first` for a fact about the first train). Each gets the trains from
+// `first` for a fact about the first train, `day` for a fact about another
+// weekday than Monday, 0 Sunday to 6 Saturday). Each gets the trains from
 // `from` going at least as far as `to`: STASY's (the stop's hours) or,
 // without them, the timetable's. One that rail.json doesn't have is left out
 // (a fact says "-"); test/last-trains.test.js checks the real one has them all.
 //   rows:  [{ badge?: { key, name, rows }, name, times: [{ text, colspan? }] }]
 //          its last train on Sundays to Thursdays, Fridays and Saturdays
 //          (one cell across when they're the same); the badge on a line's first row
-//   facts: { name: '22:54', … } on a Monday
+//   facts: { name: '22:54', … } on a Monday (or the fact's `day`)
 //   stasy: the date of STASY's copy (dd/mm/yyyy) when the times are STASY's
 // Before the first build (no rail.json): no rows, and "-" for each fact.
 
-/** @typedef {{ line: string, from: string, to: string, showTo?: boolean, first?: boolean }} Asked the trains a row or a fact of `spec` asks for */
+/** @typedef {{ line: string, from: string, to: string, showTo?: boolean, first?: boolean, day?: number }} Asked the trains a row or a fact of `spec` asks for */
 
 // Sunday to Thursday (as Monday), Friday, Saturday
 const COLUMNS = [1, 5, 6];
@@ -78,7 +79,7 @@ export function lastTrains(rail, spec, lang, s) {
         const times = trains(rail, fact);
         if (!times) return [key, '-'];
         stasy &&= times.stasy;
-        return [key, time((fact.first ? times.first : times.last)[1])];
+        return [key, time((fact.first ? times.first : times.last)[fact.day ?? 1])];
     }));
     return { rows, facts, stasy: stasy && rail.hours ? formatDate(rail.hours.fetched) : null };
 }

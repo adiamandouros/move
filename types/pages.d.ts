@@ -21,6 +21,8 @@ export interface ToolData {
     lastTrains?: { table: Asked[]; facts: Record<string, Asked> };
     /** The fares its page shows as prices (server/pages/fares.js) */
     fares?: import('../server/pages/fares.js').Fares;
+    /** The suburban railway's trains to a station its page names, from trains.json (server/pages/airport-railway.js) */
+    airportRailway?: { to: string; from: string[] };
     /** When each section's facts were last checked, by its heading ({{> checked}}, /admin/diagnostics) */
     checked?: Record<string, { date: string }>;
     [key: string]: unknown;

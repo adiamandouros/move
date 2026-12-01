@@ -26,8 +26,8 @@ test('each section of the Info page says when it was checked, and where', () => 
 
 test('the dates on the page come from data.json, in both languages', () => {
     const { pages } = renderPages(tools);
-    assert.match(pages['/info'], /Checked on 14\/10\/2026 at <a href="https:\/\/www\.stasy\.gr\/en\/timetables\/"/);
-    assert.match(pages['/el/info'], /Ελέγχθηκε στις 14\/10\/2026 στο <a href/);
+    assert.match(pages['/info'], /Checked on 01\/12\/2026 at <a href="https:\/\/www\.stasy\.gr\/en\/timetables\/"/);
+    assert.match(pages['/el/info'], /Ελέγχθηκε στις 01\/12\/2026 στο <a href/);
     assert.equal((pages['/info'].match(/<p class="info-source">Checked on/g) ?? []).length, 4);
     // A new date shows where its section is
     const changed = tools.map(t => t.id === 'info' ? { ...t, data: { ...t.data, checked: { ...t.data.checked, night: { ...t.data.checked.night, date: '2027-01-05' } } } } : t);

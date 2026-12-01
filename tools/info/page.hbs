@@ -11,6 +11,11 @@
         {{/section}}
 
         {{#> section id="map" iconName="map" title="info.map"}}
+            {{#ifLang "en"}}
+            <p>Maps of the Athens metro (lines 1, 2 and 3), the tram and the suburban railway, with every station and where to change.</p>
+            {{else}}
+            <p>Χάρτες του μετρό της Αθήνας (γραμμές 1, 2 και 3, με τον Ηλεκτρικό), του τραμ και του Προαστιακού, με όλους τους σταθμούς και τις αλλαγές.</p>
+            {{/ifLang}}
             <div id="map-help">
                 {{#ifLang "en"}}
                 <p class="info-source">Pinch, double-tap or use the buttons to zoom; with a keyboard, focus a map and use + and − to zoom and the arrow keys to move.</p>
@@ -61,9 +66,13 @@
 
         {{#> section id="hours" iconName="times" title="info.hours"}}
             {{#ifLang "en"}}
-            <p>Last train from each end of the line. Lines {{pill "M2"}} and {{pill "M3"}} and the tram run all night on Saturdays; {{pill "M1"}} and the airport branch don't. First trains leave at about 05:00 on {{pill "M1"}} and 05:30 on the rest.</p>
+            <p>The Athens metro (lines {{pill "M2"}} and {{pill "M3"}}) runs from 05:30 until midnight, Sunday to Thursday. Line {{pill "M1"}} (the Ilektrikos) runs from 05:00 until {{metro.facts.lastM1}}, every day of the week.</p>
+            <p>On Fridays, {{pill "M2"}}, {{pill "M3"}} and the tram ({{pill "T6"}}, {{pill "T7"}}) run until about {{metro.facts.lastFriday}}, and on Saturdays they run all night.</p>
+            <p>Last train from each end of the line:</p>
             {{else}}
-            <p>Τελευταίος συρμός από κάθε αφετηρία. Οι γραμμές {{pill "M2"}} και {{pill "M3"}} και το τραμ λειτουργούν όλη τη νύχτα τα Σάββατα· η γραμμή {{pill "M1"}} και το τμήμα προς το αεροδρόμιο όχι. Οι πρώτοι συρμοί ξεκινούν περίπου στις 05:00 στη γραμμή {{pill "M1"}} και στις 05:30 στις υπόλοιπες.</p>
+            <p>Το μετρό της Αθήνας (γραμμές {{pill "M2"}} και {{pill "M3"}}) λειτουργεί Κυριακή με Πέμπτη από τις 05:30 έως τα μεσάνυχτα. Η γραμμή {{pill "M1"}} (Ηλεκτρικός) λειτουργεί από τις 05:00 έως τις {{metro.facts.lastM1}}, όλες τις ημέρες της εβδομάδας.</p>
+            <p>Την Παρασκευή οι ώρες λειτουργίας των {{pill "M2"}}, {{pill "M3"}} αλλά και του τραμ ({{pill "T6"}}, {{pill "T7"}}) επεκτείνονται μέχρι περίπου τις {{metro.facts.lastFriday}} ενώ το Σάββατο η λειτουργία είναι 24ωρη.</p>
+            <p>Τελευταίος συρμός από κάθε αφετηρία:</p>
             {{/ifLang}}
             <div class="table-responsive" tabindex="0" role="region" aria-label="{{t "info.hours-caption"}}">
                 <table class="table table-sm info-table">
@@ -83,9 +92,23 @@
                 </table>
             </div>
             {{#ifLang "en"}}
-            <p>On {{pill "M3"}}, the last train to the airport leaves Dimotiko Theatro at {{metro.facts.toAirport}}; later trains go only as far as Douk. Plakentias. On {{pill "M1"}}, one more train leaves each end at {{metro.facts.toOmonia}} but only goes as far as Omonia. Temporary changes, such as closures for works, appear under Announcements.</p>
+            <p>You can see the last trains for each metro station in more detail on the <a href="/subway/stations">station pages</a>. For the suburban railway, see its own <a href="/suburban/stations">station pages</a>.</p>
+            <p>Exceptions:</p>
+            <ul>
+                <li>On line {{pill "M3"}}, the last train from Dimotiko Theatro to the Airport leaves at {{metro.facts.toAirport}}. Later trains go only as far as Douk. Plakentias station.</li>
+                <li>On line {{pill "M1"}}, one more train leaves each end (Piraeus and Kifisia) at {{metro.facts.toOmonia}}, but goes only as far as Omonia station.</li>
+            </ul>
+            <p>For the suburban railway's first and last trains, see the timetable on {{#external href="https://railway.gov.gr/schedules"}}railway.gov.gr{{/external}}.</p>
+            <p>Temporary changes, such as closures for works, appear under Announcements.</p>
             {{else}}
-            <p>Στη γραμμή {{pill "M3"}}, ο τελευταίος συρμός προς το αεροδρόμιο ξεκινά από το Δημοτικό Θέατρο στις {{metro.facts.toAirport}}· οι επόμενοι φτάνουν μόνο ως τη Δουκ. Πλακεντίας. Στη γραμμή {{pill "M1"}}, ένας ακόμη συρμός ξεκινά από κάθε άκρο στις {{metro.facts.toOmonia}} αλλά φτάνει μόνο ως την Ομόνοια. Προσωρινές αλλαγές, όπως κλεισίματα λόγω έργων, εμφανίζονται στις Ανακοινώσεις.</p>
+            <p>Μπορείτε να δείτε αναλυτικότερα τους τελευταίους συρμούς για κάθε σταθμό του Μετρό στις <a href="/el/subway/stations">σελίδες των σταθμών</a>. Για τον Προαστιακό, δείτε τις δικές του <a href="/el/suburban/stations">σελίδες σταθμών</a>.</p>
+            <p>Εξαιρέσεις δρομολογίων:</p>
+            <ul>
+                <li>Στη γραμμή {{pill "M3"}}, ο τελευταίος συρμός από το Δημοτικό Θέατρο που κατευθύνεται προς το Αεροδρόμιο, ξεκινά στις {{metro.facts.toAirport}}. Οι επόμενοι φτάνουν μόνο μέχρι τον σταθμό Δουκ. Πλακεντίας.</li>
+                <li>Στη γραμμή {{pill "M1"}}, υπάρχει ένας ακόμα συρμός που ξεκινά στις {{metro.facts.toOmonia}} από το κάθε άκρο (Πειραιάς και Κηφισιά), αλλά φτάνει μόνο μέχρι τον σταθμό Ομόνοια.</li>
+            </ul>
+            <p>Για τον πρώτο και τον τελευταίο συρμό του Προαστιακού, δείτε το πρόγραμμα στο {{#external href="https://railway.gov.gr/schedules"}}railway.gov.gr{{/external}}.</p>
+            <p>Προσωρινές αλλαγές, όπως κλεισίματα λόγω έργων, εμφανίζονται στις Ανακοινώσεις.</p>
             {{/ifLang}}
 {{#if metro.stasy}}
             <p class="small text-body-secondary">{{t "info.hours-stasy" date=metro.stasy}}</p>
@@ -95,11 +118,11 @@
 
         {{#> section id="tickets" iconName="tickets" title="info.tickets"}}
             {{#ifLang "en"}}
-            <p>One 90-minute ticket takes you on all city transport for 90 minutes from when you first validate it: metro, tram, buses, trolleys and the suburban railway within the city, changing as often as you like. It doesn't cover the airport (beyond Koropi) or the airport express buses.</p>
-            <p><strong>No ticket needed:</strong> tap a contactless Visa or Mastercard (or your phone or watch) straight on the validator, as you would a ticket. You pay the full fare, {{prices.single.price}} a trip, and never more than {{prices.day.price}} a day in the city. Use the same card or device every time, and keep it apart from any ATH.ENA card.</p>
+            <p>A ticket for the Athens metro, buses, trolleys, tram and suburban railway costs {{prices.single.price}} and lasts 90 minutes, with as many changes as you like, or {{prices.day.price}} for 24 hours. Or tap a contactless bank card on the validator: the same {{prices.single.price}}, never more than {{prices.day.price}} a day.</p>
+            <p>The 90 minutes start when you first validate. Tickets don't cover the airport (beyond Koropi) or the airport express buses. With a bank card, a phone or a watch, use the same one every time and keep it apart from any ATH.ENA card.</p>
             {{else}}
-            <p>Ένα εισιτήριο 90 λεπτών ισχύει σε όλα τα μέσα της πόλης για 90 λεπτά από την πρώτη επικύρωση: μετρό, τραμ, λεωφορεία, τρόλεϊ και προαστιακό εντός της πόλης, με όσες αλλαγές μέσου θέλετε. Δεν ισχύει για το αεροδρόμιο (μετά το Κορωπί) ούτε για τα λεωφορεία express του αεροδρομίου.</p>
-            <p><strong>Χωρίς εισιτήριο:</strong> ακουμπήστε μια ανέπαφη Visa ή Mastercard (ή το κινητό ή το ρολόι σας) απευθείας στο ακυρωτικό, όπως ένα εισιτήριο. Πληρώνετε το κανονικό κόμιστρο, {{prices.single.price}} τη διαδρομή, και ποτέ πάνω από {{prices.day.price}} τη μέρα στην πόλη. Χρησιμοποιείτε πάντα την ίδια κάρτα ή συσκευή και κρατήστε τη χωριστά από την κάρτα ATH.ENA.</p>
+            <p>Το εισιτήριο για μετρό, λεωφορεία, τρόλεϊ, τραμ και Προαστιακό στην Αθήνα κοστίζει {{prices.single.price}} και ισχύει 90 λεπτά, με όσες αλλαγές θέλετε, ή {{prices.day.price}} για 24 ώρες. Ή ακουμπήστε μια ανέπαφη τραπεζική κάρτα στο ακυρωτικό: πάλι {{prices.single.price}}, ποτέ πάνω από {{prices.day.price}} τη μέρα.</p>
+            <p>Τα 90 λεπτά μετρούν από την πρώτη επικύρωση. Τα εισιτήρια δεν ισχύουν για το αεροδρόμιο (μετά το Κορωπί) ούτε για τα λεωφορεία express του αεροδρομίου. Με τραπεζική κάρτα, κινητό ή ρολόι, χρησιμοποιείτε πάντα την ίδια συσκευή και κρατήστε τη χωριστά από την κάρτα ATH.ENA.</p>
             {{/ifLang}}
             <div class="table-responsive" tabindex="0" role="region" aria-label="{{t "info.tickets-caption"}}">
                 <table class="table table-sm info-table">
@@ -155,13 +178,21 @@
 
         {{#> section id="airport" iconName="airport" title="info.airport"}}
             {{#ifLang "en"}}
+            <p>To Athens airport from the centre: metro line 3 (blue) from Syntagma every {{minutes 36}}, about {{minutes 40}}, €9;{{#with railway.athens}} the suburban railway from Larissa station about every hour, {{minutes ride}}, on the same ticket;{{/with}} or the {{plate "X95"}} bus from Syntagma, around the clock, €5.50.</p>
             <ul>
                 <li><strong>Metro {{pill "M3"}}:</strong> every {{minutes 36}}, about {{minutes 40}} from Syntagma. €9, or €16 return (valid 30 days). First train from the airport {{metro.facts.firstFromAirport}}, last {{metro.facts.fromAirport}}; last to the airport from Dimotiko Theatro {{metro.facts.toAirport}}. The same ticket works on the suburban railway.</li>
+{{#with railway.athens}}
+                <li><strong>Suburban railway:</strong> from Athens (Larissa) station about every hour, {{minutes ride}}, first {{first}}, last {{last}}{{#with ../railway.piraeus}}; from Piraeus {{minutes ride}}{{/with}}. €9, the same ticket as the metro's.</li>
+{{/with}}
                 <li><strong>Express buses:</strong> €5.50, every day around the clock. {{plate "X95"}} Syntagma, {{plate "X96"}} Piraeus, {{plate "X97"}} Elliniko metro, {{plate "X93"}} Kifisos intercity bus station.</li>
             </ul>
             {{else}}
+            <p>Στο αεροδρόμιο της Αθήνας από το κέντρο: μετρό γραμμή 3 (μπλε) από το Σύνταγμα κάθε {{minutes 36}}, περίπου {{minutes 40}}, €9·{{#with railway.athens}} ο Προαστιακός από τον Σταθμό Λαρίσης κάθε μία ώρα περίπου, {{minutes ride}}, με το ίδιο εισιτήριο·{{/with}} ή το λεωφορείο {{plate "X95"}} από το Σύνταγμα, όλο το 24ωρο, €5,50.</p>
             <ul>
                 <li><strong>Μετρό {{pill "M3"}}:</strong> κάθε {{minutes 36}}, περίπου {{minutes 40}} από το Σύνταγμα. €9, ή €16 μετ' επιστροφής (ισχύει 30 ημέρες). Πρώτος συρμός από το αεροδρόμιο {{metro.facts.firstFromAirport}}, τελευταίος {{metro.facts.fromAirport}}· τελευταίος προς το αεροδρόμιο από το Δημοτικό Θέατρο {{metro.facts.toAirport}}. Το ίδιο εισιτήριο ισχύει και στον προαστιακό.</li>
+{{#with railway.athens}}
+                <li><strong>Προαστιακός:</strong> από τον Σταθμό Λαρίσης κάθε μία ώρα περίπου, {{minutes ride}}, πρώτος {{first}}, τελευταίος {{last}}{{#with ../railway.piraeus}}· από τον Πειραιά {{minutes ride}}{{/with}}. €9, το ίδιο εισιτήριο με του μετρό.</li>
+{{/with}}
                 <li><strong>Λεωφορεία express:</strong> €5,50, κάθε μέρα όλο το 24ωρο. {{plate "X95"}} Σύνταγμα, {{plate "X96"}} Πειραιάς, {{plate "X97"}} Στ. Ελληνικό, {{plate "X93"}} ΚΤΕΛ Κηφισού.</li>
             </ul>
             {{/ifLang}}
@@ -169,6 +200,11 @@
         {{/section}}
 
         {{#> section id="night" iconName="night" title="info.night"}}
+            {{#ifLang "en"}}
+            <p>Athens buses that run at night: the 040 (Piraeus - Syntagma), the 11 and the airport buses around the clock every day, four more lines every night, and eleven more on Saturdays, when metro lines 2 and 3 and the tram run all night too.</p>
+            {{else}}
+            <p>Λεωφορεία που κινούνται τη νύχτα στην Αθήνα: το 040 (Πειραιάς - Σύνταγμα), το 11 και τα λεωφορεία του αεροδρομίου όλο το 24ωρο κάθε μέρα, άλλες τέσσερις γραμμές κάθε νύχτα και έντεκα ακόμη τα Σάββατα, όταν και οι γραμμές 2 και 3 του μετρό και το τραμ λειτουργούν όλη τη νύχτα.</p>
+            {{/ifLang}}
             <h3 class="info-subhead">{{#ifLang "en"}}All day and night, every day{{else}}Όλο το 24ωρο, κάθε μέρα{{/ifLang}}</h3>
             <ul class="info-lines">
                 <li>{{plate "040"}} {{#ifLang "en"}}Piraeus - Syntagma{{else}}Πειραιάς - Σύνταγμα{{/ifLang}}</li>
@@ -201,6 +237,7 @@
 
         {{#> section id="access" iconName="step-free" title="info.access"}}
             {{#ifLang "en"}}
+            <p>Getting around the Athens metro without steps: which lifts are out of service today, which carriage stops by the lift, and OASA's helpline for disabled passengers.</p>
             <ul>
                 <li>STASY lists the {{#external href="https://www.stasy.gr/en/%ce%bb%ce%b5%ce%b9%cf%84%ce%bf%cf%85%cf%81%ce%b3%ce%b9%ce%ba%cf%8c%cf%84%ce%b7%cf%84%ce%b1-%ce%b1%ce%bd%ce%b5%ce%bb%ce%ba%cf%85%cf%83%cf%84%ce%ae%cf%81%cf%89%ce%bd-%ce%b5%ce%bd/"}}lifts that are out of service{{/external}} at each station.</li>
                 <li>The <a href="/subway">Subway</a> tool shows which carriage stops next to the lift.</li>
@@ -208,6 +245,7 @@
                 <li>OASA helpline for disabled passengers: <a href="tel:+302108200887">210 820 0887</a>, weekdays 06:30-21:30, weekends 07:30-21:30.</li>
             </ul>
             {{else}}
+            <p>Μετακίνηση χωρίς σκαλοπάτια στο μετρό της Αθήνας: ποιοι ανελκυστήρες δεν λειτουργούν σήμερα, ποιο βαγόνι σταματά δίπλα στον ανελκυστήρα και η γραμμή εξυπηρέτησης ΑμεΑ του ΟΑΣΑ.</p>
             <ul>
                 <li>Η ΣΤΑΣΥ δημοσιεύει τους {{#external href="https://www.stasy.gr/elevators/"}}ανελκυστήρες που δεν λειτουργούν{{/external}} σε κάθε σταθμό.</li>
                 <li>Το εργαλείο <a href="/subway">Μετρό</a> δείχνει ποιο βαγόνι σταματά δίπλα στον ανελκυστήρα.</li>
@@ -219,6 +257,7 @@
 
         {{#> section id="contacts" iconName="phone" title="info.contacts"}}
             {{#ifLang "en"}}
+            <p>OASA's information line for Athens public transport is <a href="tel:11185">11185</a> (<a href="tel:+302108202900">+30 210 820 2900</a> from abroad); below, ATH.ENA cards, lost property and fines.</p>
             <ul>
                 <li><strong>OASA information:</strong> <a href="tel:11185">11185</a> (from abroad <a href="tel:+302108202900">+30 210 820 2900</a>), weekdays 06:30-21:30, weekends and holidays 07:30-21:30.</li>
                 <li><strong>ATH.ENA cards and card payments:</strong> <a href="tel:+302108200900">210 820 0900</a> (weekdays 07:30-15:30), <a href="mailto:athenacard@oasa.gr">athenacard@oasa.gr</a>.</li>
@@ -226,6 +265,7 @@
                 <li><strong>Paying or disputing a fine:</strong> {{#external href="https://www.oasa.gr/en/passenger-service/information/payment-of-fines/"}}oasa.gr{{/external}}.</li>
             </ul>
             {{else}}
+            <p>Το τηλέφωνο πληροφοριών του ΟΑΣΑ για τις συγκοινωνίες της Αθήνας είναι το <a href="tel:11185">11185</a> (<a href="tel:+302108202900">+30 210 820 2900</a> από το εξωτερικό)· παρακάτω οι κάρτες ATH.ENA, τα απολεσθέντα και τα πρόστιμα.</p>
             <ul>
                 <li><strong>Πληροφορίες ΟΑΣΑ:</strong> <a href="tel:11185">11185</a> (από το εξωτερικό <a href="tel:+302108202900">+30 210 820 2900</a>), καθημερινές 06:30-21:30, Σαββατοκύριακα και αργίες 07:30-21:30.</li>
                 <li><strong>Κάρτες ATH.ENA και πληρωμές με κάρτα:</strong> <a href="tel:+302108200900">210 820 0900</a> (καθημερινές 07:30-15:30), <a href="mailto:athenacard@oasa.gr">athenacard@oasa.gr</a>.</li>

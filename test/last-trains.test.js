@@ -60,7 +60,7 @@ const spec = {
         { line: 'M9', from: 'c', to: 'a' },
         { line: 'M4', from: 'x', to: 'y' },
     ],
-    facts: { toC: { line: 'M9', from: 'a', to: 'c' }, firstToC: { line: 'M9', from: 'a', to: 'c', first: true }, nowhere: { line: 'M4', from: 'x', to: 'y' } },
+    facts: { toC: { line: 'M9', from: 'a', to: 'c' }, firstToC: { line: 'M9', from: 'a', to: 'c', first: true }, fridayToB: { line: 'M9', from: 'a', to: 'b', day: 5 }, nowhere: { line: 'M4', from: 'x', to: 'y' } },
 };
 
 test('each row: its last train Sundays to Thursdays, Fridays and Saturdays, one cell when they\'re the same', () => {
@@ -73,8 +73,9 @@ test('each row: its last train Sundays to Thursdays, Fridays and Saturdays, one 
         // Back, from the timetable: 00:15 on weekdays, 01:00 on Saturdays
         { name: 'Gamma', times: [{ text: '00:15' }, { text: '00:15' }, { text: '01:00' }] },
     ]);
-    // A line rail.json doesn't have is left out of the table, and its fact says so
-    assert.deepEqual(facts, { toC: '22:54', firstToC: '06:00', nowhere: '-' });
+    // A line rail.json doesn't have is left out of the table, and its fact says so;
+    // a fact with a day is that weekday's (Friday's 01:30, not Monday's 00:00)
+    assert.deepEqual(facts, { toC: '22:54', firstToC: '06:00', fridayToB: '01:30', nowhere: '-' });
     // Some times aren't STASY's: no STASY date
     assert.equal(stasy, null);
     assert.equal(lastTrains(network(), spec, 'el', s).rows[0].name, 'Alpha (el)');
@@ -116,11 +117,25 @@ test('the Info page is drawn again when rail.json changes, without a restart', a
     const server = await listen(app);
     const info = async () => (await fetch(`${server.url}/info`)).text();
     try {
-        assert.match(await info(), /the last train to the airport leaves Dimotiko Theatro at 22:54;/);
+        assert.match(await info(), /the last train from Dimotiko Theatro to the Airport leaves at 22:54\./);
         toAirport(23.25 * H);
         utimesSync(railFile, new Date(), new Date(Date.now() + 60_000));
-        assert.match(await info(), /the last train to the airport leaves Dimotiko Theatro at 23:15;/);
+        assert.match(await info(), /the last train from Dimotiko Theatro to the Airport leaves at 23:15\./);
         assert.match(await info(), /<th scope="row">Dimotiko Theatro → Airport<\/th><td colspan="3">23:15<\/td>/);
+    } finally {
+        server.close();
+    }
+});
+
+test('Closing times sends people to railway.gov.gr for the suburban railway\'s times, in both languages', async () => {
+    const railFile = join(mkdtempSync(join(tmpdir(), 'last-trains-')), 'rail.json');
+    writeFileSync(railFile, readFileSync(new URL('./browser/data/rail.json', import.meta.url)));
+    const server = await listen(express().use(createPages(loadTools(), { railFile }).router));
+    /** @param {string} path → its Closing times section */
+    const hours = async path => /id="sec-hours"[\s\S]*?id="toggle-tickets"/.exec(await (await fetch(`${server.url}${path}`)).text())?.[0] ?? '';
+    try {
+        assert.match(await hours('/info'), /For the suburban railway's first and last trains, see the timetable on <a href="https:\/\/railway\.gov\.gr\/schedules"[^>]*>railway\.gov\.gr/);
+        assert.match(await hours('/el/info'), /Για τον πρώτο και τον τελευταίο συρμό του Προαστιακού, δείτε το πρόγραμμα στο <a href="https:\/\/railway\.gov\.gr\/schedules"/);
     } finally {
         server.close();
     }

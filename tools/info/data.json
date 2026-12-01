@@ -14,9 +14,12 @@
       "toAirport": { "line": "M3", "from": "dimotiko-theatro", "to": "airport" },
       "fromAirport": { "line": "M3", "from": "airport", "to": "dimotiko-theatro" },
       "firstFromAirport": { "line": "M3", "from": "airport", "to": "dimotiko-theatro", "first": true },
-      "toOmonia": { "line": "M1", "from": "piraeus", "to": "omonia" }
+      "toOmonia": { "line": "M1", "from": "piraeus", "to": "omonia" },
+      "lastM1": { "line": "M1", "from": "piraeus", "to": "kifisia" },
+      "lastFriday": { "line": "M2", "from": "elliniko", "to": "anthoupoli", "day": 5 }
     }
   },
+  "airportRailway": { "to": "airport", "from": ["athens", "piraeus"] },
   "fares": {
     "single": { "price": 1.2, "reduced": 0.5 },
     "day": { "price": 4.1 },
@@ -36,7 +39,7 @@
   },
   "checked": {
     "hours": {
-      "date": "2026-10-14",
+      "date": "2026-12-01",
       "sources": [
         {
           "name": "stasy.gr",
