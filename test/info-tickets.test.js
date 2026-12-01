@@ -70,15 +70,15 @@ test('the Tickets section types no price of its own: they all come from data.jso
 });
 
 for (const [path, lang, noTicket, caption, days, from] of [
-    ['/info', 'en', '<strong>No ticket needed:</strong> tap a contactless', 'Pass prices', 'days', 'from'],
-    ['/el/info', 'el', '<strong>Χωρίς εισιτήριο:</strong> ακουμπήστε μια ανέπαφη', 'Τιμές καρτών απεριορίστων διαδρομών', 'ημερών', 'από'],
+    ['/info', 'en', 'Or tap a contactless bank card on the validator:', 'Pass prices', 'days', 'from'],
+    ['/el/info', 'el', 'Ή ακουμπήστε μια ανέπαφη τραπεζική κάρτα στο ακυρωτικό:', 'Τιμές καρτών απεριορίστων διαδρομών', 'ημερών', 'από'],
 ]) {
     const trips = n => `<span class="info-pays-off">${from} ${n} ${lang === 'en' ? 'trips' : 'διαδρομές'}</span>`;
 
     test(`${path}: a bank card on the validator needs no ticket, said before the prices`, () => {
         const html = section(path);
         const at = html.indexOf(noTicket);
-        assert.ok(at > 0, 'the no-ticket paragraph is there');
+        assert.ok(at > 0, 'the bank card is there, in the opening lines');
         assert.ok(at < html.indexOf('<table'), 'and comes before the first table');
         assert.match(html.slice(at + noTicket.length), new RegExp(`^[^<]*${euro(1.2, lang)}[^<]*${euro(4.1, lang)}`), 'with the fare and the daily cap');
     });

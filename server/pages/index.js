@@ -40,13 +40,15 @@ const READY_BUSES = '/js/core/ready-buses.js';
 // station pages); renderAdmin, for the admin pages, in their layout; notFound(path),
 // the 404 page; errorPage(path), the page for when answering failed. config: the settings
 // (server/config.js); without them, no public address and no ads.
-// rail: rail.json as it is now, for the pages drawn from it (registry.js, `rail`)
+// rail and trains: rail.json and trains.json as they are now, for the pages
+// drawn from them (registry.js, `rail`)
 /**
  * @param {import('../../types/pages.js').Tool[]} [tools] @param {import('../../types/config.js').Config} [config]
  * @param {() => import('../../types/data.js').Rail | null} [rail]
+ * @param {() => import('../../types/data.js').Trains | null} [trains]
  */
-export function renderPages(tools = loadTools(), config = loadConfig({}), rail = () => null) {
-    const list = sitePages(tools, config, rail);
+export function renderPages(tools = loadTools(), config = loadConfig({}), rail = () => null, trains = () => null) {
+    const list = sitePages(tools, config, rail, trains);
     const pagePaths = [...list.flatMap(page => page.path ? [page.path] : []), ...STATION_PATHS];
     const render = createRenderer(tools, pagePaths, config);
     const renderAdmin = createRenderer(tools, pagePaths, config, 'admin/layout.hbs');
@@ -144,7 +146,9 @@ function appManifest(lang, description) {
  */
 export function createPages(tools = loadTools(), { railFile, trainsFile, config = loadConfig({}), usage = { page() {} }, pageDatesFile = null, schedule = scheduleDating } = {}) {
     const rail = railFile ? railReader(railFile) : () => ({ key: null, rail: null });
-    const { pages, railPages, indexed, notFound, errorPage, renderAdmin, renderPage, fingerprintPage, indexedPages } = renderPages(tools, config, () => rail().rail);
+    /** @type {() => { key: string | null, rail: import('../../types/data.js').Trains | null }} */
+    const trains = trainsFile ? railReader(trainsFile) : () => ({ key: null, rail: null });
+    const { pages, railPages, indexed, notFound, errorPage, renderAdmin, renderPage, fingerprintPage, indexedPages } = renderPages(tools, config, () => rail().rail, () => trains().rail);
     const serviceWorker = renderServiceWorker(tools, pages);
     const router = express.Router();
     // A page sent because someone opened it: a browser's own request for it
@@ -162,12 +166,14 @@ export function createPages(tools = loadTools(), { railFile, trainsFile, config 
         createStationPages({ railFile, trainsFile, renderPage, tools, origin: config.siteUrl, opened }),
         ...createNetworkStationPages({ railFile, trainsFile, renderPage, tools, origin: config.siteUrl, opened }),
     ] : [];
-    // A page drawn from rail.json, drawn again once it changes (the others are drawn once, above)
-    let drawn = /** @type {{ key: string | null, html: Record<string, string> }} */ ({ key: rail().key, html: {} });
+    // A page drawn from rail.json (and trains.json), drawn again once either
+    // changes (the others are drawn once, above)
+    const railKey = () => `${rail().key} ${trains().key}`;
+    let drawn = /** @type {{ key: string | null, html: Record<string, string> }} */ ({ key: railKey(), html: {} });
     /** @param {string} path */
     const pageAt = path => {
         if (!railPages[path]) return pages[path];
-        const { key } = rail();
+        const key = railKey();
         if (key !== drawn.key) drawn = { key, html: {} };
         return (drawn.html[path] ??= railPages[path]());
     };
@@ -181,7 +187,6 @@ export function createPages(tools = loadTools(), { railFile, trainsFile, config 
     // machine, long enough on a busy one for the Trip page's address search
     // to give up).
     const dates = pageDates(pageDatesFile);
-    const trains = trainsFile ? railReader(trainsFile) : () => ({ key: null, rail: null });
     let datedFor = /** @type {string | null} */ (null);
     let passing = false;
     // → whether it passed
