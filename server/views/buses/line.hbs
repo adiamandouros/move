@@ -1,12 +1,15 @@
 {{!-- A bus line's page (server/pages/bus-lines.js, lineView), design G
-(decision 86): the line and its directions with today's hours, its stops,
-each given its live times by tools/buses/client/line.js as the Buses page's
-are, and the whole line for today. Both directions are drawn, the other
-one hidden until found (find in page, a search's link to its text). --}}
+(decision 86): the line and its directions with today's hours; a stop of the
+direction shown (its first, until tools/buses/client/line.js picks the one
+nearest you or the one in the address), its next buses, and its buses by
+the hour on the day picked; the whole line for that day at the bottom. Both
+directions' stops and facts are in the page, the other's hidden until found
+(find in page, a search's link to its text), and so are the closed list of
+stops and the other days' facts. --}}
 <div class="nearby-buses-view line-page">
 {{> breadcrumb crumbs}}
-<div id="bus-view">
-    {{!-- The line and its directions, pinned at the top while its stops scroll; a star for each direction --}}
+<div id="bus-view" class="line-view">
+    {{!-- The line and its directions; a star for each direction --}}
     <div id="line-bar" class="line-bar">
         <div class="line-title-row">
             <h1 class="line-heading" tabindex="-1">{{numberPlate}}<span><span class="sr-only">, </span>{{name}}</span></h1>
@@ -29,23 +32,81 @@ one hidden until found (find in page, a search's link to its text). --}}
 {{#each directions}}
     <p class="line-summary" data-shows="{{i}}"{{#unless shown}} hidden{{/unless}}><strong>{{hours}}</strong><span class="line-now" hidden></span>.{{#if ../holiday}} {{t "line.holiday"}}{{/if}}</p>
 {{/each}}
-    <div id="bus-status" class="bus-status" role="status" hidden></div>
-    <div id="bus-message" aria-live="polite"></div>
-    {{!-- Its stops, as words: with the script, the stops shown live in their place (#stops-accordion) --}}
+
+    {{!-- The stop: a field as the Trip page's From, its list of the
+          direction's stops in order (each direction's, the other's hidden
+          until found), Nearest at its right --}}
+    <div class="line-stop-part">
+        <div class="place-pair line-stop-pick">
+            <div class="place-field">
+                <div class="place-row">
+                    <div class="place-input">
+                        <label for="line-stop" class="place-label">{{t "line.stop"}}</label>
+                        <input id="line-stop" class="place-control" type="text" autocomplete="off" spellcheck="false"
+                               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-describedby="line-stop-status"
+{{#each directions}}{{#if shown}}
+                               aria-controls="line-stops-{{i}}" value="{{first.name}}"
+{{/if}}{{/each}}
+                               placeholder="{{t "line.stop-placeholder"}}">
 {{#each directions}}
-    <ol class="line-stops" data-shows="{{i}}" aria-label="{{t "line.stops-toward" to=to}}"{{#unless shown}} hidden="until-found"{{/unless}}>
+                        <ul id="line-stops-{{i}}" class="stop-suggestions line-stops list-unstyled mb-0" role="listbox" data-shows="{{i}}"
+                            aria-label="{{t "line.stops-toward" to=to}}" hidden="until-found">
 {{#each stops}}
-        <li class="line-stop"><a class="line-stop-name" href="/buses?stop={{code}}">{{name}}<span class="sr-only">, {{t "buses.code"}}</span> <span class="line-stop-code">{{code}}</span></a>{{#each stations}} <a class="station-chip" href="{{href}}">{{pills}}<span class="sr-only">, </span>{{name}}</a>{{/each}}</li>
+                            <li id="line-stop-{{../i}}-{{k}}" class="line-option{{#if side}} line-option-side{{/if}}" role="option" tabindex="-1" aria-selected="{{#if k}}false{{else}}true{{/if}}" data-k="{{k}}" data-stop="{{code}}"><span class="line-option-in">{{into}}</span><span class="line-option-dot" aria-hidden="true"></span><span class="line-option-body"><span class="line-option-name">{{name}}</span>{{#if side}}<span class="line-option-only"><span class="sr-only">, </span><span class="line-tag">{{only}}</span></span>{{/if}}{{#if stations.length}}<span class="line-option-stations"><span class="sr-only">, </span>{{#each stations}}<span class="station-chip">{{pills}}<span class="sr-only">, </span>{{name}}</span>{{/each}}</span>{{/if}}</span></li>
 {{/each}}
-    </ol>
+                        </ul>
 {{/each}}
-    <div id="stops-accordion" class="accordion accordion-flush"></div>
-</div>
+                    </div>
+                    <button id="line-nearest" type="button" class="place-btn locate-toggle" aria-pressed="false" title="{{t "line.nearest-stop"}}">
+                        {{icon "nearest"}}<span class="sr-only">{{t "line.nearest-stop"}}</span>
+                    </button>
+                </div>
+                <p id="line-stop-status" class="line-stop-status">{{#each directions}}{{#if shown}}{{#if first.side}}<span class="line-tag">{{first.only}}</span>{{/if}}{{/if}}{{/each}}</p>
+            </div>
+        </div>
+        {{!-- The stations near the stop, each a link to its page --}}
+        <ul id="line-stop-stations" class="station-chips line-stop-stations">
+{{#each directions}}{{#if shown}}{{#each first.stations}}
+            <li><a class="station-chip" href="{{href}}">{{pills}}<span class="sr-only">, </span>{{name}}</a></li>
+{{/each}}{{/if}}{{/each}}
+        </ul>
+        {{!-- Its next buses: OASA's live times, or the timetable's (~) --}}
+        <p id="line-next" class="line-next" hidden><span class="line-next-label">{{t "line.next-here"}}</span> <span class="line-next-badges"></span></p>
+    </div>
+
+{{#if timed}}
+    {{!-- Its buses by the hour on the day picked, the hour now a third of the way down --}}
+    <div class="line-times">
+        <div class="line-times-bar">
+            <h2 id="line-times-heading" class="line-times-heading">{{t "line.departures"}}</h2>
+            <button id="line-times-now" type="button" class="btn btn-link line-times-now" hidden>{{t "line.now-button"}}</button>
+        </div>
+        <div class="line-days" role="group" aria-label="{{t "line.day"}}">
+{{#each days}}
+            <button type="button" class="line-day" data-kind="{{kind}}" aria-pressed="{{#if pressed}}true{{else}}false{{/if}}">{{label}}<span class="sr-only">{{today}}</span></button>
+{{/each}}
+        </div>
+{{#each directions}}{{#if shown}}
+        <div id="line-tt" class="tt-frame" tabindex="0" role="region" aria-labelledby="line-times-heading">
+            <ol class="tt-rows">{{timetable.rows}}</ol>
+            <p class="tt-empty"{{#unless timetable.empty}} hidden{{/unless}}>{{t "line.no-buses-stop"}}</p>
+        </div>
+        <ul id="line-tt-notes" class="tt-notes">
+{{#each timetable.notes}}
+            <li><span aria-hidden="true">{{mark}} </span>{{words}}</li>
+{{/each}}
+        </ul>
+{{/if}}{{/each}}
+        <p id="line-tt-about" class="tt-note" hidden>{{t "line.estimates"}}</p>
+    </div>
+{{/if}}
+
 <section class="line-whole" aria-labelledby="line-whole-heading">
-    <h2 id="line-whole-heading" class="line-whole-heading">{{wholeTitle}}</h2>
+    <h2 id="line-whole-heading" class="line-whole-heading">{{#each wholeTitles}}<span data-kind="{{kind}}"{{#unless shown}} hidden{{/unless}}>{{title}}</span>{{/each}}</h2>
 {{#each directions}}
     <div class="line-facts" data-shows="{{i}}"{{#unless shown}} hidden="until-found"{{/unless}}>
-        <dl class="line-facts-list">
+{{#each facts}}
+        <dl class="line-facts-list" data-kind="{{kind}}"{{#unless today}} hidden="until-found"{{/unless}}>
 {{#if facts}}
 {{#if facts.allDay}}
             <dt>{{t "line.hours"}}</dt><dd>{{t "line.all-day"}}</dd>
@@ -65,7 +126,10 @@ one hidden until found (find in page, a search's link to its text). --}}
 {{else}}
             <dt>{{t "line.hours"}}</dt><dd>{{t "line.no-buses"}}</dd>
 {{/if}}
+        </dl>
+{{/each}}
 {{#if changes.length}}
+        <dl class="line-facts-list">
             <dt class="line-facts-wide">{{t "line.changes"}}</dt>
             <dd class="line-facts-wide">
                 <ul class="station-chips">
@@ -74,11 +138,12 @@ one hidden until found (find in page, a search's link to its text). --}}
 {{/each}}
                 </ul>
             </dd>
-{{/if}}
         </dl>
+{{/if}}
     </div>
 {{/each}}
     <p class="line-source">{{source}}</p>
 </section>
+</div>
 </div>
 <script type="application/json" id="line-data">{{json data}}</script>

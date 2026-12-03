@@ -39,6 +39,7 @@ import { REQUESTS_PER_SECOND } from './client.js';
 //             `moved`; from before 50, no `ride`; from before 62, no `other`; from
 //             before 64, no `take`
 //   home      Home's "Near you": its stop answers by where they came from
+//   line      a bus line's page: its stop's answers by where they came from (decision 86)
 //             (also counted in `answers`; decision 81). Days from before it
 //             have none
 //   passes    buses seen passing a stop (passes.js); the collector's requests
@@ -77,7 +78,7 @@ const HOUR_MS = 3_600_000;
  * @typedef {{ requests: Record<string, number>, routes: Record<string, RouteCounts>, dropped: Record<string, number>,
  *   paused: number, limited: number, answers: Record<string, number>, stops: number,
  *   peaks: { requests: number, stops: number, waitMs: number }, busyMinutes: Record<string, number>, dropMinutes: number,
- *   network: number | null, schedules?: number | null, horizon: Record<string, number>, plans: SearchCounts, home: { answers: Record<string, number> },
+ *   network: number | null, schedules?: number | null, horizon: Record<string, number>, plans: SearchCounts, home: { answers: Record<string, number> }, line?: { answers: Record<string, number> },
  *   pages: { asked: Record<string, number>, served: Record<string, number> }, passes: number, trains: TrainCounts }} Summary
  * @typedef {Summary & { at: number, stopCodes: Set<string> }} Minute one minute's counts, and the stops asked for in it
  */
@@ -108,6 +109,7 @@ const emptySummary = () => ({
     horizon: {},
     .../** @type {Record<Search, SearchCounts>} */ (Object.fromEntries(SEARCHES.map(kind => [kind, { searches: 0, moved: 0, ride: 0, other: 0, take: 0, answers: counts(SOURCES) }]))),
     home: { answers: counts(SOURCES) },
+    line: { answers: counts(SOURCES) },
     pages: { asked: {}, served: {} },
     passes: 0,
     trains: emptyTrains(),
@@ -160,6 +162,10 @@ function addMinute(summary, minute) {
     // (nor Home's, before decision 81)
     summary.home ??= { answers: counts(SOURCES) };
     for (const s of SOURCES) summary.home.answers[s] += minute.home.answers[s];
+    if (minute.line) {
+        summary.line ??= { answers: counts(SOURCES) };
+        for (const s of SOURCES) summary.line.answers[s] += minute.line.answers[s];
+    }
     // (nor the pages, before they were counted)
     summary.pages ??= { asked: {}, served: {} };
     for (const part of /** @type {const} */ (['asked', 'served'])) {
@@ -326,6 +332,9 @@ export function createUsage({ file = null, networkFile = null, schedulesFile = n
         // A stop's answer to Home's "Near you" (decision 81), by where it came from
         /** @param {string} source */
         homeAnswer(source) { current().home.answers[source]++; },
+        // A stop's answer to a bus line's page (decision 86), by where it came from
+        /** @param {string} source */
+        lineAnswer(source) { (current().line ??= { answers: counts(SOURCES) }).answers[source]++; },
         // Buses seen passing a stop (passes.js)
         /** @param {number} n */
         passes(n) { current().passes += n; },

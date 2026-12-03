@@ -86,11 +86,9 @@ test('near you: every stop watched is asked for at once, not those off screen', 
     assert.deepEqual(dueStops(listed({ asking: new Set(['2']) }), NOW), ['1', '4']);
 });
 
-test('a stop or a line: only the stops opened, watched or not', () => {
-    for (const view of ['stop', 'line']) {
-        assert.deepEqual(dueStops(listed({ view }), NOW), [], view);
-        assert.deepEqual(dueStops(listed({ view, opened: new Set(['3']) }), NOW), ['3'], view);
-    }
+test('a stop: only the stops opened, watched or not', () => {
+    assert.deepEqual(dueStops(listed({ view: 'stop' }), NOW), []);
+    assert.deepEqual(dueStops(listed({ view: 'stop', opened: new Set(['3']) }), NOW), ['3']);
 });
 
 test('each stop again once its answer is due, by its next bus, counted down', () => {

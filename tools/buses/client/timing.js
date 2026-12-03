@@ -19,9 +19,9 @@ export const IDLE_MS = 10 * 60_000;
 
 /**
  * A bus on its way to a stop, as /api/arrivals sends it (server/oasa/arrivals.js:
- * no line or where it goes when OASA's route is unknown); `at`, on the Trip
+ * OASA's route, and no line or where it goes when it's unknown); `at`, on the Trip
  * page's rows only, when it comes in seconds since 1970 (decision 61)
- * @typedef {{ line?: string | null, to?: { el?: string, en?: string } | null, minutes: number, at?: number | null }} Arrival
+ * @typedef {{ route?: string | null, line?: string | null, to?: { el?: string, en?: string } | null, minutes: number, at?: number | null }} Arrival
  * @typedef {{ arrivals?: Arrival[], unavailable?: boolean }} StopResult
  */
 
@@ -57,14 +57,14 @@ export const isIdle = (lastInteraction, now) => now - lastInteraction > IDLE_MS;
 /**
  * The stops to ask for now, of those listed. Near you (and starred): those
  * watched, that is on screen or hidden by "Hide empty stops" (so they come
- * back when a bus is on its way). A stop or a line: only those opened, so
- * scrolling down a line asks for nothing. Each once its answer is due
+ * back when a bus is on its way). A stop: only those opened, so
+ * a closed one asks for nothing. Each once its answer is due
  * (refreshEvery), and not while it's already being asked for.
  * @param {{
  *   codes: string[], view: string, opened: Set<string>, watched: Set<string>,
  *   asking: Set<string>, asked: Record<string, number>, fetched: Record<string, number>,
  *   results: Record<string, StopResult | undefined>,
- * }} stops view: 'nearby', 'stop' or 'line' (main.js readView); asked and fetched: when each
+ * }} stops view: 'nearby' or 'stop' (main.js readView); asked and fetched: when each
  *   was last asked for (answered or not) and last answered
  * @param {number} now
  * @returns {string[]}

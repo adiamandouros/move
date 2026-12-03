@@ -15,7 +15,7 @@ import { minutesBadge, minutesWords } from '/js/core/times.js';
 const local = (/** @type {{ el?: string, en?: string } | null | undefined} */ pair) => localName(pair, language);
 
 /** @param {number} meters */
-function formatDistance(meters) {
+export function formatDistance(meters) {
     return meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${meters} m`;
 }
 
@@ -39,12 +39,11 @@ const destination = (/** @type {Arrival} */ a) => a.to ? local(a.to) : t('buses.
 // can jump from stop to stop), named by its visible text: name, code (what
 // tells same-named stops apart, as on its sign) and distance on the stop's
 // line, the next bus on the line under it (decision 79). Arrivals are
-// filled in by patchStop(). open: shown opened; nearest: marked as the
-// nearest (on a line); id: the start of its parts' ids (the favourites have
-// their own, as a stop can be listed twice).
-/** @param {ShownStop} stop @param {number} index @param {{ open?: boolean, nearest?: boolean, id?: string }} [options] */
-export const stopItem = (stop, index, { open = false, nearest = false, id = 'stop' } = {}) =>
-    stopRow(stop, index, { open, nearest, id });
+// filled in by patchStop(). open: shown opened; id: the start of its parts'
+// ids (the favourites have their own, as a stop can be listed twice).
+/** @param {ShownStop} stop @param {number} index @param {{ open?: boolean, id?: string }} [options] */
+export const stopItem = (stop, index, { open = false, id = 'stop' } = {}) =>
+    stopRow(stop, index, { open, id });
 
 // A stop's row as the Buses page draws it, for the Trip page too (decision
 // 48), which fills it in at once: `away`, how far it is, beside its code;
@@ -54,11 +53,11 @@ export const stopItem = (stop, index, { open = false, nearest = false, id = 'sto
 // page's stops have no `lines` of their own: it gives `lines` drawn)
 /**
  * @param {{ code: string, name: { el?: string, en?: string }, lat: number, lng: number, meters?: number, lines?: string[] }} stop @param {number} index
- * @param {{ open?: boolean, nearest?: boolean, id?: string, star?: boolean, away?: unknown, next?: unknown, badge?: unknown, arrivals?: unknown, lines?: unknown, heard?: string, hasArrivals?: boolean }} options
+ * @param {{ open?: boolean, id?: string, star?: boolean, away?: unknown, next?: unknown, badge?: unknown, arrivals?: unknown, lines?: unknown, heard?: string, hasArrivals?: boolean }} options
  */
-export function stopRow(stop, index, { open = false, nearest = false, id = 'stop', star = true, away = distance(stop.meters), next = '', badge = '', arrivals = '', lines = lineLinks(/** @type {string[]} */ (stop.lines)), heard = `${t('buses.all-arrivals-for')} ${local(stop.name)}`, hasArrivals = false }) {
+export function stopRow(stop, index, { open = false, id = 'stop', star = true, away = distance(stop.meters), next = '', badge = '', arrivals = '', lines = lineLinks(/** @type {string[]} */ (stop.lines)), heard = `${t('buses.all-arrivals-for')} ${local(stop.name)}`, hasArrivals = false }) {
     return html`
-    <div class="accordion-item stop-item${nearest ? ' stop-nearest' : ''}" data-stop="${stop.code}" data-has-arrivals="${String(hasArrivals)}">
+    <div class="accordion-item stop-item" data-stop="${stop.code}" data-has-arrivals="${String(hasArrivals)}">
         <div class="stop-header">
             <h2 class="stop-heading">
             <button class="accordion-button stop-toggle${open ? '' : ' collapsed'}"
@@ -68,7 +67,6 @@ export function stopRow(stop, index, { open = false, nearest = false, id = 'stop
                     <span class="stop-name">${local(stop.name)}</span>
                     <span class="sr-only">, ${t('buses.code')} ${stop.code}</span>
                     <span class="stop-distance">${away}</span>
-                    <span class="stop-nearest-note">${nearest ? nearestNote() : ''}</span>
                 </span>
                 <span class="stop-next-bus">${next}</span>
             </button>
@@ -91,9 +89,6 @@ export function stopRow(stop, index, { open = false, nearest = false, id = 'stop
         </div>
     </div>`;
 }
-
-// On a line, under the stop nearest to you
-export const nearestNote = () => html`<span class="sr-only">, </span>${t('buses.nearest')}`;
 
 // A stop's lines, each a link to its page
 const lineLinks = (/** @type {string[]} */ lines) => pillList(lines.map(line => html`<a class="plate-link" href="${lineHref(line)}">${busPlate(line, 's')}</a>`));

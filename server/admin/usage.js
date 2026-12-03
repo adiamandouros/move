@@ -60,6 +60,9 @@ export function usageView(days) {
                 // (none before decision 81)
                 homeAsked: d.home ? d.home.answers.oasa : '–',
                 homeCached: d.home ? share(d.home.answers.cache, total(d.home.answers)) : '–',
+                // (none before part 3 of decision 86's pages)
+                lineAsked: d.line ? d.line.answers.oasa : '–',
+                lineCached: d.line ? share(d.line.answers.cache, total(d.line.answers)) : '–',
                 // (nor the collector)
                 collector: d.requests.collector ?? '–',
                 collectorSkipped: d.dropped.collector ?? '–',

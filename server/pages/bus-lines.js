@@ -17,6 +17,7 @@ import { favouriteButton, lineFavourite } from '../../public/js/core/favourites.
 import { format, formatDate, formatHtml, localName } from '../../public/js/core/html.js';
 import { BUS_LINES_PATH, busPlate, linePath, linePill, lineSlug, pillList } from '../../public/js/core/lines.js';
 import { latinName } from '../../public/js/core/text.js';
+import { DAY_STARTS, hourRows, lineStops, marksOf, middleRides, minutesIn, timesAt, timetableRows, wayWords } from '../../public/js/core/line-times.js';
 import { minutesMark } from '../../public/js/core/times.js';
 import { athensNow } from '../../tools/subway/client/network.js';
 import { LANGS, localPath, mergeStrings, stringGetter } from './i18n.js';
@@ -28,20 +29,20 @@ import { view } from './templates.js';
 // A page for every bus line, in English and Greek (decision 86): /buses/040,
 // /el/buses/x95. Drawn on the server from bus-lines.json (the line's stops
 // both ways), bus-stops.json (their names and places), bus-schedules.json
-// (its buses by kind of day) and rail.json and trains.json (the stations
-// near its stops, bus-near.js), as design G has it: the line and its two directions on
-// top with today's hours, its stops, and the whole line for today at the
-// bottom: first and last bus, the whole ride, how often by part of the day,
-// the stations to change to. tools/buses/client/line.js gives the stops
-// their live times, as the Buses page does, and says how often buses run
-// now. /buses?line=040, the Buses page's view of a line until then, is
-// moved here for good.
+// (its buses by kind of day and the ways they take) and rail.json and
+// trains.json (the stations near its stops, bus-near.js), as design G has
+// it: the line and its two directions on top with today's hours; a stop
+// picked from the direction's stops (its first here), its buses by the hour
+// today (/js/core/line-times.js); and the whole line for each kind of day at
+// the bottom: first and last bus, the whole ride, how often by part of the
+// day, the stations to change to. tools/buses/client/line.js picks the
+// stop nearest you or the one in the address, asks for its live times,
+// draws its buses again for the stop and day picked, and says how often
+// buses run now. /buses?line=040, the Buses page's view of a line until
+// then, is moved here for good.
 
-// A day's buses run from 04:30 to 04:30, so the night's are the day's last
-// (decision 86): a bus leaving before 04:30 is the day before's
-export const DAY_STARTS = 4 * 60 + 30;
 // How many drawn line pages the server keeps, the ones opened last (about
-// 45 KB each, so a few MB): drawing one takes a few milliseconds
+// 85 KB each, so about 8 MB): drawing one takes a few milliseconds
 export const KEPT_PAGES = 100;
 // A line whose last bus and the next day's first are this close runs all day
 const ALL_DAY_GAP = 60;
@@ -151,11 +152,29 @@ export function lineData(lines, stops, schedules, rail, trains, today) {
     };
 }
 
-// The kinds of day in the order they're named, with their names' keys
+// The kinds of day in the order they're named, with their names' keys:
+// the whole line's heading's, and the day buttons'
 const KIND_NAMES = { weekday: 'line.weekdays', saturday: 'line.saturday', sunday: 'line.sunday' };
+const DAY_BUTTONS = { weekday: 'line.day-weekdays', saturday: 'line.day-saturday', sunday: 'line.day-sunday' };
+/** @type {DayKind[]} */
+const KINDS = ['weekday', 'saturday', 'sunday'];
 
 /**
- * What a line's page shows, as data for server/views/buses/line.hbs.
+ * A direction as bus-schedules.json has it, or with no schedule its own
+ * route alone, with no buses
+ * @param {LineSchedule | undefined} schedule @param {BusLine['directions'][number]} direction @param {number} i
+ * @returns {import('../../public/js/core/line-times.js').Direction}
+ */
+const directionTimes = (schedule, direction, i) => schedule?.directions[i] ?? {
+    ways: [{ route: direction.route, stops: direction.stops, share: direction.stops.map(() => 0) }], weekday: [], saturday: [], sunday: [],
+};
+
+/**
+ * What a line's page shows, as data for server/views/buses/line.hbs (design
+ * G, decision 86): the line and its directions with today's hours; a stop
+ * picked from the direction's stops (its first, until the page's script
+ * picks the nearest or the one in the address), its buses by the hour on a
+ * kind of day (today's), and the whole line for each kind of day.
  * dir: the direction shown (the other is there, hidden until found);
  * dated: false leaves out what changes by itself, today's kind of day (a
  * weekday's shown) and the day the times were fetched (the page as the
@@ -187,16 +206,34 @@ export function lineView(data, line, lang, s, { dir = 0, dated = true } = {}) {
     });
     const directions = line.directions.map((direction, i) => {
         const to = localName(direction.to, lang);
-        const stops = direction.stops.flatMap(code => stopOf(code) ?? []);
-        const whole = wholeTrips(schedule?.directions[i], kind);
-        const facts = schedule ? lineFacts(whole) : null;
+        const times = directionTimes(schedule, direction, i);
+        const own = direction.stops.flatMap(code => stopOf(code) ?? []);
+        // Its stops, those only some of its buses call at put in (a stop
+        // bus-stops.json doesn't have left out)
+        const stops = lineStops(times).flatMap(stop => {
+            const found = stopOf(stop.code);
+            return found ? [{ ...stop, ...found }] : [];
+        });
+        /** @param {string} code */
+        const nameOf = code => localName(stopOf(code)?.name ?? { el: code, en: code }, lang);
+        const words = times.ways.map((_, w) => w ? wayWords(times, w, nameOf, s) : '');
+        const rides = middleRides(times);
+        const minutes = minutesIn(times, stops, rides);
+        const facts = Object.fromEntries(KINDS.map(k => [k, schedule ? lineFacts(wholeTrips(schedule.directions[i], k)) : null]));
+        const today = facts[kind];
         // The stations to change to, each once, in the order the line reaches them
         /** @type {Map<string, Place>} */
         const changes = new Map();
-        const listed = stops.map(stop => {
+        for (const stop of own) for (const place of nearStop(data.places, stop)) if (!changes.has(place.href)) changes.set(place.href, place);
+        const listed = stops.map((stop, k) => {
             const near = nearStop(data.places, stop);
-            for (const place of near) if (!changes.has(place.href)) changes.set(place.href, place);
-            return { code: stop.code, name: localName(stop.name, lang), stations: near.map(station) };
+            return {
+                k, code: stop.code, name: localName(stop.name, lang),
+                into: k ? minutesMark(minutes[k], s, { about: true }) : '',
+                side: stop.side, only: stop.side ? sideWords(times, stop, s) : '',
+                stations: near.map(station),
+                script: { code: stop.code, lat: stop.lat, lng: stop.lng, calls: stop.calls, side: stop.side, stations: near.map(place => ({ href: place.href, name: localName(place.name, lang), lines: place.lines.map(id => [id, place.lineNames[id]]) })) },
+            };
         });
         return {
             i,
@@ -206,26 +243,24 @@ export function lineView(data, line, lang, s, { dir = 0, dated = true } = {}) {
                 kind: 'line', key: lineFavourite(line.line, i), cls: 'line-favourite', hidden: true,
                 label: `${s('favourites.star')}: ${s('buses.line')} ${line.line}, ${s('buses.toward')} ${to}`,
             }),
-            hours: !facts ? s('line.no-buses-today') : facts.allDay ? s('line.all-day') : `${clock(facts.first)}-${clock(facts.last)}`,
+            hours: !today ? s('line.no-buses-today') : today.allDay ? s('line.all-day') : `${clock(today.first)}-${clock(today.last)}`,
             stops: listed,
-            facts: facts && {
-                allDay: facts.allDay,
-                first: clock(facts.first),
-                last: clock(facts.last),
-                ride: minutesMark(facts.ride[0] === facts.ride[1] ? facts.ride[0] : facts.ride, s, { about: true }),
-                parts: facts.parts.map(part => ({
-                    from: part.from, to: part.to, clock: clock(part.from),
-                    every: minutesMark(part.every[0] === part.every[1] ? part.every[0] : part.every, s),
-                })),
-            },
+            first: listed[0],
+            timetable: schedule && listed.length ? stopTimetable(times, stops[0], kind, words, s) : null,
+            facts: KINDS.map(k => ({ kind: k, today: k === kind, facts: factsView(facts[k], s) })),
             changes: [...changes.values()].map(station),
-            // For the page's script: the stops' rows as bus-stops.json has
-            // them, and when today's buses leave, for how often they run now
-            script: { to: direction.to, stops: stops.map(stop => stop.row), today: facts ? inDayOrder(whole).map(([start]) => start) : [] },
+            // For the page's script: its ways and buses, its stops (where they
+            // are, which ways call at them, the stations near them), what marks
+            // each way's buses say, and when today's buses leave its first
+            // stop, for how often they run now
+            script: {
+                to: direction.to, ways: times.ways, weekday: times.weekday, saturday: times.saturday, sunday: times.sunday,
+                stops: listed.map(stop => stop.script), words,
+                today: today ? inDayOrder(wholeTrips(schedule?.directions[i], kind)).map(([start]) => start) : [],
+            },
         };
     });
     const name = localName(line.name, lang);
-    const days = s(KIND_NAMES[kind]);
     return {
         line: line.line,
         slug: lineSlug(line.line),
@@ -236,11 +271,53 @@ export function lineView(data, line, lang, s, { dir = 0, dated = true } = {}) {
         directions,
         circular: line.directions.length === 1,
         holiday,
-        wholeTitle: format(s('line.whole'), { days }),
+        timed: Boolean(schedule),
+        days: KINDS.map(k => ({ kind: k, label: s(DAY_BUTTONS[k]), pressed: k === kind, today: k === kind ? `, ${s('line.today')}` : '' })),
+        wholeTitles: KINDS.map(k => ({ kind: k, title: format(s('line.whole'), { days: s(KIND_NAMES[k]) }), shown: k === kind })),
         source: !schedule ? s('line.no-schedule')
             : schedule.from === 'oasa' ? (dated ? format(s('line.from-oasa'), { date: formatDate(schedule.at) }) : s('line.from-oasa-undated'))
             : formatHtml(s('line.from-feed'), { line: busPlate(line.line) }),
-        data: { line: line.line, dir: shown, kind, directions: directions.map(d => d.script), fields: Object.keys(at) },
+        data: { line: line.line, dir: shown, kind, timed: Boolean(schedule), directions: directions.map(d => d.script) },
+    };
+}
+
+// A kind of day's whole-line facts as the page shows them; null: no buses
+/** @param {ReturnType<typeof lineFacts>} facts @param {(key: string) => string} s */
+const factsView = (facts, s) => facts && {
+    allDay: facts.allDay,
+    first: clock(facts.first),
+    last: clock(facts.last),
+    ride: minutesMark(facts.ride[0] === facts.ride[1] ? facts.ride[0] : facts.ride, s, { about: true }),
+    parts: facts.parts.map(part => ({
+        from: part.from, to: part.to, clock: clock(part.from),
+        every: minutesMark(part.every[0] === part.every[1] ? part.every[0] : part.every, s),
+    })),
+};
+
+// What a stop off the direction's own route says: only the buses of the
+// hours their routes' names say, or only some
+/** @param {import('../../public/js/core/line-times.js').Direction} times @param {import('../../public/js/core/line-times.js').LineStop} stop @param {(key: string) => string} s */
+function sideWords(times, stop, s) {
+    const hours = stop.calls.map(([way]) => times.ways[way].hours);
+    if (hours.every(Boolean)) return format(s('line.only-hours'), { hours: /** @type {[number, number][][]} */ (hours).flat().map(([from, to]) => `${clock(from)}-${clock(to % DAY)}`).join(', ') });
+    return s('line.only-some');
+}
+
+/**
+ * A stop's timetable on a kind of day, as the page first shows it: its
+ * rows (no time marked gone or next: the page's script does that), the
+ * marks' words, and whether all its buses are worked out (~)
+ * @param {import('../../public/js/core/line-times.js').Direction} times @param {import('../../public/js/core/line-times.js').LineStop} stop
+ * @param {DayKind} kind @param {string[]} words @param {(key: string) => string} s
+ */
+function stopTimetable(times, stop, kind, words, s) {
+    const at = timesAt(times, kind, stop);
+    const marks = marksOf(at);
+    const said = new Map([...marks.keys()].map(way => [way, words[way]]));
+    return {
+        rows: timetableRows(hourRows(at, marks, null), said, s),
+        empty: !at.length,
+        notes: [...marks].map(([way, mark]) => ({ mark, words: words[way] })),
     };
 }
 

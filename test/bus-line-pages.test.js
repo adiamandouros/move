@@ -17,7 +17,6 @@ import { loadTools, stringTables } from '../server/pages/registry.js';
 import { stationRouter } from '../server/pages/stations.js';
 
 import { distanceMeters } from '../public/js/core/geo.js';
-import { browserModule } from './support/browser-modules.js';
 import { listen } from './support/listen.js';
 
 // A page for every bus line (decision 86, server/pages/bus-lines.js): its
@@ -129,41 +128,67 @@ test('the stations a stop is near: within 200 m of the station or one of its way
 test('the 040\'s page: both directions, their stops in order with the stations near them, the whole line for today', () => {
     const view = lineView(data, line('040'), 'en', s('en'));
     assert.equal(view.name, 'PEIRAIAS - SINTAGMA');
-    assert.deepEqual(view.directions.map(d => [d.to, d.shown, d.stops.length]), [['SYNTAGMA', true, 38], ['PEIRAIAS', false, 38]]);
+    // Towards Syntagma, the night route's ZAPPEIO too
+    assert.deepEqual(view.directions.map(d => [d.to, d.shown, d.stops.length]), [['SYNTAGMA', true, 39], ['PEIRAIAS', false, 38]]);
     const [there] = view.directions;
-    assert.deepEqual([there.stops[0].name, there.stops.at(-1).name], ['PEIRAIAS', 'SYNTAGMA']);
+    assert.deepEqual(there.stops.slice(-2).map(stop => [stop.name, stop.side, stop.only]), [['ZAPPEIO', true, 'Only 22:00-06:00'], ['SYNTAGMA', false, '']]);
+    assert.deepEqual([there.stops[0].name, there.first.name], ['PEIRAIAS', 'PEIRAIAS']);
+    // How far in each stop is, about: none for the first
+    assert.equal(there.stops[0].into, '');
+    assert.match(text(there.stops[14].into), /^~\d+'$/);
     // The stations it changes to, in the order it reaches them, each once
     assert.deepEqual(there.changes.map(c => c.href), ['/subway/stations/faliro', '/subway/stations/syggrou-fix', '/subway/stations/acropolis', '/subway/stations/syntagma']);
     assert.equal(text(there.changes.at(-1).pills), 'M2 M3');
     assert.deepEqual(there.stops.at(-1).stations.map(c => c.name), ['Syntagma']);
     // Its buses on a weekday, by OASA's schedule: all day
     assert.equal(there.hours, 'All day');
-    assert.equal(there.facts.allDay, true);
-    assert.equal(text(there.facts.ride), '~40-70\'');
-    assert.deepEqual(there.facts.parts.map(p => p.clock), ['04:30', '06:00', '10:00', '16:00', '20:00', '22:00']);
-    assert.equal(view.wholeTitle, 'The whole line, weekdays');
+    const [weekday, saturday, sunday] = there.facts;
+    assert.deepEqual([weekday.kind, weekday.today, saturday.today, sunday.kind], ['weekday', true, false, 'sunday']);
+    assert.equal(weekday.facts.allDay, true);
+    assert.equal(text(weekday.facts.ride), '~40-70\'');
+    assert.deepEqual(weekday.facts.parts.map(p => p.clock), ['04:30', '06:00', '10:00', '16:00', '20:00', '22:00']);
+    assert.ok(saturday.facts && sunday.facts);
+    assert.deepEqual(view.wholeTitles.map(w => [w.title, w.shown]), [['The whole line, weekdays', true], ['The whole line, Saturdays', false], ['The whole line, Sundays and holidays', false]]);
+    assert.deepEqual(view.days.map(d => [d.label, d.pressed, d.today]), [['Weekdays', true, ', today'], ['Saturday', false, ''], ['Sunday', false, '']]);
     assert.equal(view.source, 'Times from OASA\'s schedule of 20/10/2026.');
+    // Its first stop's buses that day, leaving: the night route's marked, and said
+    const rows = String(there.timetable.rows);
+    assert.equal(there.timetable.empty, false);
+    assert.doesNotMatch(rows, /tt-about|tt-gone|tt-next|tt-now/, 'leaving, and nothing marked by the time');
+    assert.match(rows, /<li class="tt-row" data-hour="5"><span class="tt-hour" aria-hidden="true">05<\/span>/);
+    assert.match(rows, /<li class="tt-row" data-hour="4">.*<span aria-hidden="true">45<span class="tt-mark">\*<\/span><\/span><span class="sr-only">04:45, 22:00-06:00, also via ZAPPEIO<\/span>/);
+    assert.deepEqual(there.timetable.notes, [{ mark: '*', words: '22:00-06:00, also via ZAPPEIO' }]);
     // The star of each direction
     assert.match(String(there.star), /data-favourite="line" data-key="040\/0"/);
     assert.match(String(there.star), /<span class="sr-only">Favourite: Line 040, To SYNTAGMA<\/span>/);
     assert.match(String(view.directions[1].star), /data-key="040\/1"/);
-    // What the script gets: each direction's stops as bus-stops.json has them, and today's buses
-    assert.deepEqual(view.data.fields, stops.fields);
-    assert.equal(view.data.directions[0].stops.length, 38);
-    assert.deepEqual(view.data.directions[0].today, inDayOrder(schedules.lines.find(l => l.line === '040').directions[0].weekday).map(([start]) => start));
+    // What the script gets: each direction's ways and buses, its stops (where,
+    // which ways call, the stations near), the marks' words, and today's buses
+    const script = view.data.directions[0];
+    assert.deepEqual([view.data.dir, view.data.kind, view.data.timed], [0, 'weekday', true]);
+    assert.deepEqual(script.ways.map(w => w.route), ['3922', '3924']);
+    assert.equal(script.stops.length, 39);
+    assert.deepEqual(script.stops.at(-2), { code: '61197', lat: script.stops.at(-2).lat, lng: script.stops.at(-2).lng, calls: [[1, 37]], side: true,
+        stations: [{ href: '/subway/stations/syntagma', name: 'Syntagma', lines: [['M2', 'M2'], ['M3', 'M3']] }] });
+    assert.deepEqual(script.words, ['', '22:00-06:00, also via ZAPPEIO']);
+    assert.deepEqual(script.today, inDayOrder(schedules.lines.find(l => l.line === '040').directions[0].weekday).map(([start]) => start));
 });
 
 test('a line\'s page in Greek, its other direction, on a holiday, and as the sitemap\'s dates see it', () => {
     const el = lineView(data, line('040'), 'el', s('el'), { dir: 1 });
     assert.deepEqual(el.directions.map(d => [d.to, d.shown]), [['ΣΥΝΤΑΓΜΑ', false], ['ΠΕΙΡΑΙΑΣ', true]]);
     assert.equal(el.source, 'Ώρες από το πρόγραμμα του ΟΑΣΑ της 20/10/2026.');
+    assert.equal(el.directions[0].stops.at(-2).only, 'Μόνο 22:00-06:00');
+    assert.deepEqual(el.directions[0].timetable.notes, [{ mark: '*', words: '22:00-06:00, περνούν και από ΖΑΠΠΕΙΟ' }]);
     const holiday = lineView({ ...data, today: { kind: 'sunday', holiday: true } }, line('040'), 'el', s('el'));
-    assert.equal(holiday.wholeTitle, 'Όλη η γραμμή, Κυριακή και αργίες');
+    assert.deepEqual(holiday.wholeTitles.filter(w => w.shown).map(w => w.title), ['Όλη η γραμμή, Κυριακή και αργίες']);
+    assert.deepEqual(holiday.days.map(d => [d.label, d.pressed]), [['Καθημερινές', false], ['Σάββατο', false], ['Κυριακή', true]]);
+    assert.deepEqual(holiday.directions[0].facts.map(f => f.today), [false, false, true]);
     assert.equal(holiday.holiday, true);
-    assert.notDeepEqual(holiday.directions[0].facts, lineView(data, line('040'), 'el', s('el')).directions[0].facts);
+    assert.notEqual(String(holiday.directions[0].timetable.rows), String(lineView(data, line('040'), 'el', s('el')).directions[0].timetable.rows));
     // Undated: a weekday's, and not the day the times were fetched
     const steady = lineView({ ...data, today: { kind: 'sunday', holiday: true } }, line('040'), 'en', s('en'), { dated: false });
-    assert.equal(steady.wholeTitle, 'The whole line, weekdays');
+    assert.deepEqual(steady.wholeTitles.filter(w => w.shown).map(w => w.title), ['The whole line, weekdays']);
     assert.equal(steady.holiday, false);
     assert.equal(steady.source, 'Times from OASA\'s schedule.');
 });
@@ -172,7 +197,10 @@ test('a line timed by the August feed says so; one with no times, or going round
     assert.equal(String(lineView(data, line('Χ95'), 'en', s('en')).source), 'These times are from OASA&#39;s timetable of August 2026: we don&#39;t have its current one for the <span class="bus-plate pill-m">Χ95</span> yet.');
     const none = lineView({ ...data, schedules: new Map() }, line('040'), 'en', s('en'));
     assert.equal(none.source, 'OASA gives no timetable for this line.');
-    assert.deepEqual(none.directions.map(d => [d.hours, d.facts]), [['No buses today', null], ['No buses today', null]]);
+    assert.equal(none.timed, false);
+    assert.deepEqual(none.directions.map(d => [d.hours, d.timetable, d.facts.map(f => f.facts)]), [['No buses today', null, [null, null, null]], ['No buses today', null, [null, null, null]]]);
+    // Its own route's stops, to pick for their live times
+    assert.deepEqual(none.directions.map(d => d.stops.length), [38, 38]);
     assert.ok(none.directions[0].changes.length, 'the stations still');
     const round = { ...line('040'), line: 'Κ1', directions: [line('040').directions[0]] };
     const view = lineView(data, round, 'en', s('en'), { dir: 1 });
@@ -209,7 +237,7 @@ test('the sitemap\'s dates don\'t count the day\'s kind, nor the day the times w
 });
 
 test('the page\'s script: how often buses leave around now, and the time of day the night runs on', async () => {
-    const { everyNow, dayMinutes } = await browserModule('tools/buses/client/schedule.js');
+    const { everyNow, dayMinutes } = await import('../public/js/core/line-times.js');
     assert.equal(dayMinutes(13 * 3600 + 59), 13 * 60);
     assert.equal(dayMinutes(3600), 25 * 60, '01:00 is the night of the day before');
     // 10:00, 10:10, then every 15' to 10:55, then hourly

@@ -147,18 +147,16 @@ test('names from OASA and what was typed are escaped', async () => {
     assert.equal(searchStatus('<b>', [], []), 'No stop or line matches “<b>”.');
 });
 
-test('a stop row without a location has no distance; opened and nearest when asked', async () => {
+test('a stop row without a location has no distance; opened when asked', async () => {
     const { stopItem } = await browserModule('tools/buses/client/render.js', 'en');
     const somewhere = { ...stop, meters: undefined };
     const plain = String(stopItem(somewhere, 0));
     assert.match(spoken(plain.match(/<button[^]*?<\/button>/)[0]), /^SYNTAGMA\s*, stop code 10361\s*\.?/);
     assert.doesNotMatch(plain, / m<|km/);
-    const opened = String(stopItem(somewhere, 0, { open: true, nearest: true }));
+    const opened = String(stopItem(somewhere, 0, { open: true }));
     assert.match(opened, /aria-expanded="true"/);
     assert.match(opened, /class="accordion-collapse collapse show"/);
     assert.doesNotMatch(opened, /stop-toggle collapsed/);
-    assert.match(opened, /stop-item stop-nearest/);
-    assert.match(spoken(opened.match(/<button[^]*?<\/button>/)[0]), /stop code 10361\s*,\s*Nearest to you/);
 });
 
 const line = {

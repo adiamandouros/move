@@ -530,30 +530,53 @@ What's near, now (decision 81). From the top:
 Design G of the line-page canvas (decision 86), `/buses/040`. From the top:
 
 - **The breadcrumb**, Buses and the line's plate.
-- **The line**, pinned at the top while its stops scroll, as the Buses
-  page's line was (the bar a third of the screen at most, else not
-  pinned): its plate (`l`) and name as the page's `<h1>` (`--wh-fs-xl`),
-  the star at the far right, one for each direction (each direction is a
-  favourite of its own). Under it **its two directions side by side**:
-  "To" small (`--wh-fs-xs`, secondary) over where it goes, strong, each a
-  button at least 2.75rem tall, in one box with the control edge; the one
-  shown as the theme switch's choice (the press colour, its tint and a
-  ring); under each other when they don't fit. A line that goes round has
-  "To …" in words.
+- **The line**: its plate (`l`) and name as the page's `<h1>`
+  (`--wh-fs-xl`), the star at the far right, one for each direction (each
+  direction is a favourite of its own). Under it **its two directions side
+  by side**: "To" small (`--wh-fs-xs`, secondary) over where it goes,
+  strong, each a button at least 2.75rem tall, in one box with the control
+  edge; the one shown as the theme switch's choice (the press colour, its
+  tint and a ring); under each other when they don't fit. A line that goes
+  round has "To …" in words. Nothing is pinned.
 - **One line of today's hours** (`--wh-fs-sm`, secondary, the times
   strong): "All day" or "05:00-23:30", then ", now every 10-15'" from the
   schedule around now, and "Today is a holiday: Sunday's buses." on one.
-- **Its stops**, live, as a line's stops on the Buses page were: each
-  opens to its buses, the nearest to you marked.
-- **The whole line, for the kind of day today is**, under a divider:
-  first and last bus (or "All day"), the whole ride ("~40-70'"), how often
-  by part of the day (a cell each, "from" small over "every" strong, the
-  part now on the raised surface and heard as "now"), and the stations to
-  change to: a chip each, the station's line pills and its name, a link to
-  its page. Last, where the times come from, small and secondary.
+- **The stop**, a field as the Trip page's From, alone in its block:
+  "Stop" small inside it, the stop's name, Nearest (the icon alone, filled
+  while it follows you) at its right. Under the name, inside the block, its
+  tags (a pill with the control edge: "Nearest to you", "Only 22:00-06:00")
+  and how far it is. Tapped, the field lists **the direction's stops in
+  order**, a rail down them as the Trip page's timeline: "~12'" into the
+  line at the left (small, secondary), the rail with a dot for each stop
+  (a stop only some buses call at a smaller, dashed one; the one picked
+  filled in the press colour, its name too), then the name and the stations
+  near it as chips. Typing filters it by a stop's name or a station's, in
+  Greek or Latin letters; searching, the rail goes. Under the block, the
+  stations near the stop as chips, each a link to its page.
+- **"Next here"**, small and secondary, then its next two buses as time
+  badges: OASA's live times, or the timetable's with "~".
+- **Its buses by the hour**: "Departures" (`--wh-fs-lg`) where every time
+  is a bus leaving, "Times here" where they're worked out, with "Now"
+  (another day "This time") at the right once the window is scrolled away.
+  The day buttons under it, pills at least 2.75rem tall, the one picked
+  blue on its tint with a blue edge. Then the window, about nine rows tall
+  in a box with the border colour, a row an hour: the hour strong, its
+  minutes after it, "~" before a time worked out, the way's mark after (*,
+  †, ‡, small and secondary); today, the buses gone in the secondary
+  colour, the next one boxed with the control edge and the hour now on the
+  raised surface with "Now" at its right. The hour now (another day, the
+  same time) a third of the way down. Under it what the marks say, and when
+  the times are worked out, that they are; small and secondary.
+- **The whole line, for the day picked**, under a divider: first and last
+  bus (or "All day"), the whole ride ("~40-70'"), how often by part of the
+  day (a cell each, "from" small over "every" strong, the part now on the
+  raised surface and heard as "now", today), and the stations to change to:
+  a chip each, the station's line pills and its name, a link to its page.
+  Last, where the times come from, small and secondary.
 
-The other direction's stops and facts are in the page as words, hidden
-until found (as Info's sections): found, the page turns to that direction.
+The other direction's stops and facts, the closed list of stops and the
+other days' facts are in the page as words, hidden until found (as Info's
+sections): found, the page turns to that direction or day, or opens the list.
 
 ## The Trip page
 

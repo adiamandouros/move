@@ -97,10 +97,11 @@ test.describe('no location', () => {
     test.use({ location: { permission: 'prompt', answer: 'never' } });
 
     test('a stop or a line opens without asking for the location, with no distances', async ({ page }) => {
+        // A line: its first stop, not the nearest, Nearest off until pressed
         await page.goto('/buses/x95');
-        await expect(page.locator('.stop-item')).toHaveCount(19);
-        await expect(page.locator('.stop-nearest')).toHaveCount(0);
-        await expect(page.locator('.stop-distance').first()).toBeEmpty();
+        await expect(page.getByRole('combobox', { name: 'Stop' })).toHaveValue('SYNTAGMA');
+        await expect(page.locator('#line-nearest')).toHaveAttribute('aria-pressed', 'false');
+        await expect(page.locator('#line-stop-status')).toBeEmpty();
         await page.goto('/buses?stop=10361');
         await expect(page.locator('.stop-item .arrival-row').first()).toBeVisible();
         expect(await page.evaluate(() => window.__geo), 'asked for the location').toBe(0);

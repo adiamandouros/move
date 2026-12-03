@@ -1,49 +1,129 @@
-// A bus line's page (decision 86; tools/buses/client/line.js): the stops of
-// the direction shown, live, the nearest marked; the other direction; the
-// line's hours and how often its buses leave now; the other direction found
-// in the page; and coming to it from the Buses page. What it says of the
-// line is drawn by the server (bus-line-pages.test.js). The tests' clock:
-// Wednesday 21 October 2026 (fixtures.js).
+// A bus line's page (decision 86; tools/buses/client/line.js), design G: a
+// stop of the direction shown (the nearest you, or one picked from its list,
+// typed or with the keyboard), its next buses, and its buses by the hour on
+// the day picked; the other direction, across the street; the line's hours
+// and how often its buses leave now; what's found in the page; and coming to
+// it from the Buses page. What it says of the line is drawn by the server
+// (bus-line-pages.test.js), and its times worked out by line-times.js
+// (line-times.test.js). The tests' clock: Wednesday 21 October 2026, 12:00,
+// standing at Syntagma (fixtures.js).
 import { expect, test } from './fixtures.js';
 
 const search = page => page.getByLabel('Find a stop by name or code, or a line');
+const field = page => page.getByRole('combobox', { name: 'Stop' });
+const list = page => page.locator('[role="listbox"]:not([hidden])');
 
-test('its stops in order, the nearest marked; the other direction, kept in the address', async ({ page }) => {
+test('its stop: the nearest you, its next buses and its buses by the hour; the other way from across the street, kept in the address', async ({ page }) => {
     await page.goto('/buses/040');
     await expect(page.getByRole('heading', { level: 1, name: /040/ })).toBeVisible();
-    const items = page.locator('.stop-item');
-    // OASA's first way, to Syntagma: it ends at 10341, near where the test
-    // stands; the stop nearest is marked and on screen
-    await expect(items).toHaveCount(38);
-    await expect(items.last()).toHaveAttribute('data-stop', '10341');
-    const nearest = page.locator('.stop-nearest');
-    await expect(nearest).toHaveCount(1);
-    await expect(nearest).toContainText('Nearest to you');
-    await expect(nearest).toBeInViewport();
-    const metres = await items.locator('.stop-distance').evaluateAll(els => els.map(e => parseFloat(e.textContent.replace(/[^\d.]/g, '')) * (/km/.test(e.textContent) ? 1000 : 1)));
-    expect(parseFloat((await nearest.locator('.stop-distance').textContent()).replace(/[^\d.]/g, ''))).toBe(Math.min(...metres));
-    // The stops as words are there for search engines, not twice on screen
-    await expect(page.locator('.line-stops')).toHaveCount(2);
-    for (const list of await page.locator('.line-stops').all()) await expect(list).toBeHidden();
+    // Towards Syntagma: the nearest stop a bus can be taken from (Syntagma is
+    // where it ends, ZAPPEIO only the night's)
+    await expect(field(page)).toHaveValue('MAKRYGIANNH');
+    await expect(page.locator('#line-nearest')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#line-stop-status')).toContainText(/Nearest to you.*\d+ m from you/);
+    await expect(page.locator('#line-stop-stations').getByRole('link', { name: /Acropolis/ })).toHaveAttribute('href', '/subway/stations/acropolis');
+    // Its next buses, and its buses today by the hour: worked out from the ride, noon's hour now
+    await expect(page.locator('#line-next .time-badge').first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Times here' })).toBeVisible();
+    await expect(page.locator('#line-tt-about')).toBeVisible();
+    await expect(page.locator('.tt-row.tt-now')).toHaveAttribute('data-hour', '12');
+    await expect(page.locator('.tt-row.tt-now .tt-now-tag')).toHaveText('Now');
+    await expect(page.locator('.tt-next')).toHaveCount(1);
+    await expect(page.locator('.tt-next .sr-only')).toHaveText(/^about 12:\d\d, the next$/);
+    await expect(page.locator('.tt-row[data-hour="11"] .tt-gone').first()).toBeVisible();
+    // The hour now a third of the way down the window: two hours above it
+    await expect(page.locator('.tt-row.tt-now')).toBeInViewport();
+    expect(await page.locator('#line-tt').evaluate(f => [...f.querySelectorAll('.tt-row')].findIndex(r => r.offsetTop + r.offsetHeight > f.scrollTop + 5))).toBe(
+        await page.locator('.tt-row').evaluateAll(rows => rows.findIndex(r => r.classList.contains('tt-now')) - 2));
 
-    // The other way, named in the page's language
+    // The other way: its first stop, Syntagma, nearest; its buses leaving
     const back = page.getByRole('button', { name: 'To PEIRAIAS', exact: true });
     await expect(page.getByRole('button', { name: 'To SYNTAGMA', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await back.click();
     await expect(page).toHaveURL(/\/buses\/040\?dir=1$/);
     await expect(back).toHaveAttribute('aria-pressed', 'true');
     await expect(back).toBeFocused();
-    await expect(items).toHaveCount(38);
-    await expect(items.first()).toHaveAttribute('data-stop', '10341');
+    await expect(field(page)).toHaveValue('SYNTAGMA');
+    await expect(page.getByRole('heading', { name: 'Departures' })).toBeVisible();
+    await expect(page.locator('#line-tt-about')).toBeHidden();
     await expect(page.locator('.line-facts[data-shows="1"]')).toBeVisible();
     await expect(page.locator('.line-facts[data-shows="0"]')).toBeHidden();
-    // A line's stop opens its times
-    await items.first().locator('.stop-toggle').click();
-    await expect(items.first().locator('.arrival-row').first()).toBeVisible();
     // Opened again from its address, that way
     await page.reload();
     await expect(page.locator('#line-bar [data-direction="1"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(items.first()).toHaveAttribute('data-stop', '10341');
+    await expect(field(page)).toHaveValue('SYNTAGMA');
+});
+
+test('a stop picked from the list: by its name or a station near it, with the keyboard alone; it goes in the address', async ({ page }) => {
+    await page.goto('/buses/040');
+    await expect(field(page)).toHaveValue('MAKRYGIANNH');
+    await field(page).click();
+    await expect(field(page)).toHaveAttribute('aria-expanded', 'true');
+    // Every stop towards Syntagma, the night route's ZAPPEIO with them, the one picked marked
+    await expect(list(page).getByRole('option')).toHaveCount(39);
+    await expect(list(page).getByRole('option', { selected: true })).toContainText('MAKRYGIANNH');
+    await expect(list(page).getByRole('option', { name: /ZAPPEIO/ })).toContainText('Only 22:00-06:00');
+    // A station near it finds it; in Greek letters too
+    await page.keyboard.type('falir');
+    await expect(list(page).getByRole('option').filter({ visible: true })).toHaveCount(1);
+    await expect(list(page).getByRole('option').filter({ visible: true })).toContainText('HSAP N. FALHROY');
+    await field(page).fill('Σταθμ');
+    await expect(page.locator('#line-stop-status')).toHaveText('No stop with “Σταθμ” to SYNTAGMA.');
+    await field(page).fill('φιξ');
+    await page.keyboard.press('ArrowDown');
+    const fix = list(page).getByRole('option', { name: /SYGGROY-FIX/ });
+    await expect(fix).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(field(page)).toBeFocused();
+    await expect(field(page)).toHaveValue('ST. SYGGROY-FIX');
+    await expect(field(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(list(page)).toHaveCount(0);
+    // Picked by hand: Nearest off, the stop in the address
+    await expect(page.locator('#line-nearest')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page).toHaveURL(/\/buses\/040\?stop=\d+$/);
+    await expect(page.locator('#line-stop-stations')).toContainText('Syggrou Fix');
+    await page.reload();
+    await expect(field(page)).toHaveValue('ST. SYGGROY-FIX');
+    await expect(page.locator('#line-nearest')).toHaveAttribute('aria-pressed', 'false');
+    // Escape closes the list, the stop's name back; Nearest picks the nearest again
+    await field(page).click();
+    await page.keyboard.type('zzz');
+    await page.keyboard.press('Escape');
+    await expect(field(page)).toHaveValue('ST. SYGGROY-FIX');
+    await page.locator('#line-nearest').click();
+    await expect(field(page)).toHaveValue('MAKRYGIANNH');
+    await expect(page).toHaveURL(/\/buses\/040$/);
+});
+
+test('another day: its buses at the stop and the whole line that day; the night route\'s buses marked', async ({ page }) => {
+    await page.goto('/buses/040');
+    await expect(page.locator('.tt-next')).toHaveCount(1);
+    await field(page).click();
+    await list(page).getByRole('option', { name: /PEIRAIAS/ }).first().click();
+    await expect(field(page)).toHaveValue('PEIRAIAS');
+    // Its first stop: buses leaving, the night route's marked and said
+    await expect(page.getByRole('heading', { name: 'Departures' })).toBeVisible();
+    await expect(page.locator('#line-tt-notes')).toHaveText('* 22:00-06:00, also via ZAPPEIO');
+    await expect(page.locator('.tt-row[data-hour="23"] .tt-mark').first()).toHaveText('*');
+
+    const saturday = page.getByRole('button', { name: 'Saturday' });
+    await saturday.click();
+    await expect(saturday).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: /^Weekdays\s*, today$/ })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('heading', { name: 'The whole line, Saturdays' })).toBeVisible();
+    await expect(page.locator('.line-facts[data-shows="0"] [data-kind="saturday"]')).toBeVisible();
+    await expect(page.locator('.line-facts[data-shows="0"] [data-kind="weekday"]')).toBeHidden();
+    // Not today: nothing gone, nothing next, no hour now; the same time of day in view
+    await expect(page.locator('.tt-gone, .tt-next, .tt-now')).toHaveCount(0);
+    await expect(page.locator('.tt-row[data-hour="12"]')).toBeInViewport();
+    // Scrolled away, a button brings this time back
+    const now = page.getByRole('button', { name: 'This time' });
+    await expect(now).toBeHidden();
+    await page.locator('#line-tt').evaluate(f => f.scrollTo(0, f.scrollHeight));
+    await expect(now).toBeVisible();
+    await now.click();
+    await expect(page.locator('.tt-row[data-hour="12"]')).toBeInViewport();
+    await expect(now).toBeHidden();
 });
 
 test('its hours today and how often its buses leave now, the part of the day marked', async ({ page }) => {
@@ -52,7 +132,7 @@ test('its hours today and how often its buses leave now, the part of the day mar
     // Noon on a weekday, by the 040's schedule in the tests' data
     await expect(summary).toContainText(/^Όλο το 24ωρο, τώρα κάθε /);
     await expect(summary.locator('.line-now strong [aria-hidden="true"]')).toHaveText(/^\d+(-\d+)?'$/);
-    const now = page.locator('.line-facts:not([hidden]) .line-part-now');
+    const now = page.locator('.line-facts:not([hidden]) .line-facts-list:not([hidden]) .line-part-now');
     await expect(now).toHaveCount(1);
     await expect(now).toHaveAttribute('data-from', '600');
     await expect(now.locator('.sr-only').last()).toHaveText(', τώρα');
@@ -65,11 +145,7 @@ test('a line found on the Buses page opens its page; Back comes back to the sear
     await page.locator('#search-results a[href="/el/buses/040"]').click();
     await expect(page).toHaveURL(/\/el\/buses\/040$/);
     await expect(page.locator('.line-heading')).toContainText('ΠΕΙΡΑΙΑΣ - ΣΥΝΤΑΓΜΑ');
-    // A stop's lines lead to theirs too
-    const first = page.locator('.stop-item').first();
-    await first.locator('.stop-toggle').click();
-    await expect(first.locator('.accordion-collapse')).toHaveClass(/(^| )show( |$)/);
-    await expect(first.getByRole('link', { name: '040' })).toHaveAttribute('href', '/el/buses/040');
+    await expect(page.getByRole('combobox', { name: 'Στάση' })).toHaveValue('ΜΑΚΡΥΓΙΑΝΝΗ');
     await page.goBack();
     await expect(page).toHaveURL(/\/el\/buses$/);
     await expect(page.locator('.line-heading')).toHaveCount(0);
@@ -82,19 +158,21 @@ test('the Buses page\'s old address of a line opens its page', async ({ page }) 
     await expect(search(page)).toHaveCount(0);
 });
 
-// Found in page (or by a search result's link to its text): the other
-// direction's stops are there, hidden until found
-test('a stop found in the page in the other direction shows that direction', async ({ page, browserName }) => {
+// Found in page (or by a search result's link to its text): the stops of
+// both directions are there, in their closed lists, hidden until found
+test('a stop found in the page in the other direction shows that direction, its list open', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'hidden="until-found" is Chromium\'s so far');
     await page.goto('/buses/040');
-    await expect(page.locator('.stop-item')).toHaveCount(38);
-    // ΔΕΚΑΕΠΤΑ: only on the way back
+    await expect(field(page)).toHaveValue('MAKRYGIANNH');
+    // DEKAEPTA: only on the way back
     await page.evaluate(() => {
-        const found = [...document.querySelectorAll('.line-stops[data-shows="1"] .line-stop-name')].find(a => a.textContent.includes('DEKAEPTA'));
-        found.parentElement.closest('[hidden]').dispatchEvent(new Event('beforematch', { bubbles: true }));
+        const found = [...document.querySelectorAll('#line-stops-1 .line-option-name')].find(name => name.textContent.includes('DEKAEPTA'));
+        found.closest('[hidden]').dispatchEvent(new Event('beforematch', { bubbles: true }));
     });
     await expect(page.locator('#line-bar [data-direction="1"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page).toHaveURL(/dir=1$/);
+    await expect(field(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#line-stops-1')).toBeVisible();
 });
 
 // The same rule the other way (bus-near.js): a station's page lists the lines near it
