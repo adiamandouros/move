@@ -19,13 +19,13 @@ already on the road.
 
 ## What follows
 
-- As far as we know, OASA's schedules give departures from the start of a
-  line, not times at each stop, so a timetable time at a stop along the way
-  is an estimate. It shows as a clock time with "~", and the warning is in
-  words, not colour alone ([13](0013-accessibility.md)).
-- Reading OASA's schedules adds to our load on OASA
-  ([26](0026-bus-pass-collector.md)) and needs new relay calls
-  ([27](0027-oasa-direct-first.md)).
+- OASA's schedules give each trip's departure from the end of a line and its
+  planned arrival at the other, not times at each stop
+  ([86](0086-bus-line-pages-from-oasa-schedules.md)), so a timetable time at
+  a stop along the way is an estimate. It shows as a clock time with "~", and
+  the warning is in words, not colour alone ([13](0013-accessibility.md)).
+- The line pages read OASA's schedules, once a week a line, at numbers agreed
+  first ([86](0086-bus-line-pages-from-oasa-schedules.md)).
 - The trip search's bus timetable is the open data's last feed, of August
   2026 ([30](0030-bus-timetable.md)), not OASA's schedules.
 

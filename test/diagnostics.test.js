@@ -47,7 +47,7 @@ const STASY_OK = { last: { at: '2026-10-01T02:30:00.000Z', ok: true, route: 'hom
 const AIRPORT_OK = { at: '2026-10-14T02:30:00.000Z', checked: '2026-10-14T02:30:00.000Z', changes: [], route: 'home relay' };
 // trainDates: the dates trains.json has, and railwayFetch: the last fetch of
 // railway.gov.gr's boards (server/data/railway.js); neither: before the first
-function dataDir({ hoursAgo = 2, failed = null, lastFetch = null, stasy = STASY_OK, airportCheck = AIRPORT_OK, validTo = null, trainDates = null, railwayFetch = null } = {}) {
+function dataDir({ hoursAgo = 2, failed = null, lastFetch = null, lastSchedules = null, stasy = STASY_OK, airportCheck = AIRPORT_OK, validTo = null, trainDates = null, railwayFetch = null } = {}) {
     const dir = mkdtempSync(join(tmpdir(), 'move-diag-'));
     mkdirSync(join(dir, 'build'));
     if (trainDates) writeFileSync(join(dir, 'build', 'trains.json'), JSON.stringify({ schema: 1, stations: {}, dates: Object.fromEntries(trainDates.map(date => [date, []])) }));
@@ -58,6 +58,10 @@ function dataDir({ hoursAgo = 2, failed = null, lastFetch = null, stasy = STASY_
     if (lastFetch) {
         mkdirSync(join(dir, 'raw', 'oasa'), { recursive: true });
         writeFileSync(join(dir, 'raw', 'oasa', 'last-fetch.json'), JSON.stringify(lastFetch));
+    }
+    if (lastSchedules) {
+        mkdirSync(join(dir, 'raw', 'oasa'), { recursive: true });
+        writeFileSync(join(dir, 'raw', 'oasa', 'last-schedules.json'), JSON.stringify(lastSchedules));
     }
     if (stasy.last) {
         mkdirSync(join(dir, 'raw', 'stasy'), { recursive: true });
@@ -237,6 +241,24 @@ test('the bus network\'s last fetch: how far a stopped one got, as a bar; a fini
 
     // Never fetched: nothing to say (the bus files' own rows say if they're missing)
     assert.equal(await network(null), undefined);
+});
+
+test('the bus schedules\' last fetch: a finished one in a line, a stopped one with how far it got', async () => {
+    const schedules = async lastSchedules => (await run(world(), { dataDir: dataDir({ lastSchedules }) })).checks.find(c => c.title === 'Bus schedules from OASA');
+    const at = '2026-12-03T02:40:00.000Z';
+    const done = await schedules({ at, ok: true, seconds: 280, requests: 271, codes: { done: 68, total: 68 } });
+    assert.deepEqual([done.status, done.detail, done.progress], ['ok', 'Fetched 2026-12-03 02:40 UTC in 5 min: 68 line codes\' schedules, 271 requests (the rest were less than a week old)', undefined]);
+
+    const error = 'line code 1020\'s schedule for day type 60: HTTP 502 (4 tries)';
+    const stopped = await schedules({ at, ok: false, seconds: 130, error, requests: 90, codes: { done: 20, total: 68 } });
+    assert.equal(stopped.status, 'warn');
+    assert.equal(stopped.detail, `The fetch at 2026-12-03 02:40 UTC stopped after 2 min, with 20 of 68 line codes' schedules: ${error}. They're saved: the next build asks only for the rest. Meanwhile the kept schedules are used, and the August feed's for a line with none.`);
+    assert.deepEqual(stopped.progress, { done: 20, total: 68, label: 'Line codes\' schedules fetched' });
+    assert.match(stopped.hint, /04:30 build.*"\[data\] OASA" lines/);
+
+    // Stopped before it knew which: no bar
+    assert.equal((await schedules({ at, ok: false, seconds: 40, error: 'today\'s day type: HTTP 502 (4 tries)' })).progress, undefined);
+    assert.equal(await schedules(null), undefined);
 });
 
 test('the suburban railway: the days of trains kept, how the last fetch went, and when there are none for today', async () => {

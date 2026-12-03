@@ -10,6 +10,7 @@ import { createOasaClient } from './oasa/client.js';
 import { createCollector } from './oasa/collector.js';
 import { createUsage } from './oasa/usage.js';
 import { lastFetchFile } from './data/oasa-network.js';
+import { lastSchedulesFile } from './data/oasa-schedules.js';
 import { boardsDir } from './data/railway.js';
 import { createTrainTimes } from './railway/index.js';
 import { VENDOR, staticFiles } from './pages/assets.js';
@@ -37,7 +38,7 @@ const DATA_DIR = path.join(ROOT, 'data');
 // and a fake OASA.
 //   config:   the settings (server/config.js): the relays, the admin password,
 //             the CSP mode, the public address, AdSense
-//   buildDir: rail.json, bus-stops.json, bus-lines.json, bus-rides.json, buses.json, trains.json, meta.json (data/build)
+//   buildDir: rail.json, bus-stops.json, bus-lines.json, bus-rides.json, buses.json, bus-schedules.json, trains.json, meta.json (data/build)
 //   cacheDir: OASA's routes, the route status, the announcements, the lifts
 //             and the address index (data/cache)
 //   usageFile: the days of OASA's usage (server/oasa/usage.js), kept for
@@ -73,7 +74,7 @@ export function createApp({
     pageDatesFile = path.join(DATA_DIR, 'local', 'page-dates.json'),
     fetch = globalThis.fetch,
     // With the nightly bus-network fetch's requests, from its record
-    usage = createUsage({ file: usageFile, networkFile: lastFetchFile(path.join(path.dirname(buildDir), 'raw')) }),
+    usage = createUsage({ file: usageFile, networkFile: lastFetchFile(path.join(path.dirname(buildDir), 'raw')), schedulesFile: lastSchedulesFile(path.join(path.dirname(buildDir), 'raw')) }),
     oasaClient = createOasaClient({ relays: config.relays, fetch, userAgent: config.userAgent, usage }),
     limiter = undefined,
     logError = console.error,
@@ -165,7 +166,7 @@ export function createApp({
     });
     if (admin) app.use('/admin', admin);
 
-    // Generated data (rail.json, bus-stops.json, bus-lines.json, bus-rides.json, buses.json, trains.json, meta.json); revalidated on every request via ETag
+    // Generated data (rail.json, bus-stops.json, bus-lines.json, bus-rides.json, buses.json, bus-schedules.json, trains.json, meta.json); revalidated on every request via ETag
     app.use('/data', express.static(buildDir, { maxAge: 0 }));
 
     for (const [url, dir] of Object.entries(VENDOR)) app.use(url, staticFiles(dir));

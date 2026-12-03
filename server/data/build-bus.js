@@ -103,10 +103,14 @@ export function towardName(name) {
 /** @param {import('./oasa-network.js').NetworkRoute} route */
 const variant = route => /\[/.test(route.name.el);
 
-/** @param {Network | null} network @returns {{ data: import('../../types/data.js').BusLines, warnings: string[] }} */
-export function buildBusLines(network) {
-    const { lines: codes, routes, stops } = needNetwork(network);
-
+/**
+ * Each line number with its own code and its directions: the route there
+ * (type 1) and back (type 2), as bus-lines.json has them, in number order.
+ * The line pages' schedules (build-schedules.js) go by the same.
+ * @param {Network} network
+ * @returns {{ line: string, own: import('./oasa-network.js').NetworkLine, directions: { type: string, route: import('./oasa-network.js').NetworkRoute }[] }[]}
+ */
+export function lineDirections({ lines: codes, routes, stops }) {
     // Each line number's own code: the most routes, then the lowest code
     /** @type {Map<string, import('./oasa-network.js').NetworkLine>} */
     const own = new Map();
@@ -117,25 +121,28 @@ export function buildBusLines(network) {
         if (!count(l)) continue;
         if (!best || count(l) > count(best) || (count(l) === count(best) && Number(l.code) < Number(best.code))) own.set(l.line, l);
     }
-
-    /** @type {import('../../types/data.js').BusLines['lines']} */
-    const lines = [];
-    for (const [line, l] of own) {
-        /** @type {import('../../types/data.js').BusLines['lines'][number]['directions']} */
-        const directions = [];
-        for (const type of ['1', '2']) {
+    return [...own].map(([line, l]) => ({
+        line, own: l,
+        directions: ['1', '2'].flatMap(type => {
             const candidates = routes[l.code].filter(r => r.type === type && (stops[r.code]?.stops ?? []).length >= 2);
             const route = candidates.find(r => !variant(r)) ?? candidates[0];
-            if (!route) continue;
-            directions.push({
-                to: { el: towardName(route.name.el), en: towardName(route.name.en) || towardName(route.name.el) },
-                route: route.code,
-                stops: stops[route.code].stops.map(s => s.code).filter(code => STOP_CODE.test(code)),
-            });
-        }
-        if (directions.length) lines.push({ line, name: { el: l.name.el, en: l.name.en || l.name.el }, directions });
-    }
-    lines.sort((a, b) => byNumber(a.line, b.line));
+            return route ? [{ type, route }] : [];
+        }),
+    })).filter(l => l.directions.length).sort((a, b) => byNumber(a.line, b.line));
+}
+
+/** @param {Network | null} network @returns {{ data: import('../../types/data.js').BusLines, warnings: string[] }} */
+export function buildBusLines(network) {
+    const { stops } = needNetwork(network);
+    /** @type {import('../../types/data.js').BusLines['lines']} */
+    const lines = lineDirections(/** @type {Network} */ (network)).map(({ line, own: l, directions }) => ({
+        line, name: { el: l.name.el, en: l.name.en || l.name.el },
+        directions: directions.map(({ route }) => ({
+            to: { el: towardName(route.name.el), en: towardName(route.name.en) || towardName(route.name.el) },
+            route: route.code,
+            stops: stops[route.code].stops.map(s => s.code).filter(code => STOP_CODE.test(code)),
+        })),
+    }));
     if (!lines.length) throw new Error('OASA\'s network has no lines with stops');
 
     return { data: { schema: BUS_LINES_SCHEMA, lines }, warnings: [] };

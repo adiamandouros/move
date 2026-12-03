@@ -53,6 +53,8 @@ the week, in a file small enough for a phone.
   ([11](0011-real-data-first.md)).
 - Holidays aren't known: the feed's dates are long past, so a day runs as its
   weekday.
+- The line pages take their times from OASA's schedules, and this feed only
+  where OASA has none ([86](0086-bus-line-pages-from-oasa-schedules.md)).
 - The lab builds its day of buses from the same code and file.
 
 ## Look again when

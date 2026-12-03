@@ -20,6 +20,8 @@ import { checkOutput, shrinkage } from './check-output.js';
 import { createOasaClient } from '../oasa/client.js';
 import { EDITED, applyOverlay, pruneOverlay, readOverlay, writeOverlay } from './overlay.js';
 import { liveNetwork } from './oasa-network.js';
+import { liveSchedules } from './oasa-schedules.js';
+import { buildBusSchedules } from './build-schedules.js';
 import { railwayBoards } from './railway.js';
 import { fetchSources } from './sources.js';
 import { checkAirport } from './airport-check.js';
@@ -76,6 +78,7 @@ const BUSY_EXIT_CODE = 3;
  * @typedef {{
  *   rail: import('./sources.js').Fetched | { error: string, modified?: undefined },
  *   network: Read<import('./oasa-network.js').Network | null>,
+ *   schedules: Read<import('./oasa-schedules.js').Schedules | null>,
  *   stasy: Read<import('./stasy.js').StasyCopy | null>,
  *   railway: Read<Record<string, import('./railway.js').Board>>,
  *   passes: Read<ReturnType<typeof readPasses>>,
@@ -130,6 +133,12 @@ const OUTPUTS = {
         sources: ['busTimetable', 'network', 'passes'],
         build: src => buildBuses(src.busTimetable.data, src.network.data, buildBusRides(src.passes.data, src.network.data).data),
     },
+    // The line pages' times (build-schedules.js, decision 86): OASA's schedules,
+    // the feed's for a line OASA has none for yet, so neither is required
+    'bus-schedules.json': {
+        sources: ['network'],
+        build: (src, curated, today) => buildBusSchedules(src.network.data, src.schedules.data, src.busTimetable.data, today),
+    },
     // The suburban railway's trains, by date, from railway.gov.gr (build-suburban.js, decision 41)
     'trains.json': {
         sources: ['railway'],
@@ -146,7 +155,8 @@ const OUTPUTS = {
 // build keeps its previous version; the failure is recorded in meta.json.
 // `userAgent` is what the portal sees us as (config.userAgent). `oasa` asks
 // OASA's live API for the bus network (request(act, p1), server/oasa/client.js;
-// without it the kept network is used), and `stasy` STASY's site for its
+// without it the kept network is used), `oasaDirect` for its schedules, which
+// the relays don't pass (oasa-schedules.js; without it the kept ones), and `stasy` STASY's site for its
 // timetables and the weekly check of its airport timetable (server/stasy.js;
 // without it, the kept copy and no check), and `railway` is the fetch that
 // asks railway.gov.gr for the suburban railway's boards (railway.js; without
@@ -165,6 +175,7 @@ export async function runBuild({
     fetch = globalThis.fetch,
     userAgent = userAgentFor(null),
     oasa = /** @type {ReturnType<typeof createOasaClient>['request'] | null} */ (null),
+    oasaDirect = /** @type {ReturnType<typeof createOasaClient>['request'] | null} */ (null),
     stasy = /** @type {ReturnType<typeof createStasyClient> | null} */ (null),
     railway = /** @type {typeof globalThis.fetch | null} */ (null),
     today = athensToday(),
@@ -191,6 +202,8 @@ export async function runBuild({
         const fetched = await fetchSources({ rawDir: dirs.raw, offline, log, fetch, userAgent });
         step('OASA\'s bus network');
         const network = await liveNetwork({ rawDir: dirs.raw, request: oasa, offline, now, sleep, log });
+        step('OASA\'s bus schedules');
+        const schedules = await liveSchedules({ rawDir: dirs.raw, network: network.network, today: isoDate(today), request: oasaDirect, offline, now, sleep, log });
         step('STASY\'s timetables');
         const timetables = await stasyTables({ rawDir: dirs.raw, client: stasy, stations: curated.data.stations.stations, offline, now, sleep, log });
         // The suburban railway's boards from railway.gov.gr, once an Athens day (railway.js)
@@ -203,6 +216,7 @@ export async function runBuild({
         const sources = {
             rail: fetched.rail,
             network: { data: network.network, modified: network.network?.fetched ?? null, error: network.error },
+            schedules: { data: schedules.schedules, modified: schedules.schedules?.fetched ?? null, error: schedules.error },
             stasy: { data: timetables.copy, modified: timetables.copy?.fetched ?? null, error: timetables.error },
             railway: { data: boards.boards, modified: boards.fetched, error: boards.error ?? null },
             passes: { data: passes, modified: passes.days.at(-1) ?? null, error: null },
@@ -446,10 +460,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const config = loadConfig();
     const offline = args.has('--offline');
     // The bus network comes the way live times do, and STASY's timetables the way
-    // its announcements do: directly, or through the relays
+    // its announcements do: directly, or through the relays. The bus schedules
+    // only directly: the relays don't pass their calls (decision 86)
     const oasa = offline ? null : createOasaClient({ relays: config.relays, userAgent: config.userAgent }).request;
+    const oasaDirect = offline ? null : createOasaClient({ userAgent: config.userAgent }).request;
     const stasy = offline ? null : createStasyClient({ relays: config.relays, userAgent: config.userAgent });
-    runBuild({ force: args.has('--force'), offline, userAgent: config.userAgent, oasa, stasy, railway: offline ? null : globalThis.fetch, log, step: name => file.write(`Step: ${name}`) })
+    runBuild({ force: args.has('--force'), offline, userAgent: config.userAgent, oasa, oasaDirect, stasy, railway: offline ? null : globalThis.fetch, log, step: name => file.write(`Step: ${name}`) })
         .then(meta => {
             const failed = meta && Object.values(meta.outputs).some(o => !o.ok);
             if (meta === null) file.end('busy (another build holds the lock)');

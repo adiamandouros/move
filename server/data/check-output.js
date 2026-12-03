@@ -11,6 +11,9 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const COLOR = /^#([0-9a-f]{3}){1,2}$/i;
 // The bus API only accepts numeric stop codes (server/oasa/index.js)
 export const STOP_CODE = /^\d{1,8}$/;
+// The kinds of day the bus schedules have (build-schedules.js)
+/** @type {import('../../types/data.js').DayKind[]} */
+export const DAY_KINDS = ['weekday', 'saturday', 'sunday'];
 // Attica, with room to spare: anything outside is a broken coordinate
 /** @param {number} [lat] @param {number} [lng] */
 const inAttica = (lat, lng) => lat !== undefined && lng !== undefined && lat > 37 && lat < 39 && lng > 22.5 && lng < 25;
@@ -29,6 +32,7 @@ const CHECKS = {
     'bus-lines.json': data => checkBusLines(/** @type {import('../../types/data.js').BusLines} */ (data)),
     'bus-rides.json': data => checkBusRides(/** @type {import('../../types/data.js').BusRides} */ (data)),
     'buses.json': data => checkBuses(/** @type {import('../../types/data.js').Buses} */ (data)),
+    'bus-schedules.json': data => checkBusSchedules(/** @type {import('../../types/data.js').BusSchedules} */ (data)),
     'trains.json': data => checkTrains(/** @type {import('../../types/data.js').Trains} */ (data)),
 };
 
@@ -54,6 +58,7 @@ export function shrinkage(name, data, previous) {
     const counts = {
         'rail.json': [d => Object.keys(d?.stations ?? {}).length, 'stations'],
         'bus-lines.json': [d => d?.lines?.length ?? 0, 'lines'],
+        'bus-schedules.json': [d => d?.lines?.length ?? 0, 'lines'],
     };
     /** @type {[(d: Counted) => number, string]} */
     const stops = [d => d?.stops?.length ?? 0, 'stops'];
@@ -202,6 +207,39 @@ function checkBusLines(bus) {
             const stops = Array.isArray(d?.stops) ? d.stops : [];
             if (stops.length < 2) problems.push(`${which}, direction ${i}: fewer than two stops`);
             if (stops.some(code => typeof code !== 'string' || !STOP_CODE.test(code))) problems.push(`${which}, direction ${i}: stop codes must be numeric`);
+        });
+    }
+    return problems;
+}
+
+// The line pages' times (build-schedules.js): each line once, with one or two
+// directions, each day's trips [start, ride] in whole minutes, by start; a
+// day runs into the next night, and no ride is longer than 5 hours
+/** @param {import('../../types/data.js').BusSchedules} data @returns {string[]} */
+function checkBusSchedules(data) {
+    if (typeof data?.schema !== 'number') return ['bus-schedules.json: no schema number'];
+    /** @type {string[]} */
+    const problems = [];
+    if (data.today !== null && (!DATE.test(data.today?.date ?? '') || !DAY_KINDS.includes(data.today?.day))) problems.push('bus-schedules.json: today must be null or { date, day }');
+    const lines = Array.isArray(data.lines) ? data.lines : [];
+    if (!lines.length) problems.push('bus-schedules.json: no lines');
+    /** @type {Set<string>} */
+    const seen = new Set();
+    for (const entry of lines) {
+        const which = `bus-schedules.json: line ${JSON.stringify(entry?.line)}`;
+        if (typeof entry?.line !== 'string' || !entry.line || seen.has(entry.line)) problems.push(`${which}: needs its number, once`);
+        seen.add(entry?.line);
+        if (!['bus', 'trolley'].includes(entry?.mode) || !['oasa', 'feed'].includes(entry?.from) || !DATE.test(entry?.at ?? '')) problems.push(`${which}: needs its mode, where its times are from, and when`);
+        const directions = Array.isArray(entry?.directions) ? entry.directions : [];
+        if (directions.length < 1 || directions.length > 2) problems.push(`${which}: needs one or two directions`);
+        directions.forEach((days, i) => {
+            for (const kind of DAY_KINDS) {
+                const trips = Array.isArray(days?.[kind]) ? days[kind] : null;
+                const fine = trips?.every((trip, j) => Array.isArray(trip) && trip.length === 2
+                    && Number.isInteger(trip[0]) && trip[0] >= 0 && trip[0] < 2 * 1440 && Number.isInteger(trip[1]) && trip[1] > 0 && trip[1] <= 300
+                    && (j === 0 || trips[j - 1][0] <= trip[0]));
+                if (!fine) problems.push(`${which}, direction ${i}: ${kind} must be trips [start, ride] in minutes, by start`);
+            }
         });
     }
     return problems;

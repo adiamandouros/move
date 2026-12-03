@@ -6,7 +6,7 @@
     <p class="small text-body-secondary">What Wayhop asked of OASA each day (Athens time) and how OASA answered, and the pages opened, as the running app counted it (<code>server/oasa/usage.js</code>), kept for {{keepDays}} days. Today's row is so far. Counts only: stop codes, routes and languages, nothing about who asked.</p>
 {{#if asked.length}}
     <h2 class="fs-6 mt-4" id="asked-title">What Wayhop asked for</h2>
-    <p class="small text-body-secondary">About {{stopsKeptFresh}} stops can be kept fresh at once. The nightly bus network is fetched by the data build, apart from the rest. The collector asks for a few stops through the weekday rush hours, last in the queue, and skips its turn when anyone is waiting; buses seen passing are kept by day in <code>data/local/bus-passes</code> (decision 26).</p>
+    <p class="small text-body-secondary">About {{stopsKeptFresh}} stops can be kept fresh at once. The nightly bus network and a seventh of the bus schedules are fetched by the data build, apart from the rest (decision 86). The collector asks for a few stops through the weekday rush hours, last in the queue, and skips its turn when anyone is waiting; buses seen passing are kept by day in <code>data/local/bus-passes</code> (decision 26).</p>
     <div class="table-responsive usage-table-wrap" tabindex="0" role="region" aria-labelledby="asked-title">
         <table class="table table-sm usage-table">
             <caption class="sr-only">What Wayhop asked of OASA, per day</caption>
@@ -19,6 +19,7 @@
                     <th scope="col">Route names</th>
                     <th scope="col">Route tests</th>
                     <th scope="col">Nightly bus network</th>
+                    <th scope="col">Nightly bus schedules</th>
                     <th scope="col">Stop answers from the cache</th>
                     <th scope="col">Different stops</th>
                     <th scope="col">Most stops in one minute</th>
@@ -51,6 +52,7 @@
                     <td>{{routeNames}}</td>
                     <td>{{routeTests}}</td>
                     <td>{{network}}</td>
+                    <td>{{schedules}}</td>
                     <td>{{fromCache}}</td>
                     <td>{{stops}}</td>
                     <td>{{mostAtOnce}}</td>

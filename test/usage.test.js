@@ -193,6 +193,20 @@ test('the nightly bus-network fetch\'s requests go under the day it ran', () => 
     assert.equal(usage.status().today.network, 572);
 });
 
+test('the nightly bus-schedule fetch\'s requests go under the day it ran, apart from the network\'s', () => {
+    const c = clock(Date.parse('2026-12-03T10:00:00Z'));
+    const networkFile = tempFile();
+    const schedulesFile = tempFile();
+    writeFileSync(networkFile, JSON.stringify({ at: '2026-12-03T02:30:00.000Z', ok: true, seconds: 590, requests: 577 }));
+    writeFileSync(schedulesFile, JSON.stringify({ at: '2026-12-03T02:40:00.000Z', ok: true, seconds: 280, requests: 271, codes: { done: 68, total: 68 } }));
+    const usage = createUsage({ networkFile, schedulesFile, now: c.now, log: quiet });
+    usage.request('arrivals-new');
+    c.advance(MIN);
+    usage.save();
+    assert.equal(usage.days()['2026-12-03'].network, 577);
+    assert.equal(usage.days()['2026-12-03'].schedules, 271);
+});
+
 // ── /admin/usage ────────────────────────────────────────────────────────────
 
 test('the usage page: a day per row, newest first, and each route\'s answers per day', () => {
@@ -212,7 +226,7 @@ test('the usage page: a day per row, newest first, and each route\'s answers per
     const view = usageView(usage.days());
     assert.deepEqual(view.asked.map(d => d.date), ['2026-10-31', '2026-10-30']);
     assert.deepEqual(view.asked[1], {
-        date: '2026-10-30', requests: 2, firstLooks: 1, refreshes: 1, routeNames: 0, routeTests: 0, network: '–',
+        date: '2026-10-30', requests: 2, firstLooks: 1, refreshes: 1, routeNames: 0, routeTests: 0, network: '–', schedules: '–',
         fromCache: '67%', stops: 2, mostAtOnce: 2, longestWait: '2.4 s', busyMinutes: '1 / 0', dropped: '1 (in 1 min)', paused: 0, limited: 0,
         planSearches: 0, planAsked: 0, planPerSearch: '–', planMoved: 0, planRide: 0, planOther: 0, planTake: 0, homeAsked: 0, homeCached: '–', collector: 0, collectorSkipped: 0, passes: 0,
     });

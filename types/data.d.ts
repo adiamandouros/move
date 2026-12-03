@@ -171,6 +171,25 @@ export interface BusLines {
     }[];
 }
 
+/** A kind of day, as the bus schedules have them */
+export type DayKind = 'weekday' | 'saturday' | 'sunday';
+
+/** data/build/bus-schedules.json, built by server/data/build-schedules.js for the line pages (decision 86): each line's trips from its end, by direction (bus-lines.json's) and kind of day, [start (minutes after the day's midnight), ride (minutes)] */
+export interface BusSchedules {
+    schema: number;
+    /** The day type OASA runs today, where it said */
+    today: { date: string; day: DayKind } | null;
+    /** Sorted by line number; a line with no times isn't here */
+    lines: {
+        line: string;
+        mode: 'bus' | 'trolley';
+        /** OASA's schedules, or the August feed's where OASA has none; `at`: when fetched or published (YYYY-MM-DD) */
+        from: 'oasa' | 'feed';
+        at: string;
+        directions: Record<DayKind, [number, number][]>[];
+    }[];
+}
+
 /** data/build/bus-rides.json, built by server/data/build-rides.js from the buses the server saw pass: the days of passes used, and per OASA route and stretch (two stops), by kind of day and hour ('wd 8', Athens time), [rides, median seconds, slowest tenth's seconds] */
 export interface BusRides {
     schema: number;

@@ -38,6 +38,8 @@ export function usageView(days) {
                 routeNames: d.requests['route-names'],
                 routeTests: d.requests['route-test'],
                 network: d.network ?? '–',
+                // (none before decision 86)
+                schedules: d.schedules ?? '–',
                 fromCache: share(d.answers.cache, total(d.answers)),
                 stops: d.stops,
                 mostAtOnce: d.peaks.stops,

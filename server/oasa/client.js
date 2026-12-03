@@ -55,6 +55,7 @@ export const TEST_STOP = '10361';
 export class OasaUnavailable extends Error {}
 
 /** @typedef {'high' | 'normal' | 'low'} Lane */
+/** @typedef {string | Record<string, string>} Params a call's p1, or its parameters by name */
 /** @typedef {ReturnType<typeof createOasaClient>} OasaClient */
 
 /** @param {number} ms */
@@ -168,9 +169,10 @@ export function createOasaClient({ fetch = globalThis.fetch, now = Date.now, sle
     }
 
     // One call over one route → the parsed JSON, or throws
-    /** @param {Route} r @param {string} act @param {string} p1 */
+    /** @param {Route} r @param {string} act @param {Params} p1 */
     async function call(r, act, p1) {
-        const url = `${r.url}?act=${encodeURIComponent(act)}&p1=${encodeURIComponent(p1)}`;
+        const params = typeof p1 === 'string' ? { p1 } : p1;
+        const url = `${r.url}?act=${encodeURIComponent(act)}${Object.entries(params).map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('')}`;
         const started = now();
         try {
             const res = await fetch(url, {
@@ -216,7 +218,7 @@ export function createOasaClient({ fetch = globalThis.fetch, now = Date.now, sle
         }
     };
 
-    /** @param {Route} r @param {string} act @param {string} p1 */
+    /** @param {Route} r @param {string} act @param {Params} p1 */
     async function attempt(r, act, p1) {
         // The last route, when its rest is over, gets exactly one probe
         const probe = !r.next && r.restUntil > 0;
@@ -238,11 +240,12 @@ export function createOasaClient({ fetch = globalThis.fetch, now = Date.now, sle
         }
     }
 
-    // Call one API action, e.g. request('getStopArrivals', '10361'). Returns
-    // the parsed JSON (OASA answers `null` for "nothing"), or throws OasaUnavailable.
+    // Call one API action, e.g. request('getStopArrivals', '10361'), or with
+    // parameters of other names, request('getSchedLines', { p1, p2, p3 }).
+    // Returns the parsed JSON (OASA answers `null` for "nothing"), or throws OasaUnavailable.
     // lane: 'high' for someone's first look at a stop, 'normal' for refreshes,
     // 'low' for the collector.
-    /** @param {string} act @param {string} p1 @param {{ lane?: Lane }} [options] */
+    /** @param {string} act @param {Params} p1 @param {{ lane?: Lane }} [options] */
     async function request(act, p1, { lane = 'normal' } = {}) {
         const kind = kindOf(act, lane);
         lastAsked = now();
