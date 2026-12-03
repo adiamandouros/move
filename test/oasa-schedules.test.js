@@ -5,7 +5,7 @@ import { join } from 'path';
 import { PACE_MS, RETRY_WAITS_MS } from '../server/data/oasa-network.js';
 import {
     DAILY_LINE, NIGHTS, SCHEDULES_MAX_AGE_MS, SCHEDULE_MAX_AGE_MS,
-    dayOf, dueTonight, fetchSchedules, lastSchedulesFile, liveSchedules, minutes, tripsOf,
+    dayOf, dueTonight, fetchSchedules, lastSchedulesFile, liveSchedules, minutes, noteOf, tripsOf,
 } from '../server/data/oasa-schedules.js';
 import { readJson } from '../server/files.js';
 import { fakeOasa } from './fixtures/network.js';
@@ -56,6 +56,20 @@ test('a schedule\'s trips each way once, by when they leave, without another cod
     assert.deepEqual(tripsOf({ go: [] }, '938', 'test'), [[], []]);
     assert.throws(() => tripsOf({ error: 'x', go: 'no' }, '938', 'the test'), /OASA answered .* for the test/);
     assert.throws(() => tripsOf('nothing', '938', 'the test'), /for the test/);
+});
+
+test('a trip keeps OASA\'s note on it, without its asterisks, from either list', () => {
+    // As OASA wrote the 021's short working's on 3 December 2026
+    const note = '**ΤΟ ΔΡΟΜΟΛΟΓΙΟ ΕΚΤΕΛΕΙΤΑΙ ΑΠΟ ΣΤΑΣΗ ΠΛΑΤΕΙΑ ΓΚΥΖΗ.';
+    const round = (descr1, descr2 = null) => ({
+        sde_line1: 1574, sde_start1: '1900-01-01 06:00:00', sde_end1: '1900-01-01 06:30:00', sde_descr1: descr1,
+        sde_line2: 1574, sde_start2: '1900-01-01 07:00:00', sde_end2: '1900-01-01 07:40:00', sde_descr2: descr2,
+    });
+    // The round with no note in one list, with it in the other: the note's kept
+    assert.deepEqual(tripsOf({ go: [round(null, '  ')], come: [round(note)] }, '1574', 'test'),
+        [[[360, 390, 'ΤΟ ΔΡΟΜΟΛΟΓΙΟ ΕΚΤΕΛΕΙΤΑΙ ΑΠΟ ΣΤΑΣΗ ΠΛΑΤΕΙΑ ΓΚΥΖΗ.']], [[420, 460]]]);
+    assert.equal(noteOf(null), '');
+    assert.equal(noteOf(' * ΜΕΣΩ  ΖΑΠΠΕΙΟΥ '), 'ΜΕΣΩ ΖΑΠΠΕΙΟΥ');
 });
 
 test('today\'s day type is the one most of today\'s trips have', () => {

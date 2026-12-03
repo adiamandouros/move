@@ -7,7 +7,7 @@ import express from 'express';
 import { lineSlug, linePath } from '../public/js/core/lines.js';
 import { dayType, holidays } from '../public/js/core/days.js';
 import { loadConfig } from '../server/config.js';
-import { clock, inDayOrder, lineData, lineFacts, linePage, lineView, todayKind, KEPT_PAGES } from '../server/pages/bus-lines.js';
+import { clock, inDayOrder, lineData, lineFacts, linePage, lineView, todayKind, wholeTrips, KEPT_PAGES } from '../server/pages/bus-lines.js';
 import { busesNear, nearStop, stationPlaces, stationPoints, NEAR_METRES } from '../server/pages/bus-near.js';
 import { suburbanStationView, tramStopView } from '../server/pages/network-stations.js';
 import { stationView } from '../server/pages/stations.js';
@@ -99,6 +99,17 @@ test('a direction\'s day: first and last bus, the whole ride, and how often in e
     assert.equal(allDay.allDay, true);
     assert.equal(clock(allDay.parts[0].from), '04:30');
     assert.equal(allDay.parts.at(-1).to, 24 * 60 + 270);
+});
+
+test('the whole line counts the trips that run all of it: a night route from end to end does, a short working doesn\'t', () => {
+    const way = (route, stops) => ({ route, stops, share: stops.map((_, i) => Math.round(i / (stops.length - 1) * 1000)) });
+    const direction = {
+        ways: [way('3922', ['1', '2', '3', '4']), way('3924', ['1', '2', '5', '3', '4']), way('4198', ['6', '2', '3', '4']), way('4199', ['1', '2', '3'])],
+        weekday: [[290, 45, 1], [300, 50, 0], [310, 30, 2], [320, 40, 3]], saturday: [[400, 50, 2]], sunday: [],
+    };
+    assert.deepEqual(wholeTrips(direction, 'weekday'), [[290, 45], [300, 50]]);
+    assert.deepEqual(wholeTrips(direction, 'saturday'), []);
+    assert.deepEqual(wholeTrips(undefined, 'weekday'), []);
 });
 
 test('the stations a stop is near: within 200 m of the station or one of its ways in; the railway\'s lines from its trains', () => {

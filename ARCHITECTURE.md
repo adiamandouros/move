@@ -599,7 +599,13 @@ these calls. `build-schedules.js` makes `data/build/bus-schedules.json` from
 them: each line's trips by direction (bus-lines.json's) and kind of day
 (weekday, Saturday, Sunday: each takes the day type that runs on a Wednesday,
 a Saturday or a Sunday by the days its name says, "ΔΕΥΤΕΡΑ - ΠΕΜΠΤΗ" or
-"ΟΛΕΣ"), and the August feed's for a line OASA has none for yet. The suburban railway's timetable comes from railway.gov.gr,
+"ΟΛΕΣ"), and the August feed's for a line OASA has none for yet. A
+direction's trips include its line's other codes' (short workings), and each
+takes one of the direction's ways: a route with its stops and the share of
+the ride to each (from the feed's trips on it and the rides measured, so a
+time at a stop along the way can be worked out), with OASA's note on the trip
+where it has one; a route whose name has hours ("[22:00-06:00]") takes the
+trips leaving in them. The suburban railway's timetable comes from railway.gov.gr,
 OSE's train site, as there's no open data for it
 ([decision 47](docs/decisions/0047-trip-suburban-cards.md)): `railway.js`
 fetches its schedule boards once an Athens day, yesterday's to 4 days ahead,

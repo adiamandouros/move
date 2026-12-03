@@ -54,12 +54,17 @@ Agreed with the rider on 2 and 3 December 2026: the page, its design
 - **Its times are OASA's schedules**, fetched by the nightly data build and
   kept as `bus-schedules.json`, checked like the other files. Where OASA has
   no schedule for a line, the August feed's are used, and the page says so.
-- **A line's times are its own code's.** A short working's trips count at
-  the stops they call at. A direction's trips on a second route are matched
-  to it by the hours in the route's name ("[22:00-06:00]"), and marked with
-  the stops only they call at; where no name has hours, all of them are the
-  main route's. A day runs from 04:30 to 04:30, so the night's buses are the
-  day's last.
+- **A line's times are its codes'**: its own code's, and its other codes'
+  (short workings, "ΑΠΟ ΣΤΑΣΗ ΚΑΡΑΒΟΣ"), each on the direction most of its
+  stops are on. A short working's trips count at the stops they call at. A
+  direction's trips on a second route are matched to it by the hours in the
+  route's name ("[22:00-06:00]"), and marked with the stops only they call
+  at; where no name has hours, all of them are the main route's, and so are
+  those of a route for some days of the week (a market's, "κάθε Πέμπτη
+  05:00-17:00"), as the hours alone can't tell its trips. OASA's notes on
+  trips ("ΤΟ ΔΡΟΜΟΛΟΓΙΟ ΕΚΤΕΛΕΙΤΑΙ ΑΠΟ ΣΤΑΣΗ …") are kept and shown with
+  them. A day runs from 04:30 to 04:30, so the night's buses are the day's
+  last.
 - **A time at a stop along the way is an estimate**, shown with "~"
   ([11](0011-real-data-first.md)): the trip's departure plus the share of
   OASA's planned ride the timetable ([30](0030-bus-timetable.md)) gives to

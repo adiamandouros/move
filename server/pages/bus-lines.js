@@ -79,6 +79,20 @@ export const inDayOrder = trips => trips
     .sort((a, b) => a[0] - b[0]);
 
 /**
+ * A direction's trips on a kind of day that run its whole way, from its
+ * first stop to its last as its own route does, each [start, ride]: the
+ * 040's night route via Zappeio does, a short working doesn't
+ * @param {LineSchedule['directions'][number] | undefined} direction @param {DayKind} kind
+ * @returns {[number, number][]}
+ */
+export function wholeTrips(direction, kind) {
+    if (!direction) return [];
+    const [main] = direction.ways;
+    const whole = direction.ways.map(way => way.stops[0] === main.stops[0] && way.stops[way.stops.length - 1] === main.stops[main.stops.length - 1]);
+    return direction[kind].flatMap(([start, ride, way]) => whole[way] ? [/** @type {[number, number]} */ ([start, ride])] : []);
+}
+
+/**
  * What a direction's buses on one kind of day add up to: the first and last
  * to leave (minutes after the day's midnight), whether it runs all day, the
  * whole ride's shortest and longest, and how often they leave in each part
@@ -174,7 +188,8 @@ export function lineView(data, line, lang, s, { dir = 0, dated = true } = {}) {
     const directions = line.directions.map((direction, i) => {
         const to = localName(direction.to, lang);
         const stops = direction.stops.flatMap(code => stopOf(code) ?? []);
-        const facts = schedule ? lineFacts(schedule.directions[i]?.[kind] ?? []) : null;
+        const whole = wholeTrips(schedule?.directions[i], kind);
+        const facts = schedule ? lineFacts(whole) : null;
         // The stations to change to, each once, in the order the line reaches them
         /** @type {Map<string, Place>} */
         const changes = new Map();
@@ -206,7 +221,7 @@ export function lineView(data, line, lang, s, { dir = 0, dated = true } = {}) {
             changes: [...changes.values()].map(station),
             // For the page's script: the stops' rows as bus-stops.json has
             // them, and when today's buses leave, for how often they run now
-            script: { to: direction.to, stops: stops.map(stop => stop.row), today: facts ? inDayOrder(schedule?.directions[i]?.[kind] ?? []).map(([start]) => start) : [] },
+            script: { to: direction.to, stops: stops.map(stop => stop.row), today: facts ? inDayOrder(whole).map(([start]) => start) : [] },
         };
     });
     const name = localName(line.name, lang);

@@ -213,8 +213,10 @@ function checkBusLines(bus) {
 }
 
 // The line pages' times (build-schedules.js): each line once, with one or two
-// directions, each day's trips [start, ride] in whole minutes, by start; a
-// day runs into the next night, and no ride is longer than 5 hours
+// directions, each with its ways (a route's stops and the share of the ride
+// to each, from 0 to 1000 and never back) and each day's trips [start, ride,
+// way] in whole minutes, by start; a day runs into the next night, and no
+// ride is longer than 5 hours
 /** @param {import('../../types/data.js').BusSchedules} data @returns {string[]} */
 function checkBusSchedules(data) {
     if (typeof data?.schema !== 'number') return ['bus-schedules.json: no schema number'];
@@ -233,12 +235,25 @@ function checkBusSchedules(data) {
         const directions = Array.isArray(entry?.directions) ? entry.directions : [];
         if (directions.length < 1 || directions.length > 2) problems.push(`${which}: needs one or two directions`);
         directions.forEach((days, i) => {
+            const ways = Array.isArray(days?.ways) ? days.ways : [];
+            if (!ways.length) problems.push(`${which}, direction ${i}: needs its ways`);
+            ways.forEach((way, w) => {
+                const stops = Array.isArray(way?.stops) ? way.stops : [];
+                const share = Array.isArray(way?.share) ? way.share : [];
+                const fine = /^\d+$/.test(way?.route ?? '') && stops.length >= 2 && stops.every(code => typeof code === 'string' && STOP_CODE.test(code))
+                    && share.length === stops.length && share[0] === 0 && share[share.length - 1] === 1000
+                    && share.every((n, j) => Number.isInteger(n) && (j === 0 || share[j - 1] <= n))
+                    && (way.hours === undefined || (Array.isArray(way.hours) && way.hours.every(h => Array.isArray(h) && h.length === 2 && h.every(m => Number.isInteger(m) && m >= 0 && m < 1440))))
+                    && (way.note === undefined || (typeof way.note === 'string' && way.note !== ''));
+                if (!fine) problems.push(`${which}, direction ${i}, way ${w}: needs its route, two stops or more and their shares from 0 to 1000`);
+            });
             for (const kind of DAY_KINDS) {
                 const trips = Array.isArray(days?.[kind]) ? days[kind] : null;
-                const fine = trips?.every((trip, j) => Array.isArray(trip) && trip.length === 2
+                const fine = trips?.every((trip, j) => Array.isArray(trip) && trip.length === 3
                     && Number.isInteger(trip[0]) && trip[0] >= 0 && trip[0] < 2 * 1440 && Number.isInteger(trip[1]) && trip[1] > 0 && trip[1] <= 300
+                    && Number.isInteger(trip[2]) && trip[2] >= 0 && trip[2] < ways.length
                     && (j === 0 || trips[j - 1][0] <= trip[0]));
-                if (!fine) problems.push(`${which}, direction ${i}: ${kind} must be trips [start, ride] in minutes, by start`);
+                if (!fine) problems.push(`${which}, direction ${i}: ${kind} must be trips [start, ride, way] in minutes, by start`);
             }
         });
     }

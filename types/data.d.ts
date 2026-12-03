@@ -186,8 +186,18 @@ export interface BusSchedules {
         /** OASA's schedules, or the August feed's where OASA has none; `at`: when fetched or published (YYYY-MM-DD) */
         from: 'oasa' | 'feed';
         at: string;
-        directions: Record<DayKind, [number, number][]>[];
+        /** Each day's trips [start, ride, way] in minutes, by start: `way` indexes `ways` */
+        directions: ({ ways: BusWay[] } & Record<DayKind, [number, number, number][]>)[];
     }[];
+}
+
+/** A way a direction's trips take (bus-schedules.json): an OASA route, its stops, the share of the ride to each (thousandths), the hours its name says it runs, and OASA's note on its trips */
+export interface BusWay {
+    route: string;
+    stops: string[];
+    share: number[];
+    hours?: [number, number][];
+    note?: string;
 }
 
 /** data/build/bus-rides.json, built by server/data/build-rides.js from the buses the server saw pass: the days of passes used, and per OASA route and stretch (two stops), by kind of day and hour ('wd 8', Athens time), [rides, median seconds, slowest tenth's seconds] */

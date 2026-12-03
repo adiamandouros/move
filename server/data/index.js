@@ -85,6 +85,16 @@ const BUSY_EXIT_CODE = 3;
  *   busTimetable: Read<import('./bus-timetable.js').Week | null>,
  * }} Sources
  */
+// The rides the buses seen passing took (build-rides.js), worked out once a build for the files that take them
+/** @type {WeakMap<object, ReturnType<typeof buildBusRides>>} */
+const ridesBuilt = new WeakMap();
+/** @param {Sources} src */
+function ridesOf(src) {
+    let built = ridesBuilt.get(src.passes);
+    if (!built) ridesBuilt.set(src.passes, built = buildBusRides(src.passes.data, src.network.data));
+    return built;
+}
+
 /**
  * Each output: the sources it needs, and how it's built from them (only when
  * none of them is missing: runBuild)
@@ -126,18 +136,20 @@ const OUTPUTS = {
     // How long buses really take, from the buses the server saw pass (build-rides.js)
     'bus-rides.json': {
         sources: ['network', 'passes'],
-        build: src => buildBusRides(src.passes.data, src.network.data),
+        build: src => ridesOf(src),
     },
     // The buses' timetable for the trip search, on today's routes, with those ride times
     'buses.json': {
         sources: ['busTimetable', 'network', 'passes'],
-        build: src => buildBuses(src.busTimetable.data, src.network.data, buildBusRides(src.passes.data, src.network.data).data),
+        build: src => buildBuses(src.busTimetable.data, src.network.data, ridesOf(src).data),
     },
     // The line pages' times (build-schedules.js, decision 86): OASA's schedules,
-    // the feed's for a line OASA has none for yet, so neither is required
+    // the feed's for a line OASA has none for yet, so neither is required; the
+    // ride times shared out along each route as the feed's and those rides have it
     'bus-schedules.json': {
         sources: ['network'],
-        build: (src, curated, today) => buildBusSchedules(src.network.data, src.schedules.data, src.busTimetable.data, today),
+        build: (src, curated, today) => buildBusSchedules(src.network.data, src.schedules.data, src.busTimetable.data, today,
+            src.passes.error ? { rides: [] } : ridesOf(src).data),
     },
     // The suburban railway's trains, by date, from railway.gov.gr (build-suburban.js, decision 41)
     'trains.json': {
