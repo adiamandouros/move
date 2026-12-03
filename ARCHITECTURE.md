@@ -60,8 +60,8 @@ lists them all and says where the rest are:
 | Home, offline | `registry.js` | `server/views/home.hbs` (its own strings `home.json`, filled in by `/js/core/home.js`), `offline.hbs` |
 | Subway, Buses, Info | `tools/<id>/tool.json` | `tools/<id>/page.hbs`, see [tools/README.md](tools/README.md) |
 | About, Privacy, Terms of use, Contact | `registry.js` | `server/views/pages/<name>.<lang>.hbs`, one file per language |
-| Metro stations | `server/pages/stations.js` | `server/views/stations/*.hbs`, from `rail.json` on request |
-| Tram stops, suburban railway stations | `server/pages/network-stations.js` | the same views, from `rail.json` and `trains.json` on request; the walks between networks from `station-changes.js` |
+| Metro stations | `server/pages/stations.js` | `server/views/stations/*.hbs`, from `rail.json` on request; "Buses here" from `bus-stops.json` (`bus-near.js`) |
+| Tram stops, suburban railway stations | `server/pages/network-stations.js` | the same views, from `rail.json` and `trains.json` on request; the walks between networks from `station-changes.js`, "Buses here" as the metro's |
 | Bus lines (`/buses/040`) | `server/pages/bus-lines.js` | `server/views/buses/line.hbs` (its own strings `bus-lines.json`), from `bus-lines.json`, `bus-stops.json`, `bus-schedules.json`, `rail.json` and `trains.json` on request ([decision 86](docs/decisions/0086-bus-line-pages-from-oasa-schedules.md)) |
 | Not found (404) | `registry.js` (`NOT_FOUND`) | `server/views/notfound.hbs` |
 | Error (500) | `registry.js` (`SERVER_ERROR`) | `server/views/error.hbs` |
@@ -103,7 +103,10 @@ All in [server/pages/](server/pages/):
    now (a day's buses run from 04:30 to 04:30; OASA's word for the day, or
    the calendar's, a Greek holiday a Sunday: `/js/core/days.js`); its
    "Change to" are the metro and suburban railway stations within 200 m of
-   its stops (of the station or one of its ways in). The Buses page's old
+   its stops (of the station or one of its ways in), and by the same rule
+   every station page, the tram's stops' too, lists the lines near it,
+   "Buses here" (`bus-near.js`), so the station pages are drawn again when
+   `bus-stops.json` changes. The Buses page's old
    view of a line, `/buses?line=040`, and a number written another way
    (`/buses/Χ95`) are moved to it for good (301).
 

@@ -2,6 +2,7 @@
 /** @typedef {import('../../types/data.js').Trains} Trains */
 /** @typedef {import('../../types/data.js').Timetable} Timetable */
 /** @typedef {import('../../types/data.js').TramLine} TramLine */
+/** @typedef {import('../../types/data.js').BusStops} BusStops */
 /** @typedef {import('../../types/pages.js').Lang} Lang */
 import { format, formatDate, localName, walkingUrl } from '../../public/js/core/html.js';
 import { favouriteButton } from '../../public/js/core/favourites.js';
@@ -13,6 +14,7 @@ import { railReader } from './rail-file.js';
 import { stationChanges, stationWalks } from './station-changes.js';
 import { daysText, directionCard, firstAndLast, infoLinks, lineNumber, placeData, seeAlso, stationRouter, stationStrings } from './stations.js';
 import { view } from './templates.js';
+import { busesHere } from './bus-near.js';
 
 // A page for every tram stop and every suburban railway station, and an
 // index of each, in English and Greek, beside the metro's (stations.js): one
@@ -123,8 +125,9 @@ function tramBreadcrumb(rail, id, lang, s) {
 /**
  * @param {Rail} rail @param {string} id @param {Lang} lang @param {(key: string) => string} s
  * @param {Trains | null} [trains] for the walks to the suburban railway
+ * @param {BusStops | null} [busStops] for the bus lines that stop near it
  */
-export function tramStopView(rail, id, lang, s, trains = null) {
+export function tramStopView(rail, id, lang, s, trains = null, busStops = null) {
     const tram = tramOf(rail);
     const stop = tram.stations[id];
     const name = localName(stop.name, lang);
@@ -145,6 +148,7 @@ export function tramStopView(rail, id, lang, s, trains = null) {
         here: s('stations.tram-lines-here'),
         crumbs: tramBreadcrumb(rail, id, lang, s),
         changes: stationChanges(rail, trains, `tram:${id}`, lang, s),
+        buses: busesHere([stop.coords], busStops),
         lines,
         walking: walkingUrl(lat, lng),
         favourite: favouriteButton({ kind: 'station', key: plannerId, text: s('favourites.star'), cls: 'btn btn-sm btn-outline-secondary rounded-pill', hidden: true }),
@@ -187,10 +191,10 @@ const longest = line => [...new Set(Object.values(line.directions).reduce((a, b)
 
 /**
  * @param {Rail} rail @param {string | null} id
- * @param {{ tools: import('../../types/pages.js').Tool[], origin?: string, trains?: Trains | null }} options
+ * @param {{ tools: import('../../types/pages.js').Tool[], origin?: string, trains?: Trains | null, busStops?: BusStops | null }} options
  * @returns {import('../../types/pages.js').Page}
  */
-export function tramStopPage(rail, id, { tools, origin = '', trains = null }) {
+export function tramStopPage(rail, id, { tools, origin = '', trains = null, busStops = null }) {
     const common = commonPage(tools);
     if (!id) {
         return {
@@ -206,7 +210,7 @@ export function tramStopPage(rail, id, { tools, origin = '', trains = null }) {
         description: 'stations.tram-description',
         values: lang => ({ name: localName(stop.name, lang), lines: stop.lines.join(', ') }),
         structuredData: (lang, s) => placeData({ type: 'LightRailStation', name: localName(stop.name, lang), coords: stop.coords, crumbs: tramBreadcrumb(rail, id, lang, s) }, lang, origin),
-        content: (lang, strings) => view('server/views/stations/station.hbs')(tramStopView(rail, id, lang, stringGetter(strings, lang), trains), { lang, strings }),
+        content: (lang, strings) => view('server/views/stations/station.hbs')(tramStopView(rail, id, lang, stringGetter(strings, lang), trains, busStops), { lang, strings }),
     };
 }
 
@@ -238,12 +242,13 @@ function suburbanBreadcrumb(trains, id, lang, s) {
 
 // What a suburban station's page shows, as data for server/views/stations/station.hbs.
 // today: Athens' date, the first of the dates shown; dated: false leaves
-// the rows by date out (the page as the sitemap's dates see it, decision 85)
+// the rows by date out (the page as the sitemap's dates see it, decision 85);
+// busStops: for the bus lines that stop near it
 /**
  * @param {Rail} rail @param {Trains} trains @param {string} id @param {Lang} lang @param {(key: string) => string} s
- * @param {string} [today] @param {boolean} [dated]
+ * @param {string} [today] @param {boolean} [dated] @param {BusStops | null} [busStops]
  */
-export function suburbanStationView(rail, trains, id, lang, s, today = athensDate(), dated = true) {
+export function suburbanStationView(rail, trains, id, lang, s, today = athensDate(), dated = true, busStops = null) {
     const network = networkOf(trains);
     const station = network.stations[id];
     const name = localName(station.name, lang);
@@ -263,6 +268,7 @@ export function suburbanStationView(rail, trains, id, lang, s, today = athensDat
         here: s('stations.suburban-lines-here'),
         crumbs: suburbanBreadcrumb(trains, id, lang, s),
         changes: stationChanges(rail, trains, `suburban:${id}`, lang, s),
+        buses: busesHere([station.coords], busStops),
         // Beyond OASA's ticket: a Hellenic Train ticket, as the planner says
         ticket: station.oasaTicket === false ? format(s('subway.train-ticket'), { station: name }) : null,
         // Info's closing times are the metro's and the tram's: only the airport here
@@ -306,10 +312,10 @@ export function suburbanIndexView(rail, trains, lang, s) {
 
 /**
  * @param {Rail} rail @param {Trains} trains @param {string | null} id
- * @param {{ tools: import('../../types/pages.js').Tool[], origin?: string, today?: string }} options today: Athens' date (the tests')
+ * @param {{ tools: import('../../types/pages.js').Tool[], origin?: string, today?: string, busStops?: BusStops | null }} options today: Athens' date (the tests')
  * @returns {import('../../types/pages.js').Page}
  */
-export function suburbanStationPage(rail, trains, id, { tools, origin = '', today }) {
+export function suburbanStationPage(rail, trains, id, { tools, origin = '', today, busStops = null }) {
     const common = commonPage(tools);
     if (!id) {
         return {
@@ -327,10 +333,10 @@ export function suburbanStationPage(rail, trains, id, { tools, origin = '', toda
         description: 'stations.suburban-description',
         values: lang => ({ name: name(lang), lines: networkOf(trains).stations[id].lines.join(', ') }),
         structuredData: (lang, s) => placeData({ type: 'TrainStation', name: name(lang), coords: [lat, lng], crumbs: suburbanBreadcrumb(trains, id, lang, s) }, lang, origin),
-        content: (lang, strings) => view('server/views/stations/station.hbs')(suburbanStationView(rail, trains, id, lang, stringGetter(strings, lang), today), { lang, strings }),
+        content: (lang, strings) => view('server/views/stations/station.hbs')(suburbanStationView(rail, trains, id, lang, stringGetter(strings, lang), today, true, busStops), { lang, strings }),
         // Its rows by date move on every day: the sitemap's dates count the
         // page without them (decision 85)
-        steadyContent: (lang, strings) => view('server/views/stations/station.hbs')(suburbanStationView(rail, trains, id, lang, stringGetter(strings, lang), today, false), { lang, strings }),
+        steadyContent: (lang, strings) => view('server/views/stations/station.hbs')(suburbanStationView(rail, trains, id, lang, stringGetter(strings, lang), today, false, busStops), { lang, strings }),
     };
 }
 
@@ -342,41 +348,44 @@ const commonPage = tools => ({ active: 'subway', ad: 'station', readyBuses: true
 
 // The tram's and the suburban railway's station pages: → [{ router, paths() }]
 // (stationRouter). The tram's are drawn from rail.json, the railway's from
-// trains.json and rail.json; each lists the walks to the others' stations.
+// trains.json and rail.json; each lists the walks to the others' stations,
+// and the bus lines that stop near it (bus-stops.json, busStopsFile).
 /**
- * @param {{ railFile: string, trainsFile?: string, renderPage: (page: import('../../types/pages.js').Page, lang: Lang) => string,
+ * @param {{ railFile: string, trainsFile?: string, busStopsFile?: string, renderPage: (page: import('../../types/pages.js').Page, lang: Lang) => string,
  *   tools: import('../../types/pages.js').Tool[], origin?: string,
  *   opened?: (req: import('express').Request, lang: Lang) => void }} options
  */
-export function createNetworkStationPages({ railFile, trainsFile, renderPage, tools, origin = '', opened }) {
+export function createNetworkStationPages({ railFile, trainsFile, busStopsFile, renderPage, tools, origin = '', opened }) {
     const rail = railReader(railFile);
     /** @type {() => { key: string | null, rail: Trains | null }} */
     const trains = trainsFile ? railReader(trainsFile) : () => ({ key: null, rail: null });
-    const both = () => {
-        const [r, t] = [rail(), trains()];
-        return { key: `${r.key} ${t.key}`, rail: r.rail, trains: t.rail };
+    /** @type {() => { key: string | null, rail: BusStops | null }} */
+    const busStops = busStopsFile ? railReader(busStopsFile) : () => ({ key: null, rail: null });
+    const all = () => {
+        const [r, t, b] = [rail(), trains(), busStops()];
+        return { key: `${r.key} ${t.key} ${b.key}`, rail: r.rail, trains: t.rail, busStops: b.rail };
     };
     return [
         stationRouter({
             base: TRAM_PATH,
             read: () => {
-                const { key, rail, trains } = both();
-                return { key, data: rail && { rail, trains } };
+                const { key, rail, trains, busStops } = all();
+                return { key, data: rail && { rail, trains, busStops } };
             },
             ids: ({ rail }) => Object.keys(rail.tram?.stations ?? {}),
-            page: ({ rail, trains }, id) => tramStopPage(rail, id, { tools, origin, trains }),
+            page: ({ rail, trains, busStops }, id) => tramStopPage(rail, id, { tools, origin, trains, busStops }),
             renderPage,
             opened,
         }),
         stationRouter({
             base: SUBURBAN_PATH,
             read: () => {
-                const { key, rail, trains } = both();
+                const { key, rail, trains, busStops } = all();
                 const network = rail && trains && suburbanNetwork(trains);
-                return { key, data: network && { rail, trains, network } };
+                return { key, data: network && { rail, trains, network, busStops } };
             },
             ids: ({ network }) => Object.keys(network.stations),
-            page: ({ rail, trains }, id) => suburbanStationPage(rail, trains, id, { tools, origin }),
+            page: ({ rail, trains, busStops }, id) => suburbanStationPage(rail, trains, id, { tools, origin, busStops }),
             renderPage,
             opened,
         }),

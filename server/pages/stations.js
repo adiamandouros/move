@@ -15,6 +15,7 @@ import { LANGS, localPath, mergeStrings, stringGetter } from './i18n.js';
 import { railReader } from './rail-file.js';
 import { stationChanges } from './station-changes.js';
 import { view } from './templates.js';
+import { busesHere, stationPoints } from './bus-near.js';
 
 // A page for every metro station, and an index of them, in English and Greek:
 // which carriage to ride for the exit, connections and first and last trains.
@@ -180,8 +181,9 @@ export function directionCard({ n, lineId, lineName, dirId, end, previous, next,
 /**
  * @param {Rail} rail @param {string} id @param {Lang} lang @param {(key: string) => string} s
  * @param {import('../../types/data.js').Trains | null} [trains] for the walks to the suburban railway
+ * @param {import('../../types/data.js').BusStops | null} [busStops] for the bus lines that stop near it
  */
-export function stationView(rail, id, lang, s, trains = null) {
+export function stationView(rail, id, lang, s, trains = null, busStops = null) {
     const station = rail.stations[id];
     /** @param {string} stationId */
     const name = stationId => localName(rail.stations[stationId].name, lang);
@@ -256,6 +258,7 @@ export function stationView(rail, id, lang, s, trains = null) {
         lines,
         // The walks to the tram and the suburban railway (station-changes.js)
         changes: stationChanges(rail, trains, `metro:${id}`, lang, s),
+        buses: busesHere(stationPoints(station), busStops),
         walking: walkingUrl(lat, lng),
         // Its star, shown and set by the page's script
         favourite: favouriteButton({ kind: 'station', key: id, text: s('favourites.star'), cls: 'btn btn-sm btn-outline-secondary rounded-pill', hidden: true }),
@@ -362,10 +365,10 @@ export const breadcrumbData = (crumbs, lang, origin) => origin
 // the structured data.
 /**
  * @param {Rail} rail @param {string | null} id
- * @param {{ tools: import('../../types/pages.js').Tool[], origin?: string, trains?: import('../../types/data.js').Trains | null }} options
+ * @param {{ tools: import('../../types/pages.js').Tool[], origin?: string, trains?: import('../../types/data.js').Trains | null, busStops?: import('../../types/data.js').BusStops | null }} options
  * @returns {import('../../types/pages.js').Page}
  */
-export function stationPage(rail, id, { tools, origin = '', trains = null }) {
+export function stationPage(rail, id, { tools, origin = '', trains = null, busStops = null }) {
     const common = { active: 'subway', ad: 'station', readyBuses: true, strings: stationStrings(tools) };
     if (!id) {
         return {
@@ -383,7 +386,7 @@ export function stationPage(rail, id, { tools, origin = '', trains = null }) {
         description: `stations.description${m1}`,
         values: lang => ({ name: localName(rail.stations[id].name, lang), lines: rail.stations[id].lines.map(l => rail.lines[l].name).join(', ') }),
         structuredData: (lang, s) => stationData(rail, id, lang, s, origin),
-        content: (lang, strings) => view('server/views/stations/station.hbs')(stationView(rail, id, lang, stringGetter(strings, lang), trains), { lang, strings }),
+        content: (lang, strings) => view('server/views/stations/station.hbs')(stationView(rail, id, lang, stringGetter(strings, lang), trains, busStops), { lang, strings }),
     };
 }
 
@@ -473,24 +476,27 @@ export function stationRouter({ base, read, ids, page, renderPage, opened = () =
 
 // The metro's station pages: → { router, paths() } (stationRouter). They list
 // the walks to the tram and the suburban railway, so they follow trains.json
-// too (trainsFile; none: no walks to the railway).
+// too (trainsFile; none: no walks to the railway), and the bus lines that
+// stop near them, bus-stops.json (busStopsFile; none: no buses).
 /**
- * @param {{ railFile: string, trainsFile?: string, renderPage: (page: import('../../types/pages.js').Page, lang: Lang) => string,
+ * @param {{ railFile: string, trainsFile?: string, busStopsFile?: string, renderPage: (page: import('../../types/pages.js').Page, lang: Lang) => string,
  *   tools: import('../../types/pages.js').Tool[], origin?: string,
  *   opened?: (req: import('express').Request, lang: Lang) => void }} options
  */
-export function createStationPages({ railFile, trainsFile, renderPage, tools, origin = '', opened }) {
+export function createStationPages({ railFile, trainsFile, busStopsFile, renderPage, tools, origin = '', opened }) {
     const rail = railReader(railFile);
     /** @type {() => { key: string | null, rail: import('../../types/data.js').Trains | null }} */
     const trains = trainsFile ? railReader(trainsFile) : () => ({ key: null, rail: null });
+    /** @type {() => { key: string | null, rail: import('../../types/data.js').BusStops | null }} */
+    const busStops = busStopsFile ? railReader(busStopsFile) : () => ({ key: null, rail: null });
     return stationRouter({
         base: STATIONS_PATH,
         read: () => {
-            const [r, t] = [rail(), trains()];
-            return { key: r.key && `${r.key} ${t.key}`, data: r.rail && { rail: r.rail, trains: t.rail } };
+            const [r, t, b] = [rail(), trains(), busStops()];
+            return { key: r.key && `${r.key} ${t.key} ${b.key}`, data: r.rail && { rail: r.rail, trains: t.rail, busStops: b.rail } };
         },
         ids: ({ rail }) => Object.keys(rail.stations),
-        page: ({ rail, trains }, id) => stationPage(rail, id, { tools, origin, trains }),
+        page: ({ rail, trains, busStops }, id) => stationPage(rail, id, { tools, origin, trains, busStops }),
         renderPage,
         opened,
     });

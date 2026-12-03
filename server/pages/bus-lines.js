@@ -7,20 +7,20 @@
 /** @typedef {import('../../types/data.js').Trains} Trains */
 /** @typedef {import('../../types/pages.js').Lang} Lang */
 /** @typedef {import('../../public/js/core/days.js').DayKind} DayKind */
+/** @typedef {import('./bus-near.js').Place} Place */
 import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import express from 'express';
 import { dayType } from '../../public/js/core/days.js';
 import { favouriteButton, lineFavourite } from '../../public/js/core/favourites.js';
-import { distanceMeters } from '../../public/js/core/geo.js';
 import { format, formatDate, formatHtml, localName } from '../../public/js/core/html.js';
 import { BUS_LINES_PATH, busPlate, linePath, linePill, lineSlug, pillList } from '../../public/js/core/lines.js';
-import { STATION_PAGES } from '../../public/js/core/metro.js';
 import { latinName } from '../../public/js/core/text.js';
 import { minutesMark } from '../../public/js/core/times.js';
 import { athensNow } from '../../tools/subway/client/network.js';
 import { LANGS, localPath, mergeStrings, stringGetter } from './i18n.js';
+import { nearStop, stationPlaces } from './bus-near.js';
 import { railReader } from './rail-file.js';
 import { breadcrumbData, STATION_STRINGS, stationRouter } from './stations.js';
 import { view } from './templates.js';
@@ -29,7 +29,7 @@ import { view } from './templates.js';
 // /el/buses/x95. Drawn on the server from bus-lines.json (the line's stops
 // both ways), bus-stops.json (their names and places), bus-schedules.json
 // (its buses by kind of day) and rail.json and trains.json (the stations
-// near its stops), as design G has it: the line and its two directions on
+// near its stops, bus-near.js), as design G has it: the line and its two directions on
 // top with today's hours, its stops, and the whole line for today at the
 // bottom: first and last bus, the whole ride, how often by part of the day,
 // the stations to change to. tools/buses/client/line.js gives the stops
@@ -37,9 +37,6 @@ import { view } from './templates.js';
 // now. /buses?line=040, the Buses page's view of a line until then, is
 // moved here for good.
 
-// A stop this near a metro or suburban railway station, or one of its ways
-// in, is a change to it: about 3' on foot
-export const NEAR_METRES = 200;
 // A day's buses run from 04:30 to 04:30, so the night's are the day's last
 // (decision 86): a bus leaving before 04:30 is the day before's
 export const DAY_STARTS = 4 * 60 + 30;
@@ -107,47 +104,6 @@ export function lineFacts(trips) {
         parts.push({ from: !allDay && !parts.length ? Math.max(first, PARTS[p]) : PARTS[p], to: PARTS[p + 1], every: [Math.min(...gaps), Math.max(...gaps)] });
     }
     return { first, last, allDay, ride: /** @type {[number, number]} */ ([Math.min(...rides), Math.max(...rides)]), parts };
-}
-
-// ── The stations near a line ────────────────────────────────────────────────
-
-/**
- * A metro or suburban railway station, where a bus stop can be near it:
- * its own place and its ways in
- * @typedef {{ href: string, name: import('../../types/data.js').Names, lines: string[], lineNames: Record<string, string>, points: [number, number][] }} Place
- */
-
-/** @param {Rail | null} rail @param {Trains | null} trains @returns {Place[]} */
-export function stationPlaces(rail, trains) {
-    /** @type {Place[]} */
-    const places = Object.entries(rail?.stations ?? {}).map(([id, station]) => ({
-        href: `${STATION_PAGES.metro}/${id}`,
-        name: station.name,
-        lines: station.lines,
-        lineNames: Object.fromEntries(station.lines.map(line => [line, rail?.lines[line]?.name ?? line])),
-        points: [station.coords, ...(station.exits ?? []).map(exit => exit.at)],
-    }));
-    // The railway's lines by station, from its trains (A1-A4)
-    /** @type {Record<string, Set<string>>} */
-    const linesAt = {};
-    for (const day of Object.values(trains?.dates ?? {})) {
-        for (const train of day) for (const id of train.stops) (linesAt[id] ??= new Set()).add(train.line);
-    }
-    for (const [id, [lat, lng, el, en]] of Object.entries(trains?.stations ?? {})) {
-        const lines = [...linesAt[id] ?? []].sort();
-        places.push({ href: `${STATION_PAGES.suburban}/${id}`, name: { el, en: en || el }, lines, lineNames: Object.fromEntries(lines.map(line => [line, trains?.lines?.[line]?.name ?? line])), points: [[lat, lng]] });
-    }
-    return places;
-}
-
-// The stations a stop is near, nearest first
-/** @param {Place[]} places @param {{ lat: number, lng: number }} stop @returns {Place[]} */
-export function nearStop(places, { lat, lng }) {
-    return places
-        .map(place => ({ place, metres: Math.min(...place.points.map(([a, b]) => distanceMeters(lat, lng, a, b))) }))
-        .filter(({ metres }) => metres <= NEAR_METRES)
-        .sort((a, b) => a.metres - b.metres)
-        .map(({ place }) => place);
 }
 
 // ── The page ────────────────────────────────────────────────────────────────
