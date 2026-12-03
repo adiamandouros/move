@@ -13,6 +13,10 @@ const field = page => page.locator('#stop-search-to');
 
 test('a suburban station is found by typing, in a row of its own beside the metro station of the same name', async ({ page }) => {
     await page.goto('/subway');
+    // Typed once the page has started (the nearest station boarding): a full
+    // name typed before is replayed as typed and left, so it's chosen (main.js),
+    // which GitHub's slow runner showed on 3 Dec 2026
+    await expect(boarding(page)).toHaveValue('Syntagma');
     await field(page).fill('Piraeus');
     await expect(suggestions(page)).toHaveText(['Piraeus', 'Piraeus (suburban)']);
     await expect(page.locator('#stop-suggestions-to [role="option"]').nth(1).locator('.suggestion-lines')).toHaveText('A1A4');
