@@ -38,6 +38,10 @@ const TICK_MS = 1_000;
 const AWAY_PX = 30;
 // The next buses shown
 const NEXT_SHOWN = 2;
+// With the location allowed but no position yet, how long the stop waits
+// for it before its live times are asked for: one stop asked, the nearest,
+// not the line's first and then the nearest
+const POSITION_WAIT_MS = 5_000;
 
 /**
  * A stop as the server gives it: where it is, the ways calling at it, and
@@ -74,6 +78,8 @@ const state = {
     asked: 0,
     asking: false,
     lastTouch: Date.now(),
+    // Waiting for a first position before asking (POSITION_WAIT_MS)
+    waiting: false,
     // The timetable's scroll with the hour now a third of the way down
     home: 0,
 };
@@ -318,7 +324,7 @@ function drawNext(fresh = false) {
 async function ask() {
     const stop = direction().stops[state.stop];
     const now = Date.now();
-    if (state.asking || document.hidden || isIdle(state.lastTouch, now)) return;
+    if (state.waiting || state.asking || document.hidden || isIdle(state.lastTouch, now)) return;
     const shown = countDown(state.result, elapsedMinutes(state.fetched || undefined, now));
     if (state.asked && now - state.asked < refreshEvery(shown)) return;
     state.asking = true;
@@ -471,11 +477,14 @@ function markNow() {
 /** @param {{ lat: number, lng: number }} position */
 function located({ lat, lng }) {
     state.coords = { lat, lng };
+    const waited = state.waiting;
+    state.waiting = false;
     if (state.near) {
         const nearest = nearestStop();
         if (nearest !== state.stop) return pick(nearest);
     }
     drawStatus();
+    if (waited) ask();
 }
 
 // ── Starting ────────────────────────────────────────────────────────────────
@@ -487,18 +496,22 @@ async function start() {
     const inAddress = asked ? direction().stops.findIndex(stop => stop.code === asked) : -1;
     listen();
     show(state.dir);
-    // Nearest on with a position known, or once the browser says it may be followed
+    // Nearest on with a position known, or once the browser says it may be
+    // followed: then the first stop waits for it before it's asked for
+    const permission = locationPermission();
     if (inAddress >= 0) pick(inAddress);
     else {
         setNear(state.coords !== null);
+        state.waiting = state.coords === null && await Promise.race([permission, new Promise(done => setTimeout(done, 300, null))]) === 'granted';
         pick(state.coords ? nearestStop() : 0);
+        if (state.waiting) setTimeout(() => { if (state.waiting) { state.waiting = false; ask(); } }, POSITION_WAIT_MS);
     }
     remember('buses', `/${location.pathname.split('/').pop()}${location.search}`);
     restoreLinks();
 
     // The location only if the browser won't need to ask (Nearest asks)
     onLocation(located);
-    locationPermission().then(permission => {
+    permission.then(permission => {
         if (permission !== 'granted') return;
         if (inAddress < 0) setNear(true);
         startLocation();
