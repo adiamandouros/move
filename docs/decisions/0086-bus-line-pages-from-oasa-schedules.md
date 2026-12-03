@@ -101,6 +101,14 @@ to about 850 (about 15 minutes).
   ([30](0030-bus-timetable.md)), so a "~" time on the Trip page can differ
   from the line page's.
 - The sitemap grows by 582 pages, two for each line.
+- OASA's day types aren't always a weekday, Saturday and Sunday (seen in the
+  first fetch, 3 December 2026): the 051 has Monday to Thursday, Friday,
+  Saturday and Sunday, the 142 one for Monday to Saturday, some lines one
+  for all days. Each is read by the days its name says, and a kind of day
+  takes the one that runs on its day (a Wednesday, a Saturday, a Sunday),
+  the closest to it first: a line's own Sunday before all days. A Friday of
+  its own isn't shown: on a Friday the page has Monday to Thursday's buses.
+  Showing it, a fourth kind of day, would change this decision.
 
 ## Look again when
 
