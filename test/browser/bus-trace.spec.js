@@ -60,7 +60,8 @@ test('a line: its stop at once and on the tiers, another picked at once, nothing
     test.slow();
     const { asks, run } = await watchRequests(page);
     await page.goto('/buses/040');
-    await expect(page.locator('#line-next .time-badge').first()).toBeVisible();
+    // The nearest stop picked (its status says so)
+    await expect(page.locator('#line-stop-status span').first()).toBeVisible();
     // With the location allowed, the nearest stop alone, not the line's first before it
     await page.waitForFunction(() => window.__asks.length > 0);
     expect((await asks()).map(a => a.code)).toEqual(['60856']);

@@ -22,7 +22,9 @@ export const IDLE_MS = 10 * 60_000;
  * OASA's route, and no line or where it goes when it's unknown); `at`, on the Trip
  * page's rows only, when it comes in seconds since 1970 (decision 61)
  * @typedef {{ route?: string | null, line?: string | null, to?: { el?: string, en?: string } | null, minutes: number, at?: number | null }} Arrival
- * @typedef {{ arrivals?: Arrival[], unavailable?: boolean }} StopResult
+ * `scheduled`: the stop's buses not on their way yet, by the timetable, of the
+ * lines OASA shows none for (server/oasa/scheduled.js, decision 87)
+ * @typedef {{ arrivals?: Arrival[], scheduled?: Arrival[], unavailable?: boolean }} StopResult
  */
 
 /** Whole minutes since an answer came in at `fetchedAt` (0 before the first) @param {number | undefined} fetchedAt @param {number} now */
@@ -36,8 +38,10 @@ export function elapsedMinutes(fetchedAt, now) {
  * @param {R} result @param {number} minutes @returns {R}
  */
 export function countDown(result, minutes) {
-    if (!minutes || !result?.arrivals?.length) return result;
-    return { ...result, arrivals: result.arrivals.map(a => ({ ...a, minutes: a.minutes - minutes })).filter(a => a.minutes >= 0) };
+    if (!minutes || !(result?.arrivals?.length || result?.scheduled?.length)) return result;
+    /** @param {Arrival[] | undefined} buses */
+    const down = buses => buses && buses.map(a => ({ ...a, minutes: a.minutes - minutes })).filter(a => a.minutes >= 0);
+    return { ...result, arrivals: down(result.arrivals), ...result.scheduled && { scheduled: down(result.scheduled) } };
 }
 
 /**

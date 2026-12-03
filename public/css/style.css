@@ -1157,6 +1157,12 @@ body {
     min-width: 0;
 }
 
+/* Then the lines with a bus not on its way yet, by the timetable (decision
+   87): under a quiet line saying so, rows as the live ones, their times "~" */
+.arrival-later {
+    padding: var(--wh-space-1) var(--wh-space-3) var(--wh-space-2);
+}
+
 /* "then in 15', 31'": badges, drawn as the words around them */
 .arrival-then {
     grid-column: 2 / -1;

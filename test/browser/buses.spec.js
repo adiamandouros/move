@@ -138,6 +138,29 @@ for (const [url, heading, example] of [
 
 // The bus trip finder went with buses for everyone on the Trip page
 // (decision 39): no "Where to?", and an old link to it shows the stops nearby
+// Decision 87: OASA predicts the buses already running. At the Χ95's second
+// stop, with OASA showing lines 3, 203 and 204 there (the tests' fake), the
+// Χ95's next ones by the timetable that haven't left Syntagma yet come after
+// them, said so, "~": the 12:03 and the 12:15 (the tests' bus-schedules.json)
+test('an opened stop: after OASA\'s buses, the lines\' next by the timetable that aren\'t on their way yet', async ({ page }) => {
+    await page.goto('/buses?stop=60589');
+    const stop = page.locator('#stops-accordion .stop-item[data-stop="60589"]');
+    await expect(stop.locator('.accordion-collapse')).toHaveClass(/\bshow\b/);
+    await expect(stop.locator('.arrival-row:not(.arrival-timetable)').first()).toBeVisible();
+    const later = stop.locator('.arrival-later');
+    await expect(later).toHaveText('Not on their way yet, by the timetable');
+    const timetable = stop.locator('.arrival-timetable');
+    await expect(timetable).toHaveCount(1);
+    await expect(timetable).toContainText('Χ95');
+    await expect(timetable.locator('.time-badge').first()).toHaveText(/^~3'about 3 minutes/);
+    await expect(timetable.locator('.arrival-then')).toContainText("~15'");
+    // After every live row
+    const order = await stop.locator('.stop-arrivals > li').evaluateAll(rows => rows.map(row => row.classList.contains('arrival-timetable') ? 'timetable' : row.classList.contains('arrival-later') ? 'said' : 'live'));
+    expect(order.slice(order.indexOf('said'))).toEqual(['said', 'timetable']);
+    expect(order.slice(0, order.indexOf('said')).every(kind => kind === 'live')).toBe(true);
+    expect(await axe(page)).toEqual([]);
+});
+
 test('no trip finder: no "Where to?", and an old ?trip link shows the stops near you', async ({ page }) => {
     await page.goto('/buses');
     await expect(page.locator('.stop-item').first()).toBeVisible();

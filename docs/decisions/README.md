@@ -98,3 +98,4 @@ decisions, or makes one of the same weight, comes with its page.
 | 84 | [Times measured by riders on the metro and the tram, in phases](0084-times-measured-by-riders.md) | In force |
 | 85 | [The sitemap says the day each page last changed](0085-the-sitemap-says-when-pages-changed.md) | In force |
 | 86 | [Bus line pages, timed by OASA's schedules](0086-bus-line-pages-from-oasa-schedules.md) | In force |
+| 87 | [Buses not on their way yet, by the timetable](0087-buses-not-yet-on-their-way.md) | In force |

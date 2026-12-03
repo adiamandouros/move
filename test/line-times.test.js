@@ -43,9 +43,10 @@ test('a bus at a stop: its start and its ride\'s share there; worked out (~) aft
         weekday: [[300, 40, 0], [1430, 40, 0], [60, 20, 0], [400, 10, 1]], saturday: [], sunday: [],
     };
     const stops = lineStops(direction);
-    assert.deepEqual(timesAt(direction, 'weekday', stops[0]), [{ at: 300, way: 0, est: false }, { at: 1430, way: 0, est: false }, { at: 1500, way: 0, est: false }]);
-    // B: a quarter of the ride in; the second way leaves from it
-    assert.deepEqual(timesAt(direction, 'weekday', stops[1]), [{ at: 310, way: 0, est: true }, { at: 400, way: 1, est: false }, { at: 1440, way: 0, est: true }, { at: 1505, way: 0, est: true }]);
+    assert.deepEqual(timesAt(direction, 'weekday', stops[0]), [{ at: 300, way: 0, est: false, leaves: 300 }, { at: 1430, way: 0, est: false, leaves: 1430 }, { at: 1500, way: 0, est: false, leaves: 1500 }]);
+    // B: a quarter of the ride in, each with when it left A; the second way leaves from it
+    assert.deepEqual(timesAt(direction, 'weekday', stops[1]), [
+        { at: 310, way: 0, est: true, leaves: 300 }, { at: 400, way: 1, est: false, leaves: 400 }, { at: 1440, way: 0, est: true, leaves: 1430 }, { at: 1505, way: 0, est: true, leaves: 1500 }]);
     assert.deepEqual(timesAt(direction, 'saturday', stops[1]), []);
     // Past midnight, a time before 04:30 is the night's
     assert.equal(clockOf(1505), '01:05');

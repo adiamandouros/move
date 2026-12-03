@@ -17,7 +17,11 @@ const SEARCHES = new Map([['plan', 'plans'], ['plan-start', 'plans'], ['plan-mov
 
 // /api routes for the bus page.
 //   GET /api/arrivals?stops=10361,10341
-//   → { stops: { "10361": { arrivals: [{ line, to: { el, en }, minutes, route, vehicle }], updated, stale, unavailable? } } }
+//   → { stops: { "10361": { arrivals: [{ line, to: { el, en }, minutes, route, vehicle }], updated, stale, unavailable?,
+//                            scheduled?: [{ line, to, route, minutes }] } } }
+// `scheduled`: the stop's buses not on their way yet by the timetable, of
+// the lines and directions OASA shows none for (scheduled.js, decision 87),
+// worked out on each answer; nothing more is asked of OASA.
 //
 // The Trip page's live times add &for=plan (&for=plan-start on the first
 // request of a new search, &for=plan-moved on the first new stop after a
@@ -55,10 +59,11 @@ const SEARCHES = new Map([['plan', 'plans'], ['plan-start', 'plans'], ['plan-mov
  *   usage?: ReturnType<typeof createUsage>,
  *   client?: ReturnType<typeof createOasaClient>,
  *   limiter?: { take(key: string, stops: number): number },
+ *   scheduled?: { at(code: string, live: { line?: string | null, route?: string | null }[]): import('./scheduled.js').Scheduled[] },
  *   now?: () => number,
  * }} [options]
  */
-export function createBusApi({ routesFile, statusFile, stopsFile, passesDir = null, relays = [], now = Date.now, usage = createUsage({ now }), client = createOasaClient({ relays, usage }), limiter } = {}) {
+export function createBusApi({ routesFile, statusFile, stopsFile, passesDir = null, relays = [], now = Date.now, usage = createUsage({ now }), client = createOasaClient({ relays, usage }), limiter, scheduled = { at: () => [] } } = {}) {
     const passes = createPasses({ dir: passesDir, counted: usage.passes });
     const arrivals = createArrivals({ client, routesFile, passes, now, usage });
     limiter ??= createClientLimiter({ now });
@@ -106,7 +111,12 @@ export function createBusApi({ routesFile, statusFile, stopsFile, passesDir = nu
         if (req.query.for === 'home') results.forEach((r, i) => usage.homeAnswer(cached[i] ? 'cache' : r.unavailable ? 'none' : r.stale ? 'old' : 'oasa'));
         // A bus line's page (decision 86): its stop, counted apart
         if (req.query.for === 'line') results.forEach((r, i) => usage.lineAnswer(cached[i] ? 'cache' : r.unavailable ? 'none' : r.stale ? 'old' : 'oasa'));
-        res.set('Cache-Control', 'no-store').json({ stops: Object.fromEntries(stops.map((s, i) => [s, results[i]])) });
+        // Beside OASA's buses, the ones not on their way yet by the timetable (decision 87)
+        const answers = results.map((r, i) => {
+            const coming = scheduled.at(stops[i], r.arrivals ?? []);
+            return coming.length ? { ...r, scheduled: coming } : r;
+        });
+        res.set('Cache-Control', 'no-store').json({ stops: Object.fromEntries(stops.map((s, i) => [s, answers[i]])) });
     });
 
     router.use((_req, res) => res.status(404).json({ error: 'Not found' }));

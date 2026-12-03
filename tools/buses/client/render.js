@@ -2,7 +2,7 @@ import { favouriteButton, isFavourite } from '/js/core/favourites.js';
 import { externalLink, format, html, icon, localName, setHtml, walkingUrl } from '/js/core/html.js';
 import { language, localHref, t } from '/js/core/i18n.js';
 import { busPlate, linePath, pillList } from '/js/core/lines.js';
-import { minutesBadge, minutesWords } from '/js/core/times.js';
+import { minutesBadge, minutesMark, minutesWords, soonTier, timeBadge } from '/js/core/times.js';
 
 // What the bus page draws, with html`` (every value escaped: stop names,
 // lines and destinations come from OASA)
@@ -138,34 +138,49 @@ const THEN_SHOWN = 2;
 // row's, where it goes, the next bus's minutes at the right, and under where
 // it goes the next ones, "then in 15', 31'": badges too (they count down on
 // the Trip page), drawn as plain text
-/** @param {Arrival} a @param {Arrival[]} [later] */
-export function arrivalRow(a, later = []) {
+/** @param {Arrival} a @param {Arrival[]} [later] @param {{ timetable?: boolean }} [options] */
+export function arrivalRow(a, later = [], { timetable = false } = {}) {
     const then = later.slice(0, THEN_SHOWN);
+    const badge = timetable ? aboutBadge : busBadge;
     return html`
-            <li class="arrival-row" data-key="${lineLabel(a)}\n${destination(a)}">
+            <li class="arrival-row${timetable ? ' arrival-timetable' : ''}" data-key="${lineLabel(a)}\n${destination(a)}${timetable ? '\n~' : ''}">
                 ${plate(lineLabel(a), 'l')}
                 <span class="arrival-dest"><span class="sr-only">, </span>${destination(a)}<span class="sr-only">, </span></span>
-                ${busBadge(a)}
-                ${then.length > 0 && html`<span class="arrival-then"><span class="sr-only">, </span>${t('buses.then')} ${then.map((b, i) => html`${i ? ', ' : ''}${busBadge(b)}`)}</span>`}
+                ${badge(a)}
+                ${then.length > 0 && html`<span class="arrival-then"><span class="sr-only">, </span>${t('buses.then')} ${then.map((b, i) => html`${i ? ', ' : ''}${badge(b)}`)}</span>`}
             </li>`;
+}
+
+// A bus by the timetable, not by OASA: "~12'", heard as "about 12 minutes"
+const aboutBadge = (/** @type {Arrival} */ a) => timeBadge(soonTier(a.minutes), minutesMark(a.minutes, t, { about: true }));
+
+// Buses one row a line and where it goes, in the order of their first bus
+/** @param {Arrival[]} buses */
+function byLine(buses) {
+    /** @type {Map<string, Arrival[]>} */
+    const lines = new Map();
+    for (const a of buses) {
+        const key = `${lineLabel(a)}\n${destination(a)}`;
+        let these = lines.get(key);
+        if (!these) lines.set(key, these = []);
+        these.push(a);
+    }
+    return [...lines.values()];
 }
 
 // Every arrival, inside the opened stop: one row a line and where it goes,
 // in the order of their first bus; the first `rows` of them (Home's
-// nearest stop, decision 81)
+// nearest stop, decision 81). Then, under a line saying so, the lines OASA
+// shows no bus for that have one not on its way yet, by the timetable
+// (decision 87), "~": as many as there's room for in `rows`
 /** @param {StopResult | undefined} result @param {number} [rows] */
 export function arrivalRows(result, rows = Infinity) {
-    const arrivals = result?.arrivals ?? [];
-    if (!arrivals.length) return result ? html`<li class="text-body-secondary small">${t(result.unavailable ? 'buses.unavailable' : 'buses.no-arrivals')}</li>` : html``;
-    /** @type {Map<string, Arrival[]>} */
-    const lines = new Map();
-    for (const a of arrivals) {
-        const key = `${lineLabel(a)}\n${destination(a)}`;
-        let buses = lines.get(key);
-        if (!buses) lines.set(key, buses = []);
-        buses.push(a);
-    }
-    return html`${[...lines.values()].slice(0, rows).map(([first, ...later]) => arrivalRow(first, later))}`;
+    const live = byLine(result?.arrivals ?? []).slice(0, rows);
+    const later = byLine(result?.scheduled ?? []).slice(0, Math.max(0, rows - live.length));
+    if (!live.length && !later.length) return result ? html`<li class="text-body-secondary small">${t(result.unavailable ? 'buses.unavailable' : 'buses.no-arrivals')}</li>` : html``;
+    return html`${live.length ? live.map(([first, ...more]) => arrivalRow(first, more))
+        : html`<li class="text-body-secondary small">${t(result?.unavailable ? 'buses.unavailable' : 'buses.no-arrivals')}</li>`}${later.length > 0 && html`
+            <li class="arrival-later small text-body-secondary">${t('buses.not-yet-on-way')}</li>${later.map(([first, ...more]) => arrivalRow(first, more, { timetable: true }))}`}`;
 }
 
 // A message in place of the stops, with an optional button (its label).
