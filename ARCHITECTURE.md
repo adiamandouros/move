@@ -596,8 +596,10 @@ a seventh of the 474 line codes a night, so each about weekly (about 270
 requests a night, one a second, with the same retries and saving as it goes),
 plus today's day type once a day. It asks directly, as the relays don't pass
 these calls. `build-schedules.js` makes `data/build/bus-schedules.json` from
-them: each line's trips by direction (bus-lines.json's) and kind of day,
-and the August feed's for a line OASA has none for yet. The suburban railway's timetable comes from railway.gov.gr,
+them: each line's trips by direction (bus-lines.json's) and kind of day
+(weekday, Saturday, Sunday: each takes the day type that runs on a Wednesday,
+a Saturday or a Sunday by the days its name says, "ΔΕΥΤΕΡΑ - ΠΕΜΠΤΗ" or
+"ΟΛΕΣ"), and the August feed's for a line OASA has none for yet. The suburban railway's timetable comes from railway.gov.gr,
 OSE's train site, as there's no open data for it
 ([decision 47](docs/decisions/0047-trip-suburban-cards.md)): `railway.js`
 fetches its schedule boards once an Athens day, yesterday's to 4 days ahead,

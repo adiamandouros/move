@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBusSchedules, kindOf } from '../server/data/build-schedules.js';
+import { buildBusSchedules, daysOf, kindOf } from '../server/data/build-schedules.js';
 import { fetchNetwork } from '../server/data/oasa-network.js';
 import { dayTypesOf } from '../server/data/oasa-schedules.js';
 import { checkOutput } from '../server/data/check-output.js';
@@ -33,12 +33,45 @@ const WEEK = {
     }],
 };
 
-test('a day type\'s kind, by its name in either language', () => {
+// More of OASA's, as it named them on 3 December 2026: the 051's
+// (1523) and the 142's (942); and the "all days" seen in that night's fetch
+const MON_THU = day('113', 'ΧΕΙΜΕΡΙΝΟ ΔΕΥΤΕΡΑ - ΠΕΜΠΤΗ', 'WINTER MONDAY TO THURSDAY');
+const FRIDAY = day('58', 'ΧΕΙΜΕΡΙΝΟ ΠΑΡΑΣΚΕΥΗ', 'WINTER FRIDAY');
+const MON_SAT = day('64', 'ΧΕΙΜΕΡΙΝΟ ΔΕ, ΤΡ, ΤΕ, ΠΕ, ΠΑ, ΣΑ', 'WINTER ALL DAYS EXCEPT SUNDAY');
+const ALL = day('61', 'ΧΕΙΜΕΡΙΝΟ ΟΛΕΣ');
+
+/** @param {{ el: string, en: string }} type */
+const daysSaid = type => [...daysOf(type)].sort();
+
+test('a day type\'s days of the week, by its name, the Greek first', () => {
+    assert.deepEqual(daysSaid(WEEKDAY), [1, 2, 3, 4, 5]);
+    assert.deepEqual(daysSaid(SATURDAY), [6]);
+    assert.deepEqual(daysSaid(SUNDAY), [0]);
+    assert.deepEqual(daysSaid(MON_THU), [1, 2, 3, 4]);
+    assert.deepEqual(daysSaid(FRIDAY), [5]);
+    // "WINTER ALL DAYS EXCEPT SUNDAY" says Sunday, but not as a day it runs
+    assert.deepEqual(daysSaid(MON_SAT), [1, 2, 3, 4, 5, 6]);
+    assert.deepEqual(daysSaid(ALL), [0, 1, 2, 3, 4, 5, 6]);
+    // Written otherwise: in English alone, in small letters with accents, across Sunday
+    assert.deepEqual(daysSaid(day('1', '', 'WINTER ALL DAYS EXCEPT SUNDAY')), [1, 2, 3, 4, 5, 6]);
+    assert.deepEqual(daysSaid(day('2', '', 'SUMMER MONDAY TO THURSDAY')), [1, 2, 3, 4]);
+    assert.deepEqual(daysSaid(day('3', 'Θερινό Σάββατο – Κυριακή')), [0, 6]);
+    assert.deepEqual(daysSaid(day('4', 'ΟΛΕΣ ΕΚΤΟΣ ΚΥΡΙΑΚΗΣ')), [1, 2, 3, 4, 5, 6]);
+    assert.deepEqual(daysSaid(day('5', 'ΠΑΡΑΣΚΕΥΗ - ΔΕΥΤΕΡΑ')), [0, 1, 5, 6]);
+    assert.deepEqual(daysSaid(day('6', 'ΑΡΓΙΕΣ', 'HOLIDAYS')), []);
+});
+
+test('a day type\'s kind of day, where all its days are one kind', () => {
     assert.equal(kindOf(WEEKDAY), 'weekday');
     assert.equal(kindOf(SATURDAY), 'saturday');
     assert.equal(kindOf(SUNDAY), 'sunday');
+    assert.equal(kindOf(MON_THU), 'weekday');
+    assert.equal(kindOf(FRIDAY), 'weekday');
     assert.equal(kindOf(day('70', 'ΘΕΡΙΝΟ ΣΑΒΒΑΤΟ')), 'saturday');
     assert.equal(kindOf(day('71', '', 'SUMMER SUNDAY')), 'sunday');
+    // More than one kind, or none
+    assert.equal(kindOf(MON_SAT), null);
+    assert.equal(kindOf(ALL), null);
     assert.equal(kindOf(day('72', 'ΑΡΓΙΕΣ', 'HOLIDAYS')), null);
     // As OASA answers them
     assert.deepEqual(dayTypesOf([{ sdc_descr: 'ΧΕΙΜΕΡΙΝΟ  ΚΑΘΗΜΕΡΙΝΗ ', sdc_descr_eng: 'WINTER DAILY', sdc_code: 54, '': '0' }, { sdc_descr: 'X', sdc_code: null }], 'test'), [WEEKDAY]);
@@ -80,23 +113,44 @@ test('OASA\'s trips by direction and kind of day, each with its ride; the others
     assert.deepEqual(warnings, ['2 lines timed by OASA\'s schedules, 1 by the August feed']);
 });
 
-test('a day type of no kind is left out and said; of two of a kind, the one with more trips', async () => {
-    const friday = day('70', 'ΚΑΘΗΜΕΡΙΝΗ ΠΑΡΑΣΚΕΥΗΣ', 'FRIDAY');
-    const schedules = {
+test('each kind of day takes the day type closest to it that runs on its day; the rest are said', async () => {
+    const net = await network();
+    /** @param {Record<string, { days: { code: string, el: string, en: string }[], trips: Record<string, [number, number][][]> }>} codes */
+    const build = codes => buildBusSchedules(net, {
         fetched: AT, today: null,
-        codes: { 938: { at: AT, days: [friday, WEEKDAY, day('72', 'ΑΡΓΙΕΣ')], trips: {
-            70: [[[300, 340]], []],
-            54: [[[300, 340], [330, 370]], [[400, 440]]],
-            72: [[[500, 540]], []],
-        } } },
-    };
-    const { data, warnings } = buildBusSchedules(await network(), schedules, null, '20261203');
+        codes: Object.fromEntries(Object.entries(codes).map(([code, line]) => [code, { at: AT, ...line }])),
+    }, null, '20261203');
+    const the040 = ({ data }) => data.lines.find(l => l.line === '040').directions[0];
+
+    // The 051's: Monday to Thursday the weekday, its Friday left out (the
+    // weekday's buses then); the 142's: Monday to Saturday both the weekday
+    // and Saturday, so no buses on Sunday (it was Sunday's by "EXCEPT SUNDAY")
+    const the051 = build({ 938: { days: [MON_THU, FRIDAY, SATURDAY, SUNDAY], trips: {
+        113: [[[300, 340]], []], 58: [[[310, 350]], []], 59: [[[320, 360]], []], 60: [[[330, 370]], []],
+    } } });
+    assert.deepEqual(the040(the051), { weekday: [[300, 40]], saturday: [[320, 40]], sunday: [[330, 40]] });
+    const the142 = build({ 938: { days: [MON_SAT], trips: { 64: [[[300, 340]], []] } } });
+    assert.deepEqual(the040(the142), { weekday: [[300, 40]], saturday: [[300, 40]], sunday: [] });
+
+    // All days, for the days with none of their own
+    const all = build({ 938: { days: [ALL, SUNDAY], trips: { 61: [[[300, 340]], []], 60: [[[330, 370]], []] } } });
+    assert.deepEqual(the040(all), { weekday: [[300, 40]], saturday: [[300, 40]], sunday: [[330, 40]] });
+
+    // Of two the same, the one with more trips; a day type of no days we can
+    // tell, and one no kind takes, are said
+    const { data, warnings } = build({ 938: { days: [day('70', 'ΚΑΘΗΜΕΡΙΝΗ', 'DAILY'), WEEKDAY, FRIDAY, day('72', 'ΑΡΓΙΕΣ')], trips: {
+        70: [[[300, 340]], []],
+        54: [[[300, 340], [330, 370]], [[400, 440]]],
+        58: [[[310, 350]], []],
+        72: [[[500, 540]], []],
+    } } });
     assert.deepEqual(data.lines.map(l => l.line), ['040']);
     assert.deepEqual(data.lines[0].directions[0].weekday, [[300, 40], [330, 40]]);
     assert.deepEqual(warnings, [
         '1 lines timed by OASA\'s schedules, 0 by the August feed',
         '2 lines with no times, left out: 830, Α10',
-        'OASA\'s day types not read: ΑΡΓΙΕΣ, ΚΑΘΗΜΕΡΙΝΗ ΠΑΡΑΣΚΕΥΗΣ',
+        'OASA\'s day types not understood: ΑΡΓΙΕΣ',
+        'OASA\'s day types left out: ΚΑΘΗΜΕΡΙΝΗ, ΧΕΙΜΕΡΙΝΟ ΠΑΡΑΣΚΕΥΗ',
     ]);
 });
 
@@ -114,6 +168,16 @@ test('today\'s kind of day is OASA\'s, said this morning by the 040\'s day types
     const odd = schedules('2026-12-03');
     odd.today.day = '99';
     assert.equal(buildBusSchedules(net, odd, WEEK, '20261203').data.today, null);
+    // A Friday of its own is a weekday; all days says no kind
+    /** @param {{ code: string, el: string, en: string }} type */
+    const runs = type => {
+        const said = schedules('2026-12-03');
+        said.codes[938].days.push(type);
+        said.today.day = type.code;
+        return buildBusSchedules(net, said, WEEK, '20261203').data.today;
+    };
+    assert.deepEqual(runs(FRIDAY), { date: '2026-12-03', day: 'weekday' });
+    assert.equal(runs(ALL), null);
 });
 
 test('no network, or no line with times from either, builds nothing', async () => {
