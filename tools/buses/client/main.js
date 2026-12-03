@@ -5,13 +5,16 @@ import { remember } from '/js/core/remember.js';
 import { decodeStops } from './stops.js';
 import { findLines, findStops } from './search.js';
 import { backLink, searchResults, searchStatus } from './render.js';
-import { $, accordion, clearStops, header, input, interact, lineBar, loadLines, patchAll, patchDistances, poll, readView, RESULTS_SIZE, showMessage, state, tick } from './page.js';
+import { $, accordion, clearStops, interact, loadLines, patchAll, patchDistances, pinBars, poll, readView, RESULTS_SIZE, showMessage, state, tick } from './page.js';
 import { askForLocation, locationProblem, nearbyLocated, renderFavourites, showNearby, wireNearby } from './views/nearby.js';
 import { showStop } from './views/stop.js';
-import { markNearest, showLine } from './views/line.js';
 
 // The bus page: which view the address asks for (views/), the search over
-// them, and the location. What the views share is in page.js.
+// them, and the location. What the views share is in page.js; a line's
+// stops are its own page (line.js).
+
+const header = $('view-header');
+const input = /** @type {HTMLInputElement} */ ($('bus-search-input'));
 
 // How often the page checks which stops are due, and counts the minutes down
 const TICK_MS = 1_000;
@@ -23,34 +26,11 @@ function setView() {
     remember('buses', location.search);
 }
 
-// ── Pinned and docked bars ──────────────────────────────────────────────────
-
-// A line's bar is pinned at the top while its stops scroll, and the buttons
-// (more stops, hide the empty ones, more results) are docked at the bottom:
-// whatever the keyboard moves to scrolls clear of both (WCAG 2.4.11). A line
-// bar taller than a third of the screen (long names at large text sizes)
-// isn't pinned, so the stops keep room.
-function fitBars() {
-    const content = $('app-content');
-    const tall = lineBar.offsetHeight > content.clientHeight / 3;
-    lineBar.classList.toggle('line-bar-unpinned', tall);
-    content.style.setProperty('--pinned-top', `${lineBar.hidden || tall ? 0 : lineBar.offsetHeight}px`);
-    const docked = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.nearby-buses-view .filter-bar'))].find(bar => bar.getClientRects().length);
-    content.style.setProperty('--docked-bottom', `${docked?.offsetHeight ?? 0}px`);
-}
-
-function watchBars() {
-    // Measured on the next frame: the observer would be set off again inside
-    // its own callback (WebKit reports that as an error)
-    const observer = new ResizeObserver(() => requestAnimationFrame(fitBars));
-    for (const el of [$('app-content'), lineBar, $('bus-actions'), $('search-results')]) observer.observe(el);
-}
-
 // ── Views ───────────────────────────────────────────────────────────────────
 
 // Draw the view the address asks for. focus: move the keyboard to it (after
 // following a link, not when the page opens)
-async function showView({ focus = false } = {}) {
+function showView({ focus = false } = {}) {
     ++state.drawn;
     clearStops();
     renderFavourites();
@@ -58,8 +38,6 @@ async function showView({ focus = false } = {}) {
     const { view } = state;
     header.hidden = view.kind === 'nearby';
     setHtml(header, view.kind === 'nearby' ? '' : backLink());
-    lineBar.hidden = true;
-    setHtml(lineBar, '');
     if (state.loadFailed) {
         showMessage('no-connection', t('buses.data-error'));
         return;
@@ -67,8 +45,7 @@ async function showView({ focus = false } = {}) {
     if (!state.allStops) return; // drawn once the stop list is in
 
     if (view.kind === 'nearby') showNearby({ focus });
-    else if (view.kind === 'stop') showStop({ focus });
-    else await showLine({ focus });
+    else showStop({ focus });
 }
 
 // Follow a link to another view without loading the page again
@@ -79,16 +56,6 @@ function go(href) {
     input.value = '';
     search();
     showView({ focus: true });
-}
-
-// Another of a line's directions: the same line, so Back still leaves it
-/** @param {number} direction */
-function showDirection(direction) {
-    const params = new URLSearchParams(location.search);
-    params.set('dir', String(direction));
-    history.replaceState(null, '', `${location.pathname}?${params}`);
-    setView();
-    showView().then(() => /** @type {HTMLElement | null} */ (lineBar.querySelector(`[data-direction="${direction}"]`))?.focus());
 }
 
 // ── Search ──────────────────────────────────────────────────────────────────
@@ -115,7 +82,7 @@ function search() {
 // ── Location ────────────────────────────────────────────────────────────────
 
 // A new position: the stops nearby are picked again if you've moved; on a
-// stop or a line, it says how far they are now
+// stop, it says how far it is now
 /** @param {{ lat: number, lng: number }} position */
 function located({ lat, lng }) {
     state.coords = { lat, lng };
@@ -127,7 +94,6 @@ function located({ lat, lng }) {
     }
     if (state.view.kind !== 'nearby') {
         patchDistances();
-        markNearest();
         return;
     }
     nearbyLocated({ lat, lng });
@@ -137,10 +103,10 @@ function located({ lat, lng }) {
 
 // Nothing waits for the location: a recent one (from this page or an earlier
 // one) is used at once, and new positions update the stops as they come. A
-// stop or a line needs none, so the browser isn't asked for one there.
+// stop needs none, so the browser isn't asked for one there.
 async function start() {
     remember('buses', location.search);
-    watchBars();
+    pinBars();
     onLocation(located);
     onLocationProblem(locationProblem);
 
@@ -186,15 +152,15 @@ async function start() {
         tick();
     });
     // An opened stop is refreshed every 30 s: catch up at once if it's older
-    // (on a stop or a line, it's asked for when opened, and waits for it)
+    // (on a stop, it's asked for when opened, and waits for it)
     accordion.addEventListener('shown.bs.collapse', () => {
         if (state.view.kind !== 'nearby') patchAll();
         poll();
     });
     wireNearby();
 
-    // Links to a stop or a line (results, a stop's lines, the way back) change
-    // the view in place; with a modifier key they open as links do
+    // Links to a stop (results, the way back) change the view in place; with
+    // a modifier key they open as links do. A line's is its own page.
     document.addEventListener('click', e => {
         const link = /** @type {HTMLElement} */ (e.target).closest?.('a[data-view]');
         if (!link || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -207,11 +173,6 @@ async function start() {
         search();
         showView({ focus: true });
     });
-    lineBar.addEventListener('click', e => {
-        const button = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (e.target).closest?.('[data-direction]'));
-        if (button) showDirection(Number(button.dataset.direction));
-    });
-
     // The lines are loaded when someone starts searching
     input.addEventListener('focus', () => loadLines().then(() => { if (input.value.trim()) search(); }), { once: true });
     input.addEventListener('input', () => {

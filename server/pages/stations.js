@@ -339,11 +339,23 @@ export function placeData({ type, name, coords: [latitude, longitude], crumbs },
     const url = path => origin + localPath(path, lang);
     const graph = [
         { '@type': type, name, ...(origin && { url: url(crumbs[crumbs.length - 1].path) }), geo: { '@type': 'GeoCoordinates', latitude, longitude } },
-        ...(origin ? [{ '@type': 'BreadcrumbList', itemListElement: crumbs
-            .map((crumb, i) => ({ '@type': 'ListItem', position: i + 1, name: crumb.name, item: url(crumb.path) })) }] : []),
+        ...(origin ? [breadcrumbList(crumbs, url)] : []),
     ];
     return { '@context': 'https://schema.org', '@graph': graph };
 }
+
+// Where a page sits in the site, for search engines: crumbs as the
+// breadcrumb partial has them, url(path) the full address of one
+/** @param {{ name: string, path: string }[]} crumbs @param {(path: string) => string} url */
+const breadcrumbList = (crumbs, url) => ({ '@type': 'BreadcrumbList', itemListElement: crumbs
+    .map((crumb, i) => ({ '@type': 'ListItem', position: i + 1, name: crumb.name, item: url(crumb.path) })) });
+
+// A page's breadcrumb alone, as its structured data (the bus line pages':
+// no place of its own); null without the public address, which it needs
+/** @param {{ name: string, path: string }[]} crumbs @param {Lang} lang @param {string} origin */
+export const breadcrumbData = (crumbs, lang, origin) => origin
+    ? { '@context': 'https://schema.org', ...breadcrumbList(crumbs, path => origin + localPath(path, lang)) }
+    : null;
 
 // One station's page, or the index for id null, as a page of the site
 // (registry.js lists the fields). origin: the public address (SITE_URL), for
@@ -384,15 +396,22 @@ export function stationPage(rail, id, { tools, origin = '', trains = null }) {
 // its language and the layout (index.js, renderPages); paths() lists the
 // English paths for the sitemap, pages() its pages in each language for
 // the sitemap's dates. opened(req, lang): each page sent, for the
-// count of pages opened (index.js).
+// count of pages opened (index.js). index: false, no index at `base` (the
+// bus line pages', where /buses is the Buses page). variant(req): which of
+// a page's ways to draw it, by its address's query (a bus line's other
+// direction, ?dir=1), given to page() and kept apart; 0 for the sitemap.
+// keep: how many drawn pages are kept, the ones opened last (the bus line
+// pages are 582 of about 45 KB, more than the host's memory should hold);
+// the others are drawn again when opened.
 /**
  * @template T
  * @param {{ base: string, read: () => { key: string | null, data: T | null }, ids: (data: T) => string[],
- *   page: (data: T, id: string | null) => import('../../types/pages.js').Page,
+ *   page: (data: T, id: string | null, variant?: number) => import('../../types/pages.js').Page,
  *   renderPage: (page: import('../../types/pages.js').Page, lang: Lang) => string,
- *   opened?: (req: import('express').Request, lang: Lang) => void }} options
+ *   opened?: (req: import('express').Request, lang: Lang) => void,
+ *   index?: boolean, variant?: (req: import('express').Request) => number, keep?: number }} options
  */
-export function stationRouter({ base, read, ids, page, renderPage, opened = () => {} }) {
+export function stationRouter({ base, read, ids, page, renderPage, opened = () => {}, index = true, variant = () => 0, keep = Infinity }) {
     let drawn = /** @type {{ key: string | null, html: Map<string, string> }} */ ({ key: null, html: new Map() });
     function current() {
         const { key, data } = read();
@@ -400,15 +419,19 @@ export function stationRouter({ base, read, ids, page, renderPage, opened = () =
         return { data, html: drawn.html };
     }
 
-    /** @param {string | null} id @param {Lang} lang */
-    function html(id, lang) {
+    /** @param {string | null} id @param {Lang} lang @param {number} [way] */
+    function html(id, lang, way = 0) {
         const { data, html } = current();
         if (!data) throw NOT_BUILT_YET;
         // includes: "constructor" or "__proto__" in the address isn't a station
         if (id && !ids(data).includes(id)) return null;
-        const cacheKey = `${lang} ${id ?? ''}`;
-        if (!html.has(cacheKey)) html.set(cacheKey, renderPage(page(data, id), lang));
-        return html.get(cacheKey);
+        const cacheKey = `${lang} ${id ?? ''} ${way}`;
+        const drawn = html.get(cacheKey) ?? renderPage(page(data, id, way), lang);
+        // Last in the map, as the one opened last; the one opened longest ago goes first
+        html.delete(cacheKey);
+        html.set(cacheKey, drawn);
+        if (html.size > keep) html.delete(/** @type {string} */ (html.keys().next().value));
+        return drawn;
     }
 
     const router = express.Router();
@@ -423,15 +446,15 @@ export function stationRouter({ base, read, ids, page, renderPage, opened = () =
             opened(req, lang);
             sendFresh(res, 'html', sent);
         };
-        router.get(path, (req, res, next) => send(req, res, next, html(null, lang)));
-        router.get(`${path}/:id`, (req, res, next) => send(req, res, next, html(req.params.id, lang)));
+        if (index) router.get(path, (req, res, next) => send(req, res, next, html(null, lang)));
+        router.get(`${path}/:id`, (req, res, next) => send(req, res, next, html(req.params.id, lang, variant(req))));
     }
 
     return {
         router,
         paths: () => {
             const { data } = current();
-            return data ? [base, ...ids(data).map(id => `${base}/${id}`)] : [];
+            return data ? [...index ? [base] : [], ...ids(data).map(id => `${base}/${id}`)] : [];
         },
         // Every page in each language, for the sitemap's dates (index.js,
         // datePages): [address in its language, page, lang], from the data as
@@ -440,7 +463,7 @@ export function stationRouter({ base, read, ids, page, renderPage, opened = () =
         pages: () => {
             const { data } = current();
             if (!data) return [];
-            return [null, ...ids(data)].flatMap(id => {
+            return [...index ? [null] : [], ...ids(data)].flatMap(id => {
                 const one = page(data, id);
                 return LANGS.map(lang => /** @type {[string, import('../../types/pages.js').Page, Lang]} */ ([localPath(id ? `${base}/${id}` : base, lang), one, lang]));
             });

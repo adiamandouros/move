@@ -8,7 +8,7 @@ import { browserModule } from './support/browser-modules.js';
 
 // A browser of its own: sessionStorage (or one that throws, as when it's
 // blocked), the page's address and its links to the tools
-function browser(t, { blocked = false, pathname = '/info', links = [] } = {}) {
+function browser(t, { blocked = false, pathname = '/info', search = '', links = [] } = {}) {
     const stored = new Map();
     const refuse = () => { throw new Error('blocked'); };
     const env = {
@@ -17,7 +17,7 @@ function browser(t, { blocked = false, pathname = '/info', links = [] } = {}) {
             setItem: (key, value) => stored.set(key, String(value)),
             removeItem: key => stored.delete(key),
         },
-        location: { pathname },
+        location: { pathname, search },
         document: { querySelectorAll: () => links },
     };
     for (const [name, value] of Object.entries(env)) {
@@ -49,7 +49,7 @@ test('the links to the tools go back to them, except the one to this page', asyn
     browser(t, { pathname: '/el/buses', links: [subway, buses] });
     const { remember, restoreLinks } = await browserModule('public/js/core/remember.js', 'el');
     remember('subway', 'to=airport');
-    remember('buses', 'line=040&dir=1');
+    remember('buses', 'stop=10341');
     restoreLinks();
     assert.equal(subway.href, '/el/subway?to=airport');
     assert.equal(buses.href, '/el/buses', 'tapping the tool you’re on starts it over');
@@ -58,6 +58,24 @@ test('the links to the tools go back to them, except the one to this page', asyn
     remember('subway', '');
     restoreLinks();
     assert.equal(subway.href, '/el/subway');
+});
+
+// A bus line's page is the Buses tool's own (decision 86): kept as its path
+test('a page of a tool’s own is kept with its path, and the link from that page starts the tool over', async t => {
+    const buses = link('buses', '/el/buses');
+    browser(t, { pathname: '/el/buses/040', search: '?dir=1', links: [buses] });
+    const { remember, rememberedHref, restoreLinks } = await browserModule('public/js/core/remember.js', 'el');
+    remember('buses', '/040?dir=1');
+    assert.equal(rememberedHref('buses', '/buses'), '/buses/040?dir=1');
+    restoreLinks();
+    assert.equal(buses.href, '/el/buses', 'on the line\'s page');
+    // From another page, the line's page, however often the links are pointed again
+    globalThis.location = { pathname: '/el/info', search: '' };
+    for (const time of [1, 2]) {
+        restoreLinks();
+        buses.pathname = new URL(buses.href, 'https://wayhop.example').pathname;
+        assert.equal(buses.href, '/el/buses/040?dir=1', `time ${time}`);
+    }
 });
 
 test('without storage the tools just start over', async t => {

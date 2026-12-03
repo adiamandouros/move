@@ -521,6 +521,36 @@ What's near, now (decision 81). From the top:
 - Without a position, a card-like box in their place: why, and "Use my
   location" or "Try again" where it helps.
 
+## A bus line's page
+
+Design G of the line-page canvas (decision 86), `/buses/040`. From the top:
+
+- **The breadcrumb**, Buses and the line's plate.
+- **The line**, pinned at the top while its stops scroll, as the Buses
+  page's line was (the bar a third of the screen at most, else not
+  pinned): its plate (`l`) and name as the page's `<h1>` (`--wh-fs-xl`),
+  the star at the far right, one for each direction (each direction is a
+  favourite of its own). Under it **its two directions side by side**:
+  "To" small (`--wh-fs-xs`, secondary) over where it goes, strong, each a
+  button at least 2.75rem tall, in one box with the control edge; the one
+  shown as the theme switch's choice (the press colour, its tint and a
+  ring); under each other when they don't fit. A line that goes round has
+  "To …" in words.
+- **One line of today's hours** (`--wh-fs-sm`, secondary, the times
+  strong): "All day" or "05:00-23:30", then ", now every 10-15'" from the
+  schedule around now, and "Today is a holiday: Sunday's buses." on one.
+- **Its stops**, live, as a line's stops on the Buses page were: each
+  opens to its buses, the nearest to you marked.
+- **The whole line, for the kind of day today is**, under a divider:
+  first and last bus (or "All day"), the whole ride ("~40-70'"), how often
+  by part of the day (a cell each, "from" small over "every" strong, the
+  part now on the raised surface and heard as "now"), and the stations to
+  change to: a chip each, the station's line pills and its name, a link to
+  its page. Last, where the times come from, small and secondary.
+
+The other direction's stops and facts are in the page as words, hidden
+until found (as Info's sections): found, the page turns to that direction.
+
 ## The Trip page
 
 The Trip page came a week after version 1; version 2 of the guide has its

@@ -48,10 +48,9 @@ test('the stop row: name, code, distance, directions in a new tab, lines', async
     assert.equal(spoken(html.match(/<a [^>]*class="directions-btn[^]*?<\/a>/)[0]), 'Walking directions to SYNTAGMA (opens in a new tab)');
     assert.match(html, /<a href="[^"]+" class="directions-btn [^"]*" target="_blank" rel="noopener">/);
     assert.match(html, /destination=37\.97491,23\.73488&amp;travelmode=walking/);
-    // Each line links to its stops, in the page's language
-    // Each line a plate, opening its stops
-    assert.match(html, /Lines: <a class="plate-link" href="\/buses\?line=040" data-view><span class="bus-plate pill-s">040<\/span><\/a><span class="sr-only">,<\/span> <a class="plate-link" href="\/buses\?line=%CE%A795" data-view><span class="bus-plate pill-s">Χ95<\/span><\/a>/);
-    assert.match(String((await browserModule('tools/buses/client/render.js', 'el')).stopItem(stop, 0)), /href="\/el\/buses\?line=040"/);
+    // Each line a plate, a link to the line's page (decision 86), in the page's language
+    assert.match(html, /Lines: <a class="plate-link" href="\/buses\/040"><span class="bus-plate pill-s">040<\/span><\/a><span class="sr-only">,<\/span> <a class="plate-link" href="\/buses\/x95"><span class="bus-plate pill-s">Χ95<\/span><\/a>/);
+    assert.match(String((await browserModule('tools/buses/client/render.js', 'el')).stopItem(stop, 0)), /href="\/el\/buses\/040"/);
     assert.match(String((await browserModule('tools/buses/client/render.js', 'el')).stopItem(stop, 0)), /ΣΥΝΤΑΓΜΑ/);
 });
 
@@ -134,17 +133,16 @@ test('every line is listed; an unknown line or destination says so', async () =>
 });
 
 test('names from OASA and what was typed are escaped', async () => {
-    const { arrivalRows, lineHeader, searchResults, searchStatus, stopItem } = await browserModule('tools/buses/client/render.js', 'en');
+    const { arrivalRows, searchResults, searchStatus, stopItem } = await browserModule('tools/buses/client/render.js', 'en');
     const evil = { line: '<b>', name: { el: '<img src=x onerror=alert(1)>', en: '<img src=x onerror=alert(1)>' }, directions: [{ to: { el: '<b>', en: '<b>' }, stops: [] }, { to: { el: '<img src=x>', en: '<img src=x>' }, stops: [] }] };
     const html = String(arrivalRows({ arrivals: [{ line: '<b>', to: { en: '<img src=x onerror=alert(1)>' }, minutes: 1 }] }))
         + String(stopItem({ ...stop, name: { en: 'A & <B>' }, lines: ['<b>'] }, 0))
-        + String(searchResults([evil], [{ ...stop, name: { en: 'A & <B>' }, lines: ['<b>'] }], 20))
-        + String(lineHeader(evil, 0));
+        + String(searchResults([evil], [{ ...stop, name: { en: 'A & <B>' }, lines: ['<b>'] }], 20));
     assert.doesNotMatch(html, /<img|<b>/);
     assert.match(html, /&lt;img src=x/);
     assert.match(html, /A &amp; &lt;B&gt;/);
     // In an address too
-    assert.match(html, /\?line=%3Cb%3E/);
+    assert.match(html, /\/buses\/%3Cb%3E"/);
     // The status line is text (textContent), never HTML
     assert.equal(searchStatus('<b>', [], []), 'No stop or line matches “<b>”.');
 });
@@ -170,14 +168,12 @@ const line = {
 const circular = { line: 'Κ1', name: { el: 'ΚΥΚΛΟΣ', en: 'KYKLOS' }, directions: [{ to: { el: 'ΚΥΚΛΟΣ', en: 'KYKLOS' }, stops: ['5', '6'] }] };
 
 for (const lang of ['en', 'el']) {
-    test(`${lang}: search results, the line header and the way back are accessible and fully translated`, async () => {
+    test(`${lang}: search results and the way back are accessible and fully translated`, async () => {
         const render = await browserModule('tools/buses/client/render.js', lang);
         const keys = Object.keys(strings(lang));
         const check = html => assert.deepEqual(markupProblems(String(html), { keys }), []);
         check(render.searchResults([line, circular], [stop, { ...stop, code: '10341', meters: undefined }], 20));
         check(render.searchResults([], [stop, stop, stop], 2));
-        check(render.lineHeader(line, 1));
-        check(render.lineHeader(circular, 0));
         check(render.backLink());
         check(`<ul>${render.favouriteLine(line, 1)}${render.favouriteLine(circular, 0)}</ul>`);
     });
@@ -196,11 +192,11 @@ test('a found line: its number and its name in the page\'s language', async () =
     const en = await browserModule('tools/buses/client/render.js', 'en');
     const el = await browserModule('tools/buses/client/render.js', 'el');
     const html = String(en.lineResult(line));
-    assert.match(html, /href="\/buses\?line=040"/);
+    assert.match(html, /href="\/buses\/040">/);
     assert.match(html, /<span class="bus-plate pill-m">/);
     assert.equal(spoken(html).replace(/\s+/g, ' ').trim(), 'Line 040, PEIRAIAS - SYNTAGMA');
     assert.equal(spoken(String(el.lineResult(line))).replace(/\s+/g, ' ').trim(), 'Γραμμή 040, ΠΕΙΡΑΙΑΣ - ΣΥΝΤΑΓΜΑ');
-    assert.match(String(el.lineResult(line)), /href="\/el\/buses\?line=040"/);
+    assert.match(String(el.lineResult(line)), /href="\/el\/buses\/040"/);
 });
 
 test('results: lines, then the first stops, and a button for more', async () => {
@@ -220,20 +216,6 @@ test('what the search found, for the status line', async () => {
     assert.equal(en.searchStatus(' zzz ', [], []), 'No stop or line matches “zzz”.');
     assert.equal(el.searchStatus('zzz', [], []), 'Καμία στάση ή γραμμή δεν ταιριάζει με «zzz».');
 });
-
-test('the line header: the line and a switch between its two directions; the way back is above it, not in it (it\'s pinned, the way back isn\'t)', async () => {
-    const { lineHeader } = await browserModule('tools/buses/client/render.js', 'en');
-    const html = String(lineHeader(line, 1));
-    assert.doesNotMatch(html, /back-link/);
-    assert.match(html, /<h2 class="line-heading[^"]*" tabindex="-1"><span class="bus-plate pill-l">/);
-    assert.match(html, /role="group" aria-label="Direction"/);
-    assert.deepEqual([...html.matchAll(/data-direction="(\d)" aria-pressed="(\w+)">([^]*?)<\/button>/g)].map(m => [m[1], m[2], spoken(m[3])]), [['0', 'false', 'To PEIRAIAS'], ['1', 'true', 'To SYNTAGMA']]);
-    // A circular line has one direction: no switch
-    const one = String(lineHeader(circular, 0));
-    assert.doesNotMatch(one, /data-direction/);
-    assert.match(spoken(one), /To KYKLOS/);
-});
-
 
 test('results look tappable: an arrow on each, and a hint that says what tapping does', async () => {
     const { searchResults } = await browserModule('tools/buses/client/render.js', 'en');
@@ -282,20 +264,10 @@ test('a stop\'s star, on its line before its walking directions, says which stop
     assert.match(favourite, /<div id="fav-stop-3" class="accordion-collapse/);
 });
 
-test('the line header\'s star stars the line in the direction shown', async () => {
-    const { lineHeader } = await browserModule('tools/buses/client/render.js', 'en');
-    const html = String(lineHeader(line, 1));
-    assert.match(html, /data-favourite="line" data-key="040\/1" aria-pressed="false">/);
-    assert.match(html, /<span class="sr-only">Favourite: Line 040, To SYNTAGMA<\/span><\/button>/);
-    assert.match(String(lineHeader(line, 0)), /data-key="040\/0"/);
-    const el = await browserModule('tools/buses/client/render.js', 'el');
-    assert.match(spoken(String(el.lineHeader(line, 0))), /Αγαπημένο: Γραμμή 040, Προς ΠΕΙΡΑΙΑΣ/);
-});
-
-test('a starred line: its plate and where it goes, linking to its stops that way', async () => {
+test('a starred line: its plate and where it goes, linking to its page that way', async () => {
     const { favouriteLine } = await browserModule('tools/buses/client/render.js', 'en');
     const html = String(favouriteLine(line, 1));
-    assert.match(html, /href="\/buses\?line=040&amp;dir=1" data-view>/);
+    assert.match(html, /href="\/buses\/040\?dir=1">/);
     assert.match(spoken(html), /Line 040, To SYNTAGMA/);
-    assert.match(String((await browserModule('tools/buses/client/render.js', 'el')).favouriteLine(line, 0)), /href="\/el\/buses\?line=040&amp;dir=0"/);
+    assert.match(String((await browserModule('tools/buses/client/render.js', 'el')).favouriteLine(line, 0)), /href="\/el\/buses\/040">/);
 });

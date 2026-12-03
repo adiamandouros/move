@@ -1,8 +1,9 @@
 // Buses without the location (tools/buses/client/main.js): finding a stop by
-// name or code and a line by its number, a stop's live times, a line's stops
-// in order, and that searching asks nothing of OASA. Which names match is
-// tested in Node (bus-search.test.js), and what a stop or a line asks for in
-// bus-timing.test.js and bus-trace.spec.js; here, what a person does.
+// name or code and a line by its number, a stop's live times, and that
+// searching asks nothing of OASA. A line's own page: bus-line.spec.js. Which
+// names match is tested in Node (bus-search.test.js), and what a stop or a
+// line asks for in bus-timing.test.js and bus-trace.spec.js; here, what a
+// person does.
 import { watchRequests } from './bus-requests.js';
 import { axe, expect, keyboardWalk, onlyOn, test } from './fixtures.js';
 
@@ -46,7 +47,7 @@ test.describe('searching', () => {
         await page.goto('/buses');
         await search(page).click();
         await search(page).fill('x95');
-        const lines = results(page).locator('a[href*="?line="]');
+        const lines = results(page).locator('a[href^="/buses/"]');
         await expect(lines).toHaveCount(1);
         await expect(lines).toContainText('Χ95');
         await expect(lines).toContainText('SYNTAGMA - AEROL. ATHINON');
@@ -83,8 +84,8 @@ test('a stop: opened with its live times and its lines, and the way back', async
     await expect(stop.locator('.stop-toggle')).toBeFocused();
     await expect(stop.locator('.arrival-row').first()).toBeVisible();
     await expect(stop.locator('.stop-label')).toContainText('10341');
-    // Its lines lead to their stops
-    await expect(stop.getByRole('link', { name: '040' })).toHaveAttribute('href', '/buses?line=040');
+    // Its lines lead to their pages
+    await expect(stop.getByRole('link', { name: '040' })).toHaveAttribute('href', '/buses/040');
 
     await page.getByRole('link', { name: 'Stops near you' }).click();
     await expect(page).toHaveURL(/\/buses$/);
@@ -92,65 +93,11 @@ test('a stop: opened with its live times and its lines, and the way back', async
     await expect(page.getByRole('heading', { name: 'Stops near you' })).toBeVisible();
 });
 
-test('a line: its stops in order, the nearest marked; the other direction', async ({ page }) => {
-    await page.goto('/buses?line=040');
-    await expect(page.getByRole('heading', { name: /040/ })).toBeVisible();
-    const items = page.locator('.stop-item');
-    // OASA's first way, to Syntagma: it ends at 10341, near where the test
-    // stands; the stop nearest is marked and on screen
-    await expect(items).toHaveCount(38);
-    await expect(items.last()).toHaveAttribute('data-stop', '10341');
-    const nearest = page.locator('.stop-nearest');
-    await expect(nearest).toHaveCount(1);
-    await expect(nearest).toContainText('Nearest to you');
-    await expect(nearest).toBeInViewport();
-    const metres = await items.locator('.stop-distance').evaluateAll(els => els.map(e => parseFloat(e.textContent.replace(/[^\d.]/g, '')) * (/km/.test(e.textContent) ? 1000 : 1)));
-    expect(parseFloat((await nearest.locator('.stop-distance').textContent()).replace(/[^\d.]/g, ''))).toBe(Math.min(...metres));
-
-    // The other way, named in the page's language
-    const back = page.getByRole('button', { name: 'To PEIRAIAS', exact: true });
-    await expect(page.getByRole('button', { name: 'To SYNTAGMA', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await back.click();
-    await expect(page).toHaveURL(/\/buses\?line=040&dir=1$/);
-    await expect(back).toHaveAttribute('aria-pressed', 'true');
-    await expect(back).toBeFocused();
-    await expect(items).toHaveCount(38);
-    await expect(items.first()).toHaveAttribute('data-stop', '10341');
-    // A line's stop opens its times
-    await items.first().locator('.stop-toggle').click();
-    await expect(items.first().locator('.arrival-row').first()).toBeVisible();
-});
-
-test('Back and Forward move between the views; a shared address opens the same view', async ({ page }) => {
-    await page.goto('/el/buses');
-    await page.getByLabel('Βρείτε στάση με όνομα ή κωδικό, ή γραμμή').fill('040');
-    await results(page).locator('a[href*="?line=040"]').click();
-    await expect(page).toHaveURL(/\/el\/buses\?line=040$/);
-    await expect(page.locator('.line-heading')).toBeFocused();
-    const entries = () => page.evaluate(() => history.length);
-    const before = await entries();
-    const first = page.locator('.stop-item').first();
-    await first.locator('.stop-toggle').click();
-    // Opened all the way (Bootstrap's "collapsing" while it slides)
-    await expect(first.locator('.accordion-collapse')).toHaveClass(/(^| )show( |$)/);
-    await first.getByRole('link', { name: '040' }).click();
-    await expect.poll(entries, 'the stop\'s line link adds a page to the history').toBe(before + 1);
-    await page.goBack();
-    await page.goBack();
-    await expect(page).toHaveURL(/\/el\/buses$/);
-    await expect(page.locator('.line-heading')).toHaveCount(0);
-    await expect(page.locator('.stop-item').nth(1)).toBeVisible();
-    await page.goForward();
-    await expect(page.locator('.line-heading')).toContainText('ΠΕΙΡΑΙΑΣ - ΣΥΝΤΑΓΜΑ');
-    await page.reload();
-    await expect(page.locator('.line-heading')).toContainText('ΠΕΙΡΑΙΑΣ - ΣΥΝΤΑΓΜΑ');
-});
-
 test.describe('no location', () => {
     test.use({ location: { permission: 'prompt', answer: 'never' } });
 
     test('a stop or a line opens without asking for the location, with no distances', async ({ page }) => {
-        await page.goto('/buses?line=Χ95');
+        await page.goto('/buses/x95');
         await expect(page.locator('.stop-item')).toHaveCount(19);
         await expect(page.locator('.stop-nearest')).toHaveCount(0);
         await expect(page.locator('.stop-distance').first()).toBeEmpty();
@@ -173,9 +120,11 @@ test.describe('no location', () => {
 test('an unknown stop or line says so', async ({ page }) => {
     await page.goto('/buses?stop=99999999');
     await expect(page.locator('#bus-message')).toContainText("There's no stop with code 99999999.");
-    await page.goto('/buses?line=nope');
-    await expect(page.locator('#bus-message')).toContainText("There's no line nope.");
     await expect(page.getByRole('link', { name: 'Stops near you' })).toBeVisible();
+    // A line's page that isn't there (the Buses page's old address moves to it)
+    const response = await page.goto('/buses?line=nope');
+    expect(response.status()).toBe(404);
+    await expect(page).toHaveURL(/\/buses\/nope$/);
 });
 
 test('what is typed before the stop list is in is searched once it is', async ({ page }) => {
@@ -191,10 +140,8 @@ test('what is typed before the stop list is in is searched once it is', async ({
 test.describe('the lines can\'t be loaded', () => {
     test.use({ allowErrors: [/status of 503/] });
 
-    test('a line says so; searching still finds stops', async ({ page }) => {
+    test('searching still finds stops', async ({ page }) => {
         await page.route('**/data/bus-lines.json', route => route.fulfill({ status: 503, body: '' }));
-        await page.goto('/buses?line=040');
-        await expect(page.locator('#bus-message')).toContainText("Couldn't load the lines.");
         await page.goto('/buses');
         await search(page).fill('syntagma');
         await expect(stopLinks(page).first()).toBeVisible();

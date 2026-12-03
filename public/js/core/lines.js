@@ -1,4 +1,5 @@
 import { html } from './html.js';
+import { latinName } from './text.js';
 
 // How Wayhop names a line: every time a page names one, it shows its pill or
 // plate (DESIGN.md, "Lines and stations"), built here, in the browser and on
@@ -27,6 +28,16 @@ export function linePill(id, name, size = 'm') {
 export function busPlate(number, size = 'm', label = '') {
     return html`<span class="bus-plate pill-${size}">${label && html`<span class="sr-only">${label} </span>`}${number}</span>`;
 }
+
+// A bus line's page (decision 86): /buses/040, the number in Latin letters
+// as stop names are (latinName), so the Χ95's is /buses/x95. lineSlug takes
+// a number however it's typed: 'Χ95', 'χ95', 'x95' and 'X 95' are all 'x95'.
+export const BUS_LINES_PATH = '/buses';
+/** @param {string} line */
+export const lineSlug = line => latinName(line.toUpperCase()).toLowerCase().replace(/\s+/g, '');
+// dir: the other direction (1), which a starred line keeps; 0 is the page's own
+/** @param {string} line @param {number} [dir] */
+export const linePath = (line, dir = 0) => `${BUS_LINES_PATH}/${encodeURIComponent(lineSlug(line))}${dir ? `?dir=${dir}` : ''}`;
 
 // Several, with a space between them: "change to [M2] [M3]" (and a comma
 // for screen readers, "M2, M3")

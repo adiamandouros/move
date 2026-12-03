@@ -127,7 +127,7 @@ for (const [url, heading, example] of [
         ]);
         expect(bottom).toBeLessThanOrEqual(first);
 
-        for (const view of ['?line=040', '?stop=10341']) {
+        for (const view of ['/040', '?stop=10341']) {
             await page.goto(url + view);
             await expect(page.locator('.stop-item').first()).toBeVisible();
             await expect(nearby).toBeHidden();
@@ -150,7 +150,7 @@ test('no trip finder: no "Where to?", and an old ?trip link shows the stops near
 // After 10 minutes nobody touched the page, it stops asking for times and
 // says so, between the search and the stops, as much space above as below;
 // a tap brings the times back
-for (const url of ['/el/buses', '/el/buses?line=040']) {
+for (const url of ['/el/buses', '/el/buses/040']) {
     test(`${url}: the pause notice, evenly spaced, and a tap to resume`, async ({ page }) => {
         await page.goto(url);
         await expect(page.locator('.stop-item').first()).toBeVisible();
@@ -158,12 +158,13 @@ for (const url of ['/el/buses', '/el/buses?line=040']) {
         const notice = page.locator('#bus-status');
         await expect(notice).toContainText('Σε παύση για εξοικονόμηση δεδομένων.');
         const gaps = await page.evaluate(() => {
-            // A line's bar is pinned: measured where it sits above the stops, not over them
+            // A line's bar is pinned: measured where the stops start, at the top
             document.getElementById('app-content').scrollTo(0, 0);
             const status = document.getElementById('bus-status').getBoundingClientRect();
             const header = document.getElementById('view-header');
-            const line = document.getElementById('line-bar');
-            const above = (!line.hidden ? line.lastElementChild : header.hidden ? document.getElementById('nearby-heading') : header.lastElementChild).getBoundingClientRect();
+            // On a line's page, its summary under the bar
+            const summary = document.querySelector('.line-summary:not([hidden])');
+            const above = (summary ?? (header.hidden ? document.getElementById('nearby-heading') : header.lastElementChild)).getBoundingClientRect();
             return { above: Math.round(status.top - above.bottom), below: Math.round(document.getElementById('stops-accordion').getBoundingClientRect().top - status.bottom) };
         });
         expect(gaps.above, `space above and below: ${JSON.stringify(gaps)}`).toBeGreaterThanOrEqual(gaps.below - 1);

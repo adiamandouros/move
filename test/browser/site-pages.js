@@ -7,7 +7,9 @@ export const PAGES = [
     ...sitePages(loadTools()).map(p => p.path),
     '/subway?from=kifisia&to=airport',
     '/buses?stop=10341',
-    '/buses?line=040',
+    // A bus line's page, both ways (decision 86)
+    '/buses/040',
+    '/buses/x95?dir=1',
     '/subway/stations',
     '/subway/stations/omonia',
     // STASY's first and last trains, with the airport ones under the table
@@ -27,7 +29,8 @@ export const READY = {
     '/info': '#sec-announcements li',
     '/subway?from=kifisia&to=airport': '.result-card',
     '/buses?stop=10341': '.stop-item .arrival-row',
-    '/buses?line=040': '.stop-item .stop-toggle',
+    '/buses/040': '.stop-item .stop-toggle',
+    '/buses/x95?dir=1': '.stop-item .stop-toggle',
 };
 
 export const greek = path => path === '/' ? '/el' : `/el${path}`;

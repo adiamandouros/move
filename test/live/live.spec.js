@@ -82,13 +82,16 @@ test('the bus page gets live times from OASA', async ({ page }) => {
     await expect(page.locator('#bus-status')).not.toContainText('Live times are unavailable');
 });
 
-// From last night's data build; no stop is opened, so OASA isn't asked
-test('the bus page has the lines, with their stops in order', async ({ page }) => {
-    await page.goto('/buses?line=040');
+// From last night's data build; no stop is opened, so OASA isn't asked. A
+// line's page (decision 86), its stops in order and its hours by the schedule
+test('a bus line has its page, with its stops in order, and the bus page finds it', async ({ page }) => {
+    await page.goto('/buses/040');
     await expect(page.locator('.line-heading')).toContainText('040');
     await expect.poll(() => page.locator('.stop-item').count()).toBeGreaterThan(10);
+    await expect(page.locator('.line-summary:not([hidden])')).toContainText(/All day|\d\d:\d\d-\d\d:\d\d|No buses today/);
+    await page.goto('/buses');
     await page.getByLabel('Find a stop by name or code, or a line').fill('x95');
-    await expect(page.locator('#search-results a[href*="?line="]').first()).toContainText('Χ95');
+    await expect(page.locator('#search-results a[href="/buses/x95"]').first()).toContainText('Χ95');
 });
 
 // The Trip page with the buses for everyone (decision 39): last night's

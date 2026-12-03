@@ -177,8 +177,8 @@ test('/buses with starred stops and lines, and a starred line\'s header, at 200%
     await expect(page.locator('#favourite-stops .time-badge').first()).toBeVisible();
     await big(page);
     expect(await page.evaluate(problems)).toEqual([]);
-    await page.goto('/buses?line=040&dir=1');
-    await expect(page.locator('.line-favourite')).toHaveAttribute('aria-pressed', 'true');
+    await page.goto('/buses/040?dir=1');
+    await expect(page.getByRole('button', { name: 'Favourite: Line 040, To PEIRAIAS' })).toHaveAttribute('aria-pressed', 'true');
     await big(page);
     expect(await page.evaluate(problems)).toEqual([]);
 });

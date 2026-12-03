@@ -82,7 +82,7 @@ export interface Page {
     strings?: Strings;
     scripts?: string[];
     /** Its schema.org data, for <head> (seo.js) */
-    structuredData?: (lang: Lang, s: StringGetter) => object;
+    structuredData?: (lang: Lang, s: StringGetter) => object | null;
     /** The tool whose navigation entry is highlighted */
     active?: string;
     /** Where it has an ad slot (server/ads.js) */

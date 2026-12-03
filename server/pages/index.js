@@ -18,6 +18,8 @@ import { fingerprint, pageDates } from './page-dates.js';
 import { railReader } from './rail-file.js';
 import { createNetworkStationPages } from './network-stations.js';
 import { createStationPages } from './stations.js';
+import { createLinePages } from './bus-lines.js';
+import { BUS_LINES_PATH } from '../../public/js/core/lines.js';
 
 // Fetches the Trip page's buses.json in the background, on the pages marked readyBuses (decision 39)
 const READY_BUSES = '/js/core/ready-buses.js';
@@ -34,6 +36,7 @@ const READY_BUSES = '/js/core/ready-buses.js';
 //   service-worker.js   what the service worker caches for offline use
 //   stations.js         the metro's station pages, built from rail.json
 //   network-stations.js the tram's and the suburban railway's, from rail.json and trains.json
+//   bus-lines.js        a page for every bus line, from the bus files (decision 86)
 
 // Every page in sitePages (registry.js), rendered in each language, by path;
 // renderPage(page, lang), for pages of the same shape built later (the
@@ -49,7 +52,7 @@ const READY_BUSES = '/js/core/ready-buses.js';
  */
 export function renderPages(tools = loadTools(), config = loadConfig({}), rail = () => null, trains = () => null) {
     const list = sitePages(tools, config, rail, trains);
-    const pagePaths = [...list.flatMap(page => page.path ? [page.path] : []), ...STATION_PATHS];
+    const pagePaths = [...list.flatMap(page => page.path ? [page.path] : []), ...STATION_PATHS, `${BUS_LINES_PATH}/*`];
     const render = createRenderer(tools, pagePaths, config);
     const renderAdmin = createRenderer(tools, pagePaths, config, 'admin/layout.hbs');
     const stringsFor = pageStrings(tools);
@@ -134,6 +137,8 @@ function appManifest(lang, description) {
 // Pages, tool client files and the service worker. Everything is rendered once
 // at startup; `node --watch` restarts the server when these files change.
 // config: the settings (server/config.js); without them, no public address and no ads.
+// busFiles: bus-lines.json, bus-stops.json and bus-schedules.json, for the
+// bus line pages (none: no line pages).
 // usage: where each page opened is counted, by the language the browser asks
 // for and the one served (server/oasa/usage.js). pageDatesFile: when each
 // page last changed (page-dates.js; data/local), null in memory only;
@@ -141,10 +146,11 @@ function appManifest(lang, description) {
 // give their own)
 /**
  * @param {import('../../types/pages.js').Tool[]} [tools]
- * @param {{ railFile?: string, trainsFile?: string, config?: import('../../types/config.js').Config, usage?: Pick<import('../oasa/usage.js').Usage, 'page'>,
- *   pageDatesFile?: string | null, schedule?: (pass: () => Promise<boolean>) => void }} [options]
+ * @param {{ railFile?: string, trainsFile?: string, busFiles?: { linesFile: string, stopsFile: string, schedulesFile: string },
+ *   config?: import('../../types/config.js').Config, usage?: Pick<import('../oasa/usage.js').Usage, 'page'>,
+ *   pageDatesFile?: string | null, schedule?: (pass: () => Promise<boolean>) => void, now?: () => Date }} [options]
  */
-export function createPages(tools = loadTools(), { railFile, trainsFile, config = loadConfig({}), usage = { page() {} }, pageDatesFile = null, schedule = scheduleDating } = {}) {
+export function createPages(tools = loadTools(), { railFile, trainsFile, busFiles, config = loadConfig({}), usage = { page() {} }, pageDatesFile = null, schedule = scheduleDating, now } = {}) {
     const rail = railFile ? railReader(railFile) : () => ({ key: null, rail: null });
     /** @type {() => { key: string | null, rail: import('../../types/data.js').Trains | null }} */
     const trains = trainsFile ? railReader(trainsFile) : () => ({ key: null, rail: null });
@@ -166,6 +172,10 @@ export function createPages(tools = loadTools(), { railFile, trainsFile, config 
         createStationPages({ railFile, trainsFile, renderPage, tools, origin: config.siteUrl, opened }),
         ...createNetworkStationPages({ railFile, trainsFile, renderPage, tools, origin: config.siteUrl, opened }),
     ] : [];
+    // The bus line pages, from the bus files, and the stations near their stops
+    const lines = railFile && busFiles ? createLinePages({ ...busFiles, railFile, trainsFile, renderPage, tools, origin: config.siteUrl, opened, ...now && { now } }) : null;
+    // Every page drawn from the data, by network, for the sitemap and its dates
+    const fromData = [...stations, ...lines ? [lines] : []];
     // A page drawn from rail.json (and trains.json), drawn again once either
     // changes (the others are drawn once, above)
     const railKey = () => `${rail().key} ${trains().key}`;
@@ -194,12 +204,12 @@ export function createPages(tools = loadTools(), { railFile, trainsFile, config 
         const key = `${rail().key} ${trains().key}`;
         // Before the data's there (the first build), the station pages would
         // look gone and lose their dates
-        if (passing || key === datedFor || (railFile && !rail().rail) || (trainsFile && !trains().rail)) return false;
+        if (passing || key === datedFor || (railFile && !rail().rail) || (trainsFile && !trains().rail) || (lines && !lines.paths().length)) return false;
         passing = true;
         try {
             /** @type {Record<string, string>} */
             const prints = {};
-            for (const [path, page, lang] of [...indexedPages(), ...stations.flatMap(network => network.pages())]) {
+            for (const [path, page, lang] of [...indexedPages(), ...fromData.flatMap(network => network.pages())]) {
                 prints[path] = fingerprintPage(page, lang);
                 await breathe();
             }
@@ -246,8 +256,11 @@ export function createPages(tools = loadTools(), { railFile, trainsFile, config 
     router.get('/ads.txt', (_req, res, next) => ads ? sendFresh(res, 'text', ads) : next());
 
     router.get('/sitemap.xml', (req, res) => {
-        sendFresh(res, 'xml', sitemapXml(origin(req), [...indexed, ...stations.flatMap(pages => pages.paths())], dates.lastmod));
+        sendFresh(res, 'xml', sitemapXml(origin(req), [...indexed, ...fromData.flatMap(pages => pages.paths())], dates.lastmod));
     });
+
+    // Before the Buses page: its view of a line (/buses?line=040) moved to the line's page
+    if (lines) router.use(lines.router);
 
     for (const path of Object.keys(pages)) {
         router.get(path, (req, res) => {

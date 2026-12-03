@@ -1,0 +1,84 @@
+{{!-- A bus line's page (server/pages/bus-lines.js, lineView), design G
+(decision 86): the line and its directions with today's hours, its stops,
+each given its live times by tools/buses/client/line.js as the Buses page's
+are, and the whole line for today. Both directions are drawn, the other
+one hidden until found (find in page, a search's link to its text). --}}
+<div class="nearby-buses-view line-page">
+{{> breadcrumb crumbs}}
+<div id="bus-view">
+    {{!-- The line and its directions, pinned at the top while its stops scroll; a star for each direction --}}
+    <div id="line-bar" class="line-bar">
+        <div class="line-title-row">
+            <h1 class="line-heading" tabindex="-1">{{numberPlate}}<span><span class="sr-only">, </span>{{name}}</span></h1>
+{{#each directions}}
+            <span class="line-star" data-shows="{{i}}"{{#unless shown}} hidden{{/unless}}>{{star}}</span>
+{{/each}}
+        </div>
+{{#if circular}}
+{{#each directions}}
+        <p class="line-toward">{{t "buses.toward"}} {{to}}</p>
+{{/each}}
+{{else}}
+        <div class="line-directions" role="group" aria-label="{{t "buses.direction"}}">
+{{#each directions}}
+            <button type="button" class="line-direction" data-direction="{{i}}" aria-pressed="{{#if shown}}true{{else}}false{{/if}}"><span class="line-direction-toward">{{t "buses.toward"}}</span> <span class="line-direction-to">{{to}}</span></button>
+{{/each}}
+        </div>
+{{/if}}
+    </div>
+{{#each directions}}
+    <p class="line-summary" data-shows="{{i}}"{{#unless shown}} hidden{{/unless}}><strong>{{hours}}</strong><span class="line-now" hidden></span>.{{#if ../holiday}} {{t "line.holiday"}}{{/if}}</p>
+{{/each}}
+    <div id="bus-status" class="bus-status" role="status" hidden></div>
+    <div id="bus-message" aria-live="polite"></div>
+    {{!-- Its stops, as words: with the script, the stops shown live in their place (#stops-accordion) --}}
+{{#each directions}}
+    <ol class="line-stops" data-shows="{{i}}" aria-label="{{t "line.stops-toward" to=to}}"{{#unless shown}} hidden="until-found"{{/unless}}>
+{{#each stops}}
+        <li class="line-stop"><a class="line-stop-name" href="/buses?stop={{code}}">{{name}}<span class="sr-only">, {{t "buses.code"}}</span> <span class="line-stop-code">{{code}}</span></a>{{#each stations}} <a class="station-chip" href="{{href}}">{{pills}}<span class="sr-only">, </span>{{name}}</a>{{/each}}</li>
+{{/each}}
+    </ol>
+{{/each}}
+    <div id="stops-accordion" class="accordion accordion-flush"></div>
+</div>
+<section class="line-whole" aria-labelledby="line-whole-heading">
+    <h2 id="line-whole-heading" class="line-whole-heading">{{wholeTitle}}</h2>
+{{#each directions}}
+    <div class="line-facts" data-shows="{{i}}"{{#unless shown}} hidden="until-found"{{/unless}}>
+        <dl class="line-facts-list">
+{{#if facts}}
+{{#if facts.allDay}}
+            <dt>{{t "line.hours"}}</dt><dd>{{t "line.all-day"}}</dd>
+{{else}}
+            <dt>{{t "line.first"}}</dt><dd>{{facts.first}}</dd>
+            <dt>{{t "line.last"}}</dt><dd>{{facts.last}}</dd>
+{{/if}}
+            <dt>{{t "line.whole-ride"}}</dt><dd>{{facts.ride}}</dd>
+            <dt class="line-facts-wide">{{t "line.how-often"}}</dt>
+            <dd class="line-facts-wide">
+                <ol class="line-parts">
+{{#each facts.parts}}
+                    <li class="line-part" data-from="{{from}}" data-to="{{to}}"><span class="line-part-from"><span class="sr-only">{{t "line.from"}} </span>{{clock}}</span> <span class="line-part-every"><span class="sr-only">{{t "line.every"}} </span>{{every}}</span></li>
+{{/each}}
+                </ol>
+            </dd>
+{{else}}
+            <dt>{{t "line.hours"}}</dt><dd>{{t "line.no-buses"}}</dd>
+{{/if}}
+{{#if changes.length}}
+            <dt class="line-facts-wide">{{t "line.changes"}}</dt>
+            <dd class="line-facts-wide">
+                <ul class="station-chips">
+{{#each changes}}
+                    <li><a class="station-chip" href="{{href}}">{{pills}}<span class="sr-only">, </span>{{name}}</a></li>
+{{/each}}
+                </ul>
+            </dd>
+{{/if}}
+        </dl>
+    </div>
+{{/each}}
+    <p class="line-source">{{source}}</p>
+</section>
+</div>
+<script type="application/json" id="line-data">{{json data}}</script>
