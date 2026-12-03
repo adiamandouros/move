@@ -13,6 +13,10 @@ async function installed(page) {
     await page.goto('/');
     const toast = page.locator('.toast-message');
     await expect(toast).toContainText('Ready to use offline', { timeout: 15_000 });
+    // Bootstrap's toast is at opacity 0 for its first 150 ms ("showing"),
+    // with nothing playing that axe() could wait for, then fades in: measured
+    // then, its words fail their contrast (GitHub's desktop run, 3 Dec 2026)
+    await expect(toast).not.toHaveClass(/\bshowing\b/);
     return toast;
 }
 

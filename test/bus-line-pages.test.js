@@ -208,6 +208,24 @@ test('a line timed by the August feed says so; one with no times, or going round
     assert.deepEqual(view.directions.map(d => d.shown), [true]);
 });
 
+// A deploy's page code can come before the build that makes the file in its
+// shape (3 Dec 2026: every line page 500 until it did), or a build may keep
+// the old file when the new one fails its checks
+test('a schedules file from before ways (schema 1) still draws the pages: the own route its only way, shared out by its stops', () => {
+    const old = { ...schedules, schema: 1, lines: schedules.lines.map(l => ({ ...l, directions: l.directions.map(d => Object.fromEntries(
+        ['weekday', 'saturday', 'sunday'].map(kind => [kind, d[kind].map(([start, ride]) => [start, ride])]))) })) };
+    const older = lineData(lines, stops, old, rail, trains, WEEKDAY);
+    const view = lineView(older, line('040'), 'en', s('en'));
+    assert.deepEqual(view.directions.map(d => d.stops.length), [38, 38], 'no night route to put ZAPPEIO in');
+    assert.equal(view.directions[0].hours, 'All day');
+    assert.match(String(view.directions[0].timetable.rows), /<li class="tt-row" data-hour="5">/);
+    assert.deepEqual(view.data.directions[0].ways.map(w => [w.route, w.stops.length, w.share[0], w.share.at(-1)]), [['3922', 38, 0, 1000]]);
+    assert.equal(view.data.directions[0].weekday.length, old.lines.find(l => l.line === '040').directions[0].weekday.length);
+    assert.ok(view.data.directions[0].weekday.every(trip => trip[2] === 0));
+    // A file in today's shape is read as it is
+    assert.equal(data.schedules.get('040'), schedules.lines.find(l => l.line === '040'));
+});
+
 // The pages' markup is checked with every page's in accessibility.test.js
 test('a line\'s page as a page of the site: its title and description by mode, and its breadcrumb for search engines', () => {
     const { renderPage } = renderPages(tools, loadConfig({ SITE_URL: 'https://wayhop.example' }));

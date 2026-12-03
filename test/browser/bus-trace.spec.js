@@ -61,6 +61,9 @@ test('a line: its stop at once and on the tiers, another picked at once, nothing
     const { asks, run } = await watchRequests(page);
     await page.goto('/buses/040');
     await expect(page.locator('#line-next .time-badge').first()).toBeVisible();
+    // With the location allowed, the nearest stop alone, not the line's first before it
+    await page.waitForFunction(() => window.__asks.length > 0);
+    expect((await asks()).map(a => a.code)).toEqual(['60856']);
     await run(1);
     const trace = await recorder(page, asks);
 
@@ -83,6 +86,19 @@ test('a line: its stop at once and on the tiers, another picked at once, nothing
     const before = await settled();
     await page.clock.runFor(4 * 60_000);
     expect(await settled()).toBe(before);
+});
+
+// Allowed, but no position comes: the line's first stop, once it's waited 5 s for one
+test.describe('a line, the location allowed but no position', () => {
+    test.use({ location: { permission: 'granted', answer: 'never' } });
+    test('its first stop asked for after 5 s, and nothing before', async ({ page }) => {
+        const { asks, run } = await watchRequests(page);
+        await page.goto('/buses/040');
+        await expect(page.locator('#line-next .time-badge').first()).toBeVisible();
+        expect(await asks()).toEqual([]);
+        await run(6);
+        expect((await asks()).map(a => [a.code, a.for])).toEqual([['10183', 'line']]);
+    });
 });
 
 const NEARBY = [
