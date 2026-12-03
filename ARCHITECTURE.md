@@ -436,8 +436,8 @@ version they started with, and it takes over once they're closed
   `/admin/usage` a row per day.
 
 These numbers set our load on OASA, and so do the ones for STASY and the
-bus network below; changes to any of them are agreed first
-([decision 83](docs/decisions/0083-other-ways-on-a-ride-only-sooner.md), which replaced 72, 63, 62, 60, 53, 50, 45, 38, 34, 26, 21 and 7, and [decision 81](docs/decisions/0081-home-is-near-you.md) for Home).
+bus network and schedules below; changes to any of them are agreed first
+([decision 83](docs/decisions/0083-other-ways-on-a-ride-only-sooner.md), which replaced 72, 63, 62, 60, 53, 50, 45, 38, 34, 26, 21 and 7, [decision 81](docs/decisions/0081-home-is-near-you.md) for Home, and [decision 86](docs/decisions/0086-bus-line-pages-from-oasa-schedules.md) for the schedules).
 
 Announcements ([server/info/announcements.js](server/info/announcements.js))
 are fetched from OASA's RSS and STASY's news page at most every 15 minutes,
@@ -570,7 +570,15 @@ when it's new or about weekly), and kept in `data/raw/oasa/`. A failed
 request is tried again up to 3 times (after 10, 30 and 60 s), and each failure
 is logged; each route's stops are saved as they arrive, so a fetch that still
 fails is picked up where it stopped by the next build, and meanwhile the last
-network is used. The suburban railway's timetable comes from railway.gov.gr,
+network is used. After it, `oasa-schedules.js` fetches OASA's bus schedules
+for the line pages ([decision 86](docs/decisions/0086-bus-line-pages-from-oasa-schedules.md)):
+each line code's day types and every trip's departure and planned arrival,
+a seventh of the 474 line codes a night, so each about weekly (about 270
+requests a night, one a second, with the same retries and saving as it goes),
+plus today's day type once a day. It asks directly, as the relays don't pass
+these calls. `build-schedules.js` makes `data/build/bus-schedules.json` from
+them: each line's trips by direction (bus-lines.json's) and kind of day,
+and the August feed's for a line OASA has none for yet. The suburban railway's timetable comes from railway.gov.gr,
 OSE's train site, as there's no open data for it
 ([decision 47](docs/decisions/0047-trip-suburban-cards.md)): `railway.js`
 fetches its schedule boards once an Athens day, yesterday's to 4 days ahead,

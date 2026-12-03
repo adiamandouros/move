@@ -22,6 +22,8 @@ import { REQUESTS_PER_SECOND } from './client.js';
 //   waits     the longest wait for a slot; minutes waiting over BUSY_WAITS_MS
 //   network   the nightly bus-network fetch's requests (it runs in the data
 //             build's own process, which records them in `networkFile`)
+//   schedules the nightly bus-schedule fetch's, the same way (`schedulesFile`,
+//             decision 86)
 //   horizon   per line, the most minutes ahead OASA predicted a bus, from
 //             fresh answers: how far ahead its predictions reach (for retries
 //             and scheduled times, items 37 and 13)
@@ -75,7 +77,7 @@ const HOUR_MS = 3_600_000;
  * @typedef {{ requests: Record<string, number>, routes: Record<string, RouteCounts>, dropped: Record<string, number>,
  *   paused: number, limited: number, answers: Record<string, number>, stops: number,
  *   peaks: { requests: number, stops: number, waitMs: number }, busyMinutes: Record<string, number>, dropMinutes: number,
- *   network: number | null, horizon: Record<string, number>, plans: SearchCounts, home: { answers: Record<string, number> },
+ *   network: number | null, schedules?: number | null, horizon: Record<string, number>, plans: SearchCounts, home: { answers: Record<string, number> },
  *   pages: { asked: Record<string, number>, served: Record<string, number> }, passes: number, trains: TrainCounts }} Summary
  * @typedef {Summary & { at: number, stopCodes: Set<string> }} Minute one minute's counts, and the stops asked for in it
  */
@@ -204,10 +206,11 @@ export function answerTime(ms, p) {
 
 /**
  * file: where the days are kept (none: in memory only, as in tests);
- * networkFile: the nightly fetch's record (server/data/oasa-network.js lastFetchFile)
- * @param {{ file?: string | null, networkFile?: string | null, now?: () => number, keepDays?: number, log?: (message: string) => void }} [options]
+ * networkFile, schedulesFile: the nightly fetches' records (server/data/oasa-network.js
+ * lastFetchFile, oasa-schedules.js lastSchedulesFile)
+ * @param {{ file?: string | null, networkFile?: string | null, schedulesFile?: string | null, now?: () => number, keepDays?: number, log?: (message: string) => void }} [options]
  */
-export function createUsage({ file = null, networkFile = null, now = Date.now, keepDays = KEEP_DAYS, log = console.warn } = {}) {
+export function createUsage({ file = null, networkFile = null, schedulesFile = null, now = Date.now, keepDays = KEEP_DAYS, log = console.warn } = {}) {
     const saved = load(file, log);
     /** @type {Record<string, Summary>} */
     const days = saved.days ?? {};
@@ -260,13 +263,14 @@ export function createUsage({ file = null, networkFile = null, now = Date.now, k
     }
 
     // Keep the days in `file`: once a minute (server/oasa/index.js), and the
-    // nightly fetch's requests under the day it ran
+    // nightly fetches' requests under the day they ran
     function save() {
         roll();
-        const fetch = networkFile && existsSync(networkFile) ? load(networkFile, log) : null;
-        if (fetch?.at && Number.isInteger(fetch.requests)) {
-            const date = athensDate(new Date(fetch.at));
-            if (days[date]) days[date].network = fetch.requests;
+        for (const [record, count] of /** @type {const} */ ([[networkFile, 'network'], [schedulesFile, 'schedules']])) {
+            const fetch = record && existsSync(record) ? load(record, log) : null;
+            if (!fetch?.at || !Number.isInteger(fetch.requests)) continue;
+            const day = days[athensDate(new Date(fetch.at))];
+            if (day) day[count] = fetch.requests;
         }
         // Today and the keepDays - 1 before it
         const oldest = athensDate(new Date(now() - (keepDays - 1) * 86_400_000));

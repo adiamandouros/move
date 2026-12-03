@@ -38,7 +38,7 @@ function setup({ busStops = 1500, curated = undefined } = {}) {
     const logs = [];
     const options = {
         dataDir, curatedDir: curatedDir(curated), overlayDir: join(dataDir, 'local'), fetch: portal.fetch, today: '20260805', log: m => logs.push(m),
-        oasa: oasa.request, railway: railway.fetch, now: () => clock.now, sleep: async () => {}, busTimetable,
+        oasa: oasa.request, oasaDirect: oasa.request, railway: railway.fetch, now: () => clock.now, sleep: async () => {}, busTimetable,
     };
     const build = (more = {}) => runBuild({ ...options, ...more });
     const served = name => JSON.parse(readFileSync(join(dataDir, 'build', name), 'utf8'));
@@ -69,7 +69,7 @@ function fakeStasy() {
 test('a first build publishes every file, which pass their checks', async () => {
     const { build, served, dataDir } = setup();
     const meta = await build();
-    assert.deepEqual(Object.fromEntries(Object.entries(meta.outputs).map(([k, o]) => [k, o.ok])), { 'rail.json': true, 'bus-stops.json': true, 'bus-lines.json': true, 'bus-rides.json': true, 'buses.json': true, 'trains.json': true });
+    assert.deepEqual(Object.fromEntries(Object.entries(meta.outputs).map(([k, o]) => [k, o.ok])), { 'rail.json': true, 'bus-stops.json': true, 'bus-lines.json': true, 'bus-rides.json': true, 'buses.json': true, 'bus-schedules.json': true, 'trains.json': true });
     assert.deepEqual(checkOutput('rail.json', served('rail.json')), []);
     // rail.json's nightly checks (rail-checks.js): without STASY's copy, nothing to compare
     assert.deepEqual(meta.outputs['rail.json'].checks, { problems: [], notes: [] });
@@ -84,6 +84,15 @@ test('a first build publishes every file, which pass their checks', async () => 
     assert.deepEqual(served('buses.json').routes.map(r => [r.line, r.code, r.runs]), [['Α10', '6052', [[60, 60]]]]);
     assert.deepEqual(meta.outputs['buses.json'].warnings, ['6 of OASA\'s routes have no times in the feed, so the search leaves them out']);
     assert.equal(served('bus-stops.json').stops.length, 1500);
+    // The line pages' times (decision 86): a seventh of OASA's 5 line codes
+    // the first night, the 040's, and today's day type by it; the Α10 by the
+    // feed meanwhile, and the 830 with none from either
+    assert.deepEqual(checkOutput('bus-schedules.json', served('bus-schedules.json')), []);
+    const schedules = served('bus-schedules.json');
+    assert.deepEqual(schedules.today, { date: '2026-08-05', day: 'weekday' });
+    assert.deepEqual(schedules.lines.map(l => [l.line, l.from, l.at, l.directions.map(d => [d.weekday.length, d.saturday.length, d.sunday.length])]),
+        [['040', 'oasa', '2026-08-05', [[41, 20, 0], [41, 20, 0]]], ['Α10', 'feed', '2026-08-06', [[1, 1, 1], [0, 0, 0]]]]);
+    assert.deepEqual(meta.outputs['bus-schedules.json'].warnings, ['1 lines timed by OASA\'s schedules, 1 by the August feed', '1 lines with no times, left out: 830']);
     // The suburban railway's trains, yesterday's to 4 days from now (decision 41)
     assert.deepEqual(checkOutput('trains.json', served('trains.json')), []);
     assert.deepEqual(Object.keys(served('trains.json').dates), ['2026-08-04', '2026-08-05', '2026-08-06', '2026-08-07', '2026-08-08', '2026-08-09']);

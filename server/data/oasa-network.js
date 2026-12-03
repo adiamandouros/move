@@ -40,7 +40,7 @@ import { readJson, writeFileAtomic } from '../files.js';
  * How far a fetch got, filled in as it goes (lastFetchFile)
  * @typedef {{ lines?: import('../../types/data.js').FetchProgress, stops?: import('../../types/data.js').FetchProgress, requests?: number }} Progress
  * One call to OASA's API (server/oasa/client.js), its answer parsed
- * @typedef {(act: string, p1: string) => Promise<unknown>} Request
+ * @typedef {(act: string, p1: import('../oasa/client.js').Params) => Promise<unknown>} Request
  */
 
 export const NETWORK_MAX_AGE_MS = 20 * 3_600_000;
@@ -60,10 +60,44 @@ const realSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 /** @param {unknown} value */
 const text = value => String(value ?? '').replace(/\s+/g, ' ').trim();
 /** @param {unknown} body @param {string} what @returns {Record<string, unknown>[]} */
-const list = (body, what) => {
+export const list = (body, what) => {
     if (!Array.isArray(body)) throw new Error(`OASA answered ${JSON.stringify(body)?.slice(0, 80)} for ${what}`);
     return body;
 };
+
+/**
+ * Asking OASA as the nightly fetches do: one request at a time, PACE_MS
+ * apart, each tried again after each of RETRY_WAITS_MS, except one we got
+ * wrong (HTTP 4xx). `read` turns an answer into what's wanted, or throws,
+ * which counts as a failure too. Each request is counted in
+ * progress.requests as it goes.
+ * @param {{ request: Request, sleep: (ms: number) => Promise<void>, log: (message: string) => void, progress: { requests?: number } }} options
+ */
+export function asker({ request, sleep, log, progress }) {
+    let requests = 0;
+    /**
+     * @template T
+     * @param {string} act @param {import('../oasa/client.js').Params} p1 @param {string} what @param {(body: unknown) => T} read
+     * @returns {Promise<T>}
+     */
+    const ask = async (act, p1, what, read) => {
+        const asked = typeof p1 === 'string' ? p1 : Object.values(p1).join(' ');
+        for (let tries = 1; ; tries++) {
+            if (requests++) await sleep(PACE_MS);
+            progress.requests = requests;
+            try {
+                return read(await request(act, p1));
+            } catch (err) {
+                const wait = RETRY_WAITS_MS[tries - 1];
+                const final = wait === undefined || /^HTTP 4\d\d\b/.test(messageOf(err));
+                log(`[data] OASA ${act}${asked ? ` ${asked}` : ''} (${what}) failed: ${messageOf(err)}${final ? '' : ` — trying again in ${wait / 1000} s`}`);
+                if (final) throw new Error(`${what}: ${messageOf(err)}${tries > 1 ? ` (${tries} tries)` : ''}`, { cause: err });
+                await sleep(wait);
+            }
+        }
+    };
+    return { ask, requests: () => requests };
+}
 
 /**
  * Fetch the network, reusing `previous` route stops that are fresh enough.
@@ -77,26 +111,10 @@ const list = (body, what) => {
  * @returns {Promise<{ network: Network, requests: number }>}
  */
 export async function fetchNetwork({ request, previous = null, now = Date.now, sleep = realSleep, log = console.log, saved = () => {}, progress = {} }) {
-    let requests = 0;
-    // One request → its list. `none`: OASA's null is an empty list. Tried
-    // again after each of RETRY_WAITS_MS; a request we got wrong (HTTP 4xx) isn't.
+    const asking = asker({ request, sleep, log, progress });
+    // One request → its list. `none`: OASA's null is an empty list.
     /** @param {string} act @param {string} p1 @param {string} what @param {{ none?: boolean }} [options] */
-    const ask = async (act, p1, what, { none = false } = {}) => {
-        for (let tries = 1; ; tries++) {
-            if (requests++) await sleep(PACE_MS);
-            progress.requests = requests;
-            try {
-                const body = await request(act, p1);
-                return list(none ? body ?? [] : body, what);
-            } catch (err) {
-                const wait = RETRY_WAITS_MS[tries - 1];
-                const final = wait === undefined || /^HTTP 4\d\d\b/.test(messageOf(err));
-                log(`[data] OASA ${act}${p1 ? ` ${p1}` : ''} (${what}) failed: ${messageOf(err)}${final ? '' : ` — trying again in ${wait / 1000} s`}`);
-                if (final) throw new Error(`${what}: ${messageOf(err)}${tries > 1 ? ` (${tries} tries)` : ''}`, { cause: err });
-                await sleep(wait);
-            }
-        }
-    };
+    const ask = (act, p1, what, { none = false } = {}) => asking.ask(act, p1, what, body => list(none ? body ?? [] : body, what));
 
     const lines = (await ask('webGetLines', '', 'the lines')).map(l => ({
         code: text(l.LineCode), line: text(l.LineID), name: { el: text(l.LineDescr), en: text(l.LineDescrEng) },
@@ -141,24 +159,29 @@ export async function fetchNetwork({ request, previous = null, now = Date.now, s
         progress.stops.done++;
     }
 
-    return { network: { fetched: new Date(now()).toISOString(), lines, routes, stops }, requests };
+    return { network: { fetched: new Date(now()).toISOString(), lines, routes, stops }, requests: asking.requests() };
 }
 
-// The route stops saved by a fetch that didn't finish: { code: entry }. A
-// line cut short (the process stopped mid-write) is skipped.
-/** @param {string} file @returns {Record<string, RouteStops>} */
-function readProgress(file) {
+// What a fetch that didn't finish saved as it went, a line each: { code: entry },
+// the entries `whole` takes. A line cut short (the process stopped mid-write)
+// is skipped.
+/**
+ * @template T
+ * @param {string} file @param {(entry: Record<string, unknown>) => boolean} whole
+ * @returns {Record<string, T>}
+ */
+export function readProgress(file, whole) {
     let lines;
     try { lines = readFileSync(file, 'utf8').split('\n'); } catch { return {}; }
-    /** @type {Record<string, RouteStops>} */
-    const stops = {};
+    /** @type {Record<string, T>} */
+    const saved = {};
     for (const line of lines) {
         try {
             const { code, ...entry } = JSON.parse(line);
-            if (code && Array.isArray(entry.stops)) stops[code] = entry;
+            if (code && whole(entry)) saved[code] = /** @type {T} */ (entry);
         } catch { /* empty or cut short */ }
     }
-    return stops;
+    return saved;
 }
 
 /**
@@ -180,7 +203,8 @@ export async function liveNetwork({ rawDir, request, offline = false, now = Date
     if (fresh || offline || !request) return previous ? { network: previous } : { network: null, error: 'not fetched yet' };
     const started = now();
     // What the last fetch got before it stopped counts as kept, being newer
-    const savedStops = readProgress(progressFile);
+    /** @type {Record<string, RouteStops>} */
+    const savedStops = readProgress(progressFile, entry => Array.isArray(entry.stops));
     const resumed = Object.keys(savedStops).length;
     if (resumed) log(`[data] Fetching the bus network from OASA, with ${resumed} route(s) saved by the last try`);
     const kept = { ...previous, stops: { ...previous?.stops, ...savedStops } };

@@ -230,6 +230,20 @@ test('the test asks for one central stop', async () => {
     assert.deepEqual(urls, ['https://telematics.oasa.gr/api/?act=getStopArrivals&p1=10361']);
 });
 
+test('a call can carry parameters of other names, as the schedules need', async () => {
+    const c = clock();
+    const urls = [];
+    const client = createOasaClient({ fetch: async url => { urls.push(url); return { ok: true, text: async () => '{"go":[]}' }; }, now: c.now, sleep: c.sleep, log: quiet });
+    assert.deepEqual(await client.request('getSchedLines', { p1: '107', p2: '54', p3: '938' }), { go: [] });
+    await client.request('getDailySchedule', { line_code: '938' });
+    await client.request('webGetLines', '');
+    assert.deepEqual(urls, [
+        'https://telematics.oasa.gr/api/?act=getSchedLines&p1=107&p2=54&p3=938',
+        'https://telematics.oasa.gr/api/?act=getDailySchedule&line_code=938',
+        'https://telematics.oasa.gr/api/?act=webGetLines&p1=',
+    ]);
+});
+
 test('a working route that fails a request falls through to the next one', async () => {
     const c = clock();
     let up = true;

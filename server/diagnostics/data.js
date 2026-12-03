@@ -1,5 +1,5 @@
 // The data the site is built from: the last build, the timetable's end, the
-// bus network from OASA, STASY's first and last trains and airport
+// bus network and schedules from OASA, STASY's first and last trains and airport
 // timetable, the nightly checks of the timetable against STASY's, and the
 // suburban railway's boards from railway.gov.gr.
 
@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { lastRun } from '../data/build-log.js';
 import { lastFetchFile } from '../data/oasa-network.js';
+import { lastSchedulesFile } from '../data/oasa-schedules.js';
 import { AIRPORT_CHECK_MAX_AGE_MS, airportCheckFile } from '../data/airport-check.js';
 import { STASY_MAX_AGE_MS, stasyFetchFile } from '../data/stasy.js';
 import { AIRPORT_STALE_DAYS, BUILD_MAX_AGE_MS, dataStatus, STASY_STALE_DAYS, TIMETABLE_WARN_DAYS } from '../data/status.js';
@@ -44,6 +45,7 @@ export function dataChecks(dataDir, now) {
         }
     }
     out.push(...networkCheck(dataDir));
+    out.push(...schedulesCheck(dataDir));
     out.push(stasyCheck(dataDir, meta, status.stasy));
     out.push(...airportCheck(dataDir, meta, status.airport));
     out.push(...railChecks(meta));
@@ -100,6 +102,23 @@ function railwayCheck(railway) {
             'The next try is with the first build of tomorrow (Athens time).')];
     }
     return [check('Data', 'Suburban railway', 'ok', `${when ? `Fetched ${when}` : 'Kept'}: ${kept}`)];
+}
+
+// The last fetch of the bus schedules from OASA (server/data/oasa-schedules.js,
+// a seventh of the line codes a night): when it stopped short, how far it got
+/** @param {string} dataDir @returns {Check[]} */
+function schedulesCheck(dataDir) {
+    /** @type {{ at: string, ok: boolean, seconds: number, error?: string, codes?: { done: number, total: number }, requests?: number } | null} */
+    const last = readJson(lastSchedulesFile(join(dataDir, 'raw')));
+    if (!last) return [];
+    const when = `${last.at.slice(0, 16).replace('T', ' ')} UTC`;
+    const took = `${Math.max(1, Math.round(last.seconds / 60))} min`;
+    const { done = 0, total = 0 } = last.codes ?? {};
+    if (last.ok) return [check('Data', 'Bus schedules from OASA', 'ok', `Fetched ${when} in ${took}: ${total} line codes' schedules, ${last.requests ?? 0} requests (the rest were less than a week old)`)];
+    return [check('Data', 'Bus schedules from OASA', 'warn',
+        `The fetch at ${when} stopped after ${took}, with ${done} of ${total} line codes' schedules: ${last.error}. They're saved: the next build asks only for the rest. Meanwhile the kept schedules are used, and the August feed's for a line with none.`,
+        'Wait for the 04:30 build, or restart the app (cPanel → Setup Node.js App) to try again now. The app log\'s "[data] OASA" lines say which request failed and why.',
+        last.codes ? { done, total, label: 'Line codes\' schedules fetched' } : undefined)];
 }
 
 // The last fetch of the bus network from OASA (server/data/oasa-network.js):

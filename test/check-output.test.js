@@ -120,3 +120,36 @@ test('a file with under 80% of the last good one\'s stations or stops is held ba
     fewer.lines = fewer.lines.slice(0, 1);
     assert.match(shrinkage('bus-lines.json', fewer, lines())[0], /bus-lines\.json has 1 lines, the last good build had 2/);
 });
+
+test('bus-schedules.json: each line once, its days\' trips [start, ride] in minutes by start', () => {
+    const good = () => ({
+        schema: 1, today: { date: '2026-12-03', day: 'weekday' },
+        lines: [{ line: '040', mode: 'bus', from: 'oasa', at: '2026-12-03', directions: [
+            { weekday: [[290, 45], [300, 45], [1470, 45]], saturday: [], sunday: [[300, 40]] },
+            { weekday: [[310, 45]], saturday: [], sunday: [] },
+        ] }, { line: '2', mode: 'trolley', from: 'feed', at: '2026-08-06', directions: [{ weekday: [[360, 30]], saturday: [], sunday: [] }] }],
+    });
+    assert.deepEqual(checkOutput('bus-schedules.json', good()), []);
+    assert.deepEqual(checkOutput('bus-schedules.json', { ...good(), today: null }), []);
+    /** @type {[string, (d: ReturnType<typeof good>) => void, RegExp][]} */
+    const broken = [
+        ['no schema', d => { delete d.schema; }, /no schema number/],
+        ['today wrong', d => { d.today.day = 'friday'; }, /today must be null or \{ date, day \}/],
+        ['no lines', d => { d.lines = []; }, /no lines/],
+        ['a line twice', d => { d.lines[1].line = '040'; }, /line "040": needs its number, once/],
+        ['an unknown source', d => { d.lines[0].from = 'guess'; }, /line "040": needs its mode, where its times are from, and when/],
+        ['three directions', d => { d.lines[0].directions.push(d.lines[0].directions[0]); }, /needs one or two directions/],
+        ['a day missing', d => { delete d.lines[0].directions[1].sunday; }, /direction 1: sunday must be trips/],
+        ['out of order', d => { d.lines[0].directions[0].weekday.reverse(); }, /direction 0: weekday must be trips/],
+        ['seconds, not minutes', d => { d.lines[0].directions[0].sunday[0] = [18_000, 2_400]; }, /direction 0: sunday must be trips/],
+        ['a ride of nothing', d => { d.lines[1].directions[0].weekday[0][1] = 0; }, /line "2", direction 0: weekday must be trips/],
+    ];
+    for (const [what, breakIt, problem] of broken) {
+        const d = good();
+        breakIt(d);
+        assert.match(checkOutput('bus-schedules.json', d).join('\n'), problem, what);
+    }
+    const fewer = good();
+    fewer.lines = fewer.lines.slice(0, 1);
+    assert.deepEqual(shrinkage('bus-schedules.json', fewer, good()).length, 1);
+});
