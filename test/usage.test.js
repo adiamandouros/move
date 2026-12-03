@@ -228,7 +228,7 @@ test('the usage page: a day per row, newest first, and each route\'s answers per
     assert.deepEqual(view.asked[1], {
         date: '2026-10-30', requests: 2, firstLooks: 1, refreshes: 1, routeNames: 0, routeTests: 0, network: '–', schedules: '–',
         fromCache: '67%', stops: 2, mostAtOnce: 2, longestWait: '2.4 s', busyMinutes: '1 / 0', dropped: '1 (in 1 min)', paused: 0, limited: 0,
-        planSearches: 0, planAsked: 0, planPerSearch: '–', planMoved: 0, planRide: 0, planOther: 0, planTake: 0, homeAsked: 0, homeCached: '–', collector: 0, collectorSkipped: 0, passes: 0,
+        planSearches: 0, planAsked: 0, planPerSearch: '–', planMoved: 0, planRide: 0, planOther: 0, planTake: 0, homeAsked: 0, homeCached: '–', lineAsked: 0, lineCached: '–', collector: 0, collectorSkipped: 0, passes: 0,
     });
     assert.deepEqual(view.answered, [
         { date: '2026-10-31', route: 'home relay', ok: 0, failed: 1, half: 'over 8 s', most: 'over 8 s', downMinutes: 1 },
@@ -422,4 +422,17 @@ test('Home\'s "Near you" stop answers are counted apart, by where they came from
     const view = usageView(usage.days());
     assert.deepEqual(view.asked.map(d => [d.homeAsked, d.homeCached]), [[2, '50%'], ['–', '–']]);
     assert.match(view_(view), /<th scope="col">Home stops asked of OASA<\/th>/);
+});
+
+test('a bus line\'s page\'s stop answers are counted apart, by where they came from (decision 86); a day from before has none', () => {
+    const c = clock(Date.parse('2026-12-04T10:00:00Z'));
+    const file = tempFile();
+    const today = createUsage({ now: c.now }).status().today;
+    writeFileSync(file, JSON.stringify({ days: { '2026-12-03': { ...today, line: undefined } } }));
+    const usage = createUsage({ file, now: c.now });
+    for (const source of ['oasa', 'cache', 'cache', 'cache', 'none']) usage.lineAnswer(source);
+    assert.deepEqual(usage.status().hour.line, { answers: { oasa: 1, cache: 3, old: 0, none: 1 } });
+    const view = usageView(usage.days());
+    assert.deepEqual(view.asked.map(d => [d.lineAsked, d.lineCached]), [[1, '60%'], ['–', '–']]);
+    assert.match(view_(view), /<th scope="col">Line page stops asked of OASA<\/th>/);
 });

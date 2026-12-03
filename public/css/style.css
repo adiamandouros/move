@@ -960,21 +960,6 @@ body {
     white-space: nowrap;
 }
 
-/* On a line: the stop nearest to you */
-.stop-nearest-note:empty {
-    display: none;
-}
-
-.stop-nearest-note {
-    font-size: var(--wh-fs-sm);
-    font-weight: 600;
-    color: var(--bs-primary-text-emphasis);
-}
-
-.stop-nearest .stop-header {
-    border-left: 4px solid var(--bs-primary);
-}
-
 /* The next bus, across the row */
 .stop-next-bus {
     display: flex;
@@ -3126,28 +3111,15 @@ body {
     padding-bottom: 0;
 }
 
-/* A line's page: the line and its directions, pinned at the top while
-   the stops scroll under it (unless it would fill too much of the screen) */
+/* A line's page: the line and its directions at the top (design G pins nothing) */
 .line-bar {
-    position: sticky;
-    top: 0;
-    /* Over the stops, focused ones too (Bootstrap lifts those to 3) */
-    z-index: 5;
-    padding: 0 var(--wh-space-4) var(--wh-space-2);
-    background-color: var(--bs-body-bg);
-    border-bottom: 1px solid var(--wh-divider);
+    padding: 0 var(--wh-space-4);
 }
 
-.line-bar.line-bar-unpinned {
-    position: static;
-}
-
-/* The stops and the results scroll clear of the line's bar and the docked
-   buttons when the keyboard moves to them (WCAG 2.4.11); main.js sets how
-   tall those are. On them, not on the page: the bars' own buttons would
-   make the page jump */
+/* The stops and the results scroll clear of the docked buttons when the
+   keyboard moves to them (WCAG 2.4.11); main.js sets how tall those are.
+   On them, not on the page: the bars' own buttons would make the page jump */
 .nearby-buses-view :is(.accordion, .search-list) * {
-    scroll-margin-top: var(--pinned-top, 0);
     scroll-margin-bottom: var(--docked-bottom, 0);
 }
 
@@ -3286,33 +3258,364 @@ body {
     color: var(--bs-secondary-color);
 }
 
-/* Its stops as words, before the script shows them live (and the other
-   direction's, found in page): a list row each, the stations near it after */
+/* The stop: a field as the Trip page's From, alone in its block, Nearest at its right */
+.line-stop-part {
+    margin: var(--wh-space-4) var(--wh-space-4) 0;
+}
+
+.line-stop-pick {
+    grid-template-columns: minmax(0, 1fr);
+    margin-bottom: var(--wh-space-2);
+}
+
+/* Under the field: the stop's tags and how far it is */
+.line-stop-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wh-space-1) var(--wh-space-2);
+    margin: 0;
+    padding: 0 var(--wh-space-3);
+    font-size: var(--wh-fs-sm);
+    color: var(--bs-secondary-color);
+}
+
+.line-stop-status:not(:empty) {
+    padding-bottom: var(--wh-space-2);
+}
+
+/* A word about a stop (nearest you, only some buses): a quiet pill */
+.line-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 var(--wh-space-2);
+    border: 1px solid var(--wh-control-edge);
+    border-radius: var(--wh-radius-round);
+    font-size: var(--wh-fs-sm);
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--bs-body-color);
+}
+
+/* The direction's stops in order, a rail down them as the Trip page's
+   timeline: how far in, the rail and its dot, the stop and the stations
+   near it. A stop only some buses call at has a smaller, dashed dot */
 .line-stops {
+    max-height: min(27rem, 60vh);
+    padding: var(--wh-space-1) 0;
+}
+
+/* Closed, the list is hidden until found (find in page opens it): no box
+   shown, and nothing to scroll */
+.line-stops[hidden="until-found"] {
+    overflow: hidden;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+}
+
+.line-option {
+    display: grid;
+    grid-template-columns: 2.75em 1.5rem minmax(0, 1fr);
+    min-height: 2.75rem;
+    cursor: pointer;
+    color: var(--bs-body-color);
+}
+
+.line-option:hover,
+.line-option:focus {
+    background-color: var(--bs-secondary-bg);
+    outline: none;
+}
+
+.line-option:focus-visible {
+    box-shadow: inset var(--focus-ring);
+}
+
+.line-option-in {
+    padding: 0.625rem var(--wh-space-1) 0 0;
+    text-align: right;
+    font-size: var(--wh-fs-xs);
+    color: var(--bs-secondary-color);
+    font-variant-numeric: tabular-nums;
+}
+
+.line-option-dot {
+    position: relative;
+}
+
+.line-option-dot::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 0.375rem;
+    transform: translateX(-50%);
+    background-color: var(--bs-secondary-color);
+}
+
+.line-option:first-child .line-option-dot::before {
+    top: 1.2rem;
+}
+
+.line-option:last-child .line-option-dot::before {
+    bottom: calc(100% - 1.2rem);
+}
+
+/* Searching, the stops listed aren't one after the other: no rail */
+.line-stops.line-stops-found .line-option-dot::before {
+    display: none;
+}
+
+.line-option-dot::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 0.75rem;
+    width: 0.875rem;
+    height: 0.875rem;
+    transform: translateX(-50%);
+    border: 3px solid var(--bs-secondary-color);
+    border-radius: var(--wh-radius-round);
+    background-color: var(--bs-tertiary-bg);
+}
+
+.line-option-side .line-option-dot::after {
+    top: 0.875rem;
+    width: 0.625rem;
+    height: 0.625rem;
+    border-width: 2px;
+    border-style: dashed;
+}
+
+.line-option[aria-selected="true"] .line-option-dot::after {
+    border-style: solid;
+    border-color: var(--bs-primary);
+    background-color: var(--bs-primary);
+}
+
+.line-option-body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--wh-space-1);
+    min-width: 0;
+    padding: 0.5rem var(--wh-space-3) 0.5rem var(--wh-space-2);
+}
+
+.line-option-name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.line-option[aria-selected="true"] .line-option-name {
+    color: var(--bs-primary);
+}
+
+.line-option-stations {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wh-space-1);
+}
+
+/* Under the field: the stations near the stop, each a link */
+.line-stop-stations {
+    margin-bottom: var(--wh-space-2);
+}
+
+.line-stop-stations:empty {
+    display: none;
+}
+
+/* Its next buses: OASA's live times or the timetable's */
+.line-next {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wh-space-2);
+    margin: var(--wh-space-1) 0 0;
+    font-size: var(--wh-fs-sm);
+}
+
+.line-next[hidden] {
+    display: none;
+}
+
+.line-next-label {
+    color: var(--bs-secondary-color);
+}
+
+.line-next-badges {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--wh-space-2);
+}
+
+/* Each badge's holder, as tall as its badge */
+.line-next-badges > span {
+    display: inline-flex;
+}
+
+/* Its buses by the hour, the day's buttons above, in a window of about nine hours */
+.line-times {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wh-space-2);
+    margin: var(--wh-space-4) var(--wh-space-4) 0;
+}
+
+.line-times-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wh-space-2);
+    min-height: 2.25rem;
+}
+
+.line-times-heading {
+    margin: 0;
+    font-size: var(--wh-fs-lg);
+    font-weight: 700;
+}
+
+.line-times-now {
+    min-height: 2.75rem;
+    padding: 0;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.line-days {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wh-space-2);
+}
+
+.line-day {
+    min-height: 2.75rem;
+    padding: 0 var(--wh-space-4);
+    border: 1px solid var(--wh-control-edge);
+    border-radius: var(--wh-radius-round);
+    background: none;
+    color: var(--bs-body-color);
+    font-size: var(--wh-fs-sm);
+    font-weight: 600;
+}
+
+.line-day:hover {
+    background-color: var(--bs-secondary-bg);
+}
+
+.line-day:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+/* Picked: the directions' look, its words in the darker blue text takes at this size */
+.line-day[aria-pressed="true"] {
+    color: var(--bs-primary-text-emphasis);
+    background-color: rgba(var(--bs-primary-rgb), 0.1);
+    border-color: var(--bs-primary);
+}
+
+.tt-frame {
+    position: relative;
+    max-height: 22.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--wh-space-1);
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--wh-radius-sm);
+}
+
+.tt-frame:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+.tt-rows {
     list-style: none;
     margin: 0;
     padding: 0;
 }
 
-.line-stop {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--wh-space-1) var(--wh-space-2);
-    min-height: 2.75rem;
-    padding: var(--wh-space-2) var(--wh-space-4);
+.tt-row {
+    display: grid;
+    grid-template-columns: 2.25em minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--wh-space-2);
+    min-height: 2.375rem;
+    padding: 0.375rem var(--wh-space-2);
     border-bottom: 1px solid var(--wh-divider);
 }
 
-.line-stop-name {
-    font-weight: 600;
+.tt-row.tt-now {
+    background-color: var(--bs-secondary-bg);
+    border-radius: var(--wh-radius-sm);
+    border-bottom-color: transparent;
 }
 
-.line-stop-code {
-    font-size: var(--wh-fs-xs);
-    font-weight: 400;
-    color: var(--bs-secondary-color);
+.tt-hour {
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
+}
+
+.tt-mins {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wh-space-1) 0.875rem;
+    font-size: var(--wh-fs-md);
+    font-variant-numeric: tabular-nums;
+}
+
+.tt-gone {
+    color: var(--bs-secondary-color);
+}
+
+.tt-next {
+    margin: -1px -0.375rem;
+    padding: 0 0.3125rem;
+    border: 1px solid var(--wh-control-edge);
+    border-radius: var(--wh-radius-sm);
+    font-weight: 700;
+}
+
+.tt-about,
+.tt-mark {
+    color: var(--bs-secondary-color);
+}
+
+.tt-mark {
+    margin-left: 1px;
+    font-size: var(--wh-fs-sm);
+}
+
+.tt-now-tag {
+    font-size: var(--wh-fs-xs);
+    font-weight: 700;
+    color: var(--bs-secondary-color);
+}
+
+.tt-empty,
+.tt-note,
+.tt-notes {
+    margin: 0;
+    font-size: var(--wh-fs-sm);
+    color: var(--bs-secondary-color);
+}
+
+.tt-empty {
+    padding: var(--wh-space-2);
+}
+
+.tt-notes {
+    list-style: none;
+    padding: 0;
+}
+
+.tt-notes:empty {
+    display: none;
 }
 
 /* A station near a stop, or on the whole line: its lines' pills and name, a link to its page */

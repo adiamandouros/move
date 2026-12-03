@@ -29,8 +29,8 @@ export const READY = {
     '/info': '#sec-announcements li',
     '/subway?from=kifisia&to=airport': '.result-card',
     '/buses?stop=10341': '.stop-item .arrival-row',
-    '/buses/040': '.stop-item .stop-toggle',
-    '/buses/x95?dir=1': '.stop-item .stop-toggle',
+    '/buses/040': '#line-next .time-badge',
+    '/buses/x95?dir=1': '#line-next .time-badge',
 };
 
 export const greek = path => path === '/' ? '/el' : `/el${path}`;

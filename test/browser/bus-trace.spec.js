@@ -51,20 +51,38 @@ test('the stops nearby: more stops, refreshes for 2 minutes, a scroll, a stop op
     expect(await trace()).toEqual(NEARBY);
 });
 
-test('a line: nothing until a stop is opened, then that stop every 30 s', async ({ page }) => {
+// A line's page (decision 86, agreed 3 December 2026 as Home's numbers): its
+// stop when picked, then on the Buses page's tiers by its next bus, each
+// said &for=line; another stop picked is asked for at once; nothing once
+// the page has gone untouched for 10 minutes
+test('a line: its stop at once and on the tiers, another picked at once, nothing after 10 minutes untouched', async ({ page }) => {
+    // 140 seconds a second at a time, then 14 minutes: longer than most on a busy machine
+    test.slow();
     const { asks, run } = await watchRequests(page);
     await page.goto('/buses/040');
-    await expect(page.locator('.stop-item').first()).toBeVisible();
+    await expect(page.locator('#line-next .time-badge').first()).toBeVisible();
     await run(1);
     const trace = await recorder(page, asks);
 
-    await run(10);
-    const nearest = page.locator('.stop-item.stop-nearest');
-    await nearest.locator('.stop-toggle').click();
-    await askedFor(page, [await nearest.getAttribute('data-stop')]);
-    await run(65);
-
+    // (picked once the clock goes a second at a time, so each refresh falls in the same second every run)
+    await page.getByRole('combobox', { name: 'Stop' }).click();
+    await page.getByRole('option', { name: /PANTEIOS/ }).click();
+    await page.waitForFunction(() => window.__asks.some(a => a.code === '60810'));
+    await run(70);
+    await page.locator('#line-nearest').click();
+    await page.waitForFunction(() => window.__asks.filter(a => a.code === '60856').length > 1);
+    await run(70);
     expect(await trace()).toEqual(LINE);
+    expect(new Set((await asks()).map(a => a.for))).toEqual(new Set(['line']));
+    // Untouched for 10 minutes: no more
+    const settled = async () => {
+        await page.waitForFunction(() => window.__pending === 0);
+        return (await asks()).length;
+    };
+    await page.clock.runFor(10 * 60_000);
+    const before = await settled();
+    await page.clock.runFor(4 * 60_000);
+    expect(await settled()).toBe(before);
 });
 
 const NEARBY = [
@@ -87,4 +105,6 @@ const NEARBY = [
     [222, '60998'],
     [226, '10341'],
 ];
-const LINE = [[10, '10341'], [42, '10341'], [74, '10341']];
+// PANTEIOS picked, asked at once, then every 32 s (its next bus within 10');
+// Nearest again at 70 s: MAKRYGIANNH asked at once, then at 62 s (within 20')
+const LINE = [[0, '60810'], [32, '60810'], [64, '60810'], [70, '60856'], [132, '60856']];

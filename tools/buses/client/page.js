@@ -20,7 +20,7 @@ export const RESULTS_SIZE = 20;
 /** @typedef {'denied' | 'unavailable' | 'slow' | 'unsupported'} Problem */
 /**
  * What the page shows (readView; a line's page, line.js)
- * @typedef {{ kind: 'nearby' } | { kind: 'stop', code: string } | { kind: 'line', line: string, direction: number }} View
+ * @typedef {{ kind: 'nearby' } | { kind: 'stop', code: string }} View
  */
 
 // One of the page's own elements, in the template of both the Buses page
@@ -85,28 +85,21 @@ export const state = {
     drawn: 0,
 };
 
-// ── Pinned and docked bars ──────────────────────────────────────────────────
+// ── Docked bars ─────────────────────────────────────────────────────────────
 
-// A line's bar (on its page) is pinned at the top while its stops scroll,
-// and the Buses page's buttons (more stops, hide the empty ones, more
-// results) are docked at the bottom: whatever the keyboard moves to scrolls
-// clear of both (WCAG 2.4.11). A line bar taller than a third of the screen
-// (long names at large text sizes) isn't pinned, so the stops keep room.
+// The Buses page's buttons (more stops, hide the empty ones, more results)
+// are docked at the bottom: whatever the keyboard moves to scrolls clear of
+// them (WCAG 2.4.11)
 function fitBars() {
-    const content = $('app-content');
-    const bar = document.getElementById('line-bar');
-    const tall = bar ? bar.offsetHeight > content.clientHeight / 3 : false;
-    bar?.classList.toggle('line-bar-unpinned', tall);
-    content.style.setProperty('--pinned-top', `${!bar || bar.hidden || tall ? 0 : bar.offsetHeight}px`);
     const docked = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.nearby-buses-view .filter-bar'))].find(el => el.getClientRects().length);
-    content.style.setProperty('--docked-bottom', `${docked?.offsetHeight ?? 0}px`);
+    $('app-content').style.setProperty('--docked-bottom', `${docked?.offsetHeight ?? 0}px`);
 }
 
 export function pinBars() {
     // Measured on the next frame: the observer would be set off again inside
     // its own callback (WebKit reports that as an error)
     const observer = new ResizeObserver(() => requestAnimationFrame(fitBars));
-    for (const id of ['app-content', 'line-bar', 'bus-actions', 'search-results']) {
+    for (const id of ['app-content', 'bus-actions', 'search-results']) {
         const el = document.getElementById(id);
         if (el) observer.observe(el);
     }
@@ -147,7 +140,7 @@ function drawStop(item, code, fresh) {
     markChanges(item, before, fresh);
 }
 
-// On a stop or a line, a stop that isn't opened isn't asked for: no answer is on its way
+// On a stop's view, a stop that isn't opened isn't asked for: no answer is on its way
 const waiting = (/** @type {string} */ code) => state.view.kind === 'nearby' || isOpen(code);
 
 // Each stop drawn again: a minute counted down rolls its badges up (decision 82)

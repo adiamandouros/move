@@ -127,11 +127,12 @@ for (const [url, heading, example] of [
         ]);
         expect(bottom).toBeLessThanOrEqual(first);
 
-        for (const view of ['/040', '?stop=10341']) {
-            await page.goto(url + view);
-            await expect(page.locator('.stop-item').first()).toBeVisible();
-            await expect(nearby).toBeHidden();
-        }
+        await page.goto(`${url}?stop=10341`);
+        await expect(page.locator('.stop-item').first()).toBeVisible();
+        await expect(nearby).toBeHidden();
+        await page.goto(`${url}/040`);
+        await expect(page.locator('.line-heading')).toBeVisible();
+        await expect(nearby).toHaveCount(0);
     });
 }
 
@@ -150,7 +151,7 @@ test('no trip finder: no "Where to?", and an old ?trip link shows the stops near
 // After 10 minutes nobody touched the page, it stops asking for times and
 // says so, between the search and the stops, as much space above as below;
 // a tap brings the times back
-for (const url of ['/el/buses', '/el/buses/040']) {
+for (const url of ['/el/buses']) {
     test(`${url}: the pause notice, evenly spaced, and a tap to resume`, async ({ page }) => {
         await page.goto(url);
         await expect(page.locator('.stop-item').first()).toBeVisible();

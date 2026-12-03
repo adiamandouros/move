@@ -87,14 +87,24 @@ decisions after it set stays, and:
   60 seconds, and one still failing stops the night's fetch. The next night
   picks up where it stopped.
 - **One request a day** for today's day type.
+- **A line page's stop, as Home's** ([81](0081-home-is-near-you.md), the
+  numbers agreed for the line page on 3 December 2026): the page always has
+  a stop picked (the nearest, one picked, or the line's first), and its live
+  times are asked for when it's picked, then on the Buses page's tiers (32 s
+  when its next bus is within 10 minutes, 62 s within 20, 122 s otherwise),
+  one stop at a time, only while the page is in sight and was touched in the
+  past 10 minutes. At most about two requests a minute for an open page,
+  each stop shared with everyone by the server's 30-second cache. Its
+  requests say `&for=line`, counted apart on /admin/usage.
 
 So the night's requests go from about 580 (the network, about 10 minutes)
 to about 850 (about 15 minutes).
 
 ## What follows
 
-- Visitors' requests ask OASA for nothing new: the line page's live times
-  are the Buses page's, at its numbers.
+- A line page asks for its stop's live times without a tap (above); a
+  page opened from a search and left alone asks for one stop, then at most
+  every 32 seconds for 10 minutes.
 - The schedules are asked for directly. The relays don't pass these calls
   ([27](0027-oasa-direct-first.md)); while direct access fails, the night's
   fetch stops and the kept schedules are used.
@@ -122,3 +132,5 @@ to about 850 (about 15 minutes).
 - The trip search should take OASA's schedules too.
 - A season's change shows lines on the wrong schedule for too long.
 - OASA publishes limits of its own, or answers the schedule calls slowly.
+- /admin/usage shows the line pages' stops asked of OASA growing beyond the
+  Buses page's: the tiers or the idle pause may need to be stricter for them.
