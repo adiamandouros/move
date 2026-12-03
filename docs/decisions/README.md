@@ -97,3 +97,4 @@ decisions, or makes one of the same weight, comes with its page.
 | 83 | [The trip page: on a ride, the other ways only when sooner, and where they leave it](0083-other-ways-on-a-ride-only-sooner.md) | In force |
 | 84 | [Times measured by riders on the metro and the tram, in phases](0084-times-measured-by-riders.md) | In force |
 | 85 | [The sitemap says the day each page last changed](0085-the-sitemap-says-when-pages-changed.md) | In force |
+| 86 | [Bus line pages, timed by OASA's schedules](0086-bus-line-pages-from-oasa-schedules.md) | In force |
