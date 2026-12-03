@@ -119,7 +119,9 @@ test('a station on the suburban railway map opens the subway page with it as the
     const piraeus = page.locator('#suburban-map [data-station="piraeus"] .map-capsule');
     await expect(piraeus).toBeAttached();
     await piraeus.click();
-    await expect(page).toHaveURL(/\/subway\?to=piraeus-suburban$/);
+    // Piraeus is where it goes; From is the nearest station once the location
+    // answers (from=syntagma joins the address then, sooner or later than this looks)
+    await expect(page).toHaveURL(url => url.pathname === '/subway' && url.searchParams.get('to') === 'piraeus-suburban');
     await expect(page.locator('#stop-search-to')).toHaveValue('Piraeus (suburban)');
     await expect(page.getByRole('switch', { name: 'Suburban railway' })).toBeChecked();
 });
