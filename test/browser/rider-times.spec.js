@@ -36,7 +36,9 @@ async function atTheTram(page) {
     await expect(page.getByRole('button', { name: 'My location' })).toHaveAttribute('aria-pressed', 'true');
     await to(page).fill('Μενελάου 45');
     await list(page, 'to').first().click();
-    await expect.poll(async () => (await liveWay())?.rides[0].line).toBe('T6');
+    // Planned once buses.json is in: on GitHub's busy phone runner (3 Dec
+    // 2026) it came after more than the usual 5 s
+    await expect.poll(async () => (await liveWay())?.rides[0].line, { timeout: 15_000 }).toBe('T6');
     const tram = (await liveWay()).rides[0].along.map(([lat, lng]) => ({ lat, lng }));
     await moveTo(page, tram[0]);
     return tram;
