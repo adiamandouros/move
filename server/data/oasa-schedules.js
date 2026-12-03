@@ -34,13 +34,15 @@ import { PACE_MS, asker, list, readProgress } from './oasa-network.js';
 //   today: { date: '2026-12-03', code: '938', day: '54' } | null,   today's day type, by the 040's
 //   codes: { '938': { at: ISO time,
 //                     days: [{ code: '54', el: 'ΧΕΙΜΕΡΙΝΟ ΚΑΘΗΜΕΡΙΝΗ', en: 'WINTER DAILY' }, …],
-//                     trips: { '54': [[[start, end], …] there (route type 1), [[start, end], …] back (2)] } } }
+//                     trips: { '54': [[[start, end, note?], …] there (route type 1), […] back (2)] } } }
 // }
 // start and end are minutes after the day's midnight, more than 1440 after
 // it: OASA writes them as "1900-01-01 23:40:00" and "1900-01-02 00:25:00".
+// note: OASA's own words on a trip, where it has some ("ΤΟ ΔΡΟΜΟΛΟΓΙΟ
+// ΕΚΤΕΛΕΙΤΑΙ ΑΠΟ ΣΤΑΣΗ ΠΛΑΤΕΙΑ ΓΚΥΖΗ"), without its leading asterisks.
 /**
  * @typedef {{ code: string, el: string, en: string }} DayType
- * @typedef {[number, number][]} Trips [start, end] by start
+ * @typedef {([number, number] | [number, number, string])[]} Trips [start, end, note?] by start
  * @typedef {{ at: string, days: DayType[], trips: Record<string, [Trips, Trips]> }} CodeSchedules
  * @typedef {{ date: string, code: string, day: string }} Today
  * @typedef {{ fetched: string, today: Today | null, codes: Record<string, CodeSchedules> }} Schedules
@@ -66,6 +68,10 @@ const realSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 /** @param {unknown} value */
 const text = value => String(value ?? '').replace(/\s+/g, ' ').trim();
 
+// OASA's note on a trip, without the asterisks it starts with; '' for none
+/** @param {unknown} value */
+export const noteOf = value => text(value).replace(/^\*+\s*/, '');
+
 // "1900-01-02 00:25:00" → 1465; null for anything else
 const TIME = /^1900-01-(0[12]) (\d\d):(\d\d)/;
 /** @param {unknown} time @returns {number | null} */
@@ -84,8 +90,9 @@ function rounds(body, what) {
 
 // One day type's schedule ({ go, come }: lists of a bus's rounds, its trip
 // there (sde_…1) and back (sde_…2), each round in both lists) → each way's
-// trips once, by when they leave. A half of another line code's is left to
-// that code's own schedule. null: none that day.
+// trips once, by when they leave, each with OASA's note where it has one
+// (sde_descr…). A half of another line code's is left to that code's own
+// schedule. null: none that day.
 /** @param {unknown} body @param {string} code @param {string} what @returns {[Trips, Trips]} */
 export function tripsOf(body, code, what) {
     const ways = [new Map(), new Map()];
@@ -96,10 +103,12 @@ export function tripsOf(body, code, what) {
             const start = minutes(round[`sde_start${way}`]);
             const end = minutes(round[`sde_end${way}`]);
             if (start === null || end === null || end < start || end - start > MAX_RIDE_MINUTES) continue;
-            ways[i].set(`${start} ${end}`, [start, end]);
+            const key = `${start} ${end}`;
+            const note = noteOf(round[`sde_descr${way}`]);
+            if (!ways[i].has(key) || (note && ways[i].get(key).length < 3)) ways[i].set(key, note ? [start, end, note] : [start, end]);
         }
     }
-    /** @param {Map<string, [number, number]>} trips @returns {Trips} */
+    /** @param {Map<string, Trips[number]>} trips @returns {Trips} */
     const sorted = trips => [...trips.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     return [sorted(ways[0]), sorted(ways[1])];
 }
