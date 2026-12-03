@@ -124,6 +124,32 @@ export function lineFacts(trips) {
 // ── The page ────────────────────────────────────────────────────────────────
 
 /**
+ * A line's schedule as bus-schedules.json's schema 2 has it. One from before
+ * (schema 1: each direction's trips [start, ride], no ways) has its own route
+ * as its only way, shared out by its stops' order: so a deploy whose page
+ * comes before the build that makes the file again (or a build that can't)
+ * still draws its pages, its times along the way rougher
+ * @param {LineSchedule} schedule @param {BusLine | undefined} line @returns {LineSchedule}
+ */
+function withWays(schedule, line) {
+    if (schedule.directions.every(direction => Array.isArray(direction?.ways))) return schedule;
+    return {
+        ...schedule,
+        directions: schedule.directions.flatMap((direction, i) => {
+            const own = line?.directions[i];
+            if (!own || own.stops.length < 2) return [];
+            const old = /** @type {Record<DayKind, [number, number][]>} */ (/** @type {unknown} */ (direction));
+            /** @param {DayKind} kind @returns {[number, number, number][]} */
+            const trips = kind => (old[kind] ?? []).map(([start, ride]) => [start, ride, 0]);
+            return [{
+                ways: [{ route: own.route, stops: own.stops, share: own.stops.map((_, k) => Math.round(k / (own.stops.length - 1) * 1000)) }],
+                weekday: trips('weekday'), saturday: trips('saturday'), sunday: trips('sunday'),
+            }];
+        }),
+    };
+}
+
+/**
  * What the line pages are drawn from, read once per change of any of them
  * @typedef {{
  *   lines: BusLine[], bySlug: Map<string, BusLine>,
@@ -141,12 +167,13 @@ export function lineFacts(trips) {
  * @returns {LineData}
  */
 export function lineData(lines, stops, schedules, rail, trains, today) {
+    const byLine = new Map(lines.lines.map(line => [line.line, line]));
     return {
         lines: lines.lines,
         bySlug: new Map(lines.lines.map(line => [lineSlug(line.line), line])),
         stops: new Map(stops.stops.map(row => [/** @type {string} */ (row[stops.fields.indexOf('code')]), row])),
         at: Object.fromEntries(stops.fields.map((field, i) => [field, i])),
-        schedules: new Map((schedules?.lines ?? []).map(line => [line.line, line])),
+        schedules: new Map((schedules?.lines ?? []).map(line => [line.line, withWays(line, byLine.get(line.line))])),
         today,
         places: stationPlaces(rail, trains),
     };
