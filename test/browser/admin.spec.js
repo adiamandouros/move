@@ -69,7 +69,7 @@ test('the use of OASA: today\'s row, the lines\' predictions and the pages opene
     const today = asked.getByRole('row').nth(1);
     await expect(today.getByRole('rowheader')).toHaveText(/^\d{4}-\d{2}-\d{2}$/);
     // Different stops: one
-    await expect(today.getByRole('cell').nth(7)).toHaveText('1');
+    await expect(today.getByRole('cell').nth(8)).toHaveText('1');
     await expect(page.getByRole('region', { name: 'How OASA answered, per route' })).toBeVisible();
     // The stop's lines, and the most minutes ahead their buses were predicted
     const horizon = page.getByRole('region', { name: 'How far ahead OASA predicts, per line' });
