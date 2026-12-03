@@ -138,7 +138,7 @@ function appManifest(lang, description) {
 // at startup; `node --watch` restarts the server when these files change.
 // config: the settings (server/config.js); without them, no public address and no ads.
 // busFiles: bus-lines.json, bus-stops.json and bus-schedules.json, for the
-// bus line pages (none: no line pages).
+// bus line pages and the station pages' "Buses here" (none: neither).
 // usage: where each page opened is counted, by the language the browser asks
 // for and the one served (server/oasa/usage.js). pageDatesFile: when each
 // page last changed (page-dates.js; data/local), null in memory only;
@@ -169,8 +169,8 @@ export function createPages(tools = loadTools(), { railFile, trainsFile, busFile
     };
     // The station pages of each network, built from rail.json and trains.json (when there is one)
     const stations = railFile ? [
-        createStationPages({ railFile, trainsFile, renderPage, tools, origin: config.siteUrl, opened }),
-        ...createNetworkStationPages({ railFile, trainsFile, renderPage, tools, origin: config.siteUrl, opened }),
+        createStationPages({ railFile, trainsFile, busStopsFile: busFiles?.stopsFile, renderPage, tools, origin: config.siteUrl, opened }),
+        ...createNetworkStationPages({ railFile, trainsFile, busStopsFile: busFiles?.stopsFile, renderPage, tools, origin: config.siteUrl, opened }),
     ] : [];
     // The bus line pages, from the bus files, and the stations near their stops
     const lines = railFile && busFiles ? createLinePages({ ...busFiles, railFile, trainsFile, renderPage, tools, origin: config.siteUrl, opened, ...now && { now } }) : null;

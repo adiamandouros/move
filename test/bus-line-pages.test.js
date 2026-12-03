@@ -7,11 +7,15 @@ import express from 'express';
 import { lineSlug, linePath } from '../public/js/core/lines.js';
 import { dayType, holidays } from '../public/js/core/days.js';
 import { loadConfig } from '../server/config.js';
-import { clock, inDayOrder, lineData, lineFacts, linePage, lineView, nearStop, stationPlaces, todayKind, KEPT_PAGES, NEAR_METRES } from '../server/pages/bus-lines.js';
+import { clock, inDayOrder, lineData, lineFacts, linePage, lineView, todayKind, KEPT_PAGES } from '../server/pages/bus-lines.js';
+import { busesNear, nearStop, stationPlaces, stationPoints, NEAR_METRES } from '../server/pages/bus-near.js';
+import { suburbanStationView, tramStopView } from '../server/pages/network-stations.js';
+import { stationView } from '../server/pages/stations.js';
 import { mergeStrings, stringGetter } from '../server/pages/i18n.js';
 import { createPages, renderPages } from '../server/pages/index.js';
 import { loadTools, stringTables } from '../server/pages/registry.js';
 import { stationRouter } from '../server/pages/stations.js';
+
 import { distanceMeters } from '../public/js/core/geo.js';
 import { browserModule } from './support/browser-modules.js';
 import { listen } from './support/listen.js';
@@ -207,6 +211,24 @@ test('the page\'s script: how often buses leave around now, and the time of day 
     assert.equal(everyNow([600, 610], 900), null);
 });
 
+// The same rule the other way: a station's page lists the bus lines that stop near it
+test('"Buses here": the lines with a stop within 200 m of a station or its ways in, in number order, each a link to its page', () => {
+    const syntagma = busesNear(stationPoints(rail.stations.syntagma), stops);
+    for (const line of ['040', 'Χ95', '2', 'Α2']) assert.ok(syntagma.includes(line), line);
+    assert.deepEqual(syntagma.slice(0, 4), ['1', '2', '4', '5'], 'by number: 1 before 025');
+    assert.ok(syntagma.indexOf('15') < syntagma.indexOf('025') && syntagma.indexOf('040') < syntagma.indexOf('106'));
+    assert.deepEqual(busesNear(stationPoints(rail.stations.syntagma), null), []);
+    const en = s('en');
+    const metro = String(stationView(rail, 'syntagma', 'en', en, trains, stops).buses);
+    assert.match(metro, /<a class="plate-link" href="\/buses\/040"><span class="bus-plate pill-m">040<\/span><\/a>/);
+    assert.match(metro, /href="\/buses\/x95"><span class="bus-plate pill-m">Χ95<\/span>/);
+    assert.equal(stationView(rail, 'syntagma', 'en', en, trains).buses, null, 'without the bus stops');
+    assert.match(String(tramStopView(rail, 'syntagma', 'en', en, trains, stops).buses), /href="\/buses\/040"/);
+    assert.deepEqual(busesNear([[trains.stations.airport[0], trains.stations.airport[1]]], stops), ['Χ93', 'Χ95', 'Χ96', 'Χ97']);
+    assert.match(String(suburbanStationView(rail, trains, 'airport', 'en', en, '2026-10-21', true, stops).buses), /href="\/buses\/x96"/);
+    assert.equal(tramStopView(rail, 'kallithea', 'en', en, trains, { ...stops, stops: [] }).buses, null);
+});
+
 // 582 pages of about 45 KB: the server keeps the ones opened last
 test('the drawn pages kept are the ones opened last; another is drawn again when opened', async () => {
     assert.ok(KEPT_PAGES >= 50 && KEPT_PAGES <= 200, 'a few MB');
@@ -299,6 +321,11 @@ test('the pages in both languages, either direction, a 404 for a line that isn\'
         assert.deepEqual([moved.status, moved.location], [301, to], from);
     }
     assert.equal((await get('/buses/999')).status, 404);
+    // The stations' pages list the lines near them, linking here
+    const syntagma = (await get('/el/subway/stations/syntagma')).html;
+    assert.match(syntagma, /<h2 class="station-subheading">Λεωφορεία εδώ<\/h2>/);
+    assert.match(syntagma, /href="\/el\/buses\/040"/);
+    assert.match((await get('/tram/stops/syntagma')).html, /href="\/buses\/x95"/);
     assert.equal((await get('/buses?line=')).status, 200, 'the Buses page');
     const sitemap = (await get('/sitemap.xml')).html;
     for (const path of ['/buses/040', '/el/buses/040', '/buses/x95', '/el/buses/x95']) assert.ok(sitemap.includes(`<loc>https://wayhop.example${path}</loc>`), path);

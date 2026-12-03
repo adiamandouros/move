@@ -210,6 +210,10 @@ value outside those blocks.
   (`test/browser/pills.spec.js` measures it).
 - A station page's line section is headed by the large pill alone, with
   "Line 2" for screen readers.
+- A station page's **"Buses here"** (after its changes to other networks):
+  the plates of the bus lines that stop within 200 m of it or of one of its
+  ways in, in number order, each a link to its line's page; the line's page
+  names the station under "Change to" by the same rule (decision 86).
 - Bus numbers are neutral plates everywhere, the stop header's too. A plate
   that opens its line has blue text. The plate's grey (`--wh-plate-bg`) is
   its own, a step darker than raised parts (chips, cards' hover): about

@@ -33,6 +33,11 @@ a tram stop's or a suburban station's (server/pages/network-stations.js) --}}
 {{/each}}
     </ul>
 {{/if}}
+{{#if buses}}
+    {{!-- The bus lines that stop within 200 m, each a link to its page (server/pages/bus-near.js) --}}
+    <h2 class="station-subheading">{{t "stations.buses-heading"}}</h2>
+    <p class="station-buses mb-4">{{buses}}</p>
+{{/if}}
     {{!-- Each card names its line: no heading per line --}}
     <div class="station-section">
 {{#each lines}}

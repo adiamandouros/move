@@ -4009,6 +4009,20 @@ body {
     margin: var(--wh-space-4) 0 var(--wh-space-2);
 }
 
+/* "Buses here": each line's plate, a link to its page, wrapping */
+.station-buses {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wh-space-2);
+}
+
+.station-buses .plate-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.75rem;
+}
+
 .station-times-wrap {
     max-width: 20rem;
 }

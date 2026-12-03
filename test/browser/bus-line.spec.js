@@ -96,3 +96,13 @@ test('a stop found in the page in the other direction shows that direction', asy
     await expect(page.locator('#line-bar [data-direction="1"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page).toHaveURL(/dir=1$/);
 });
+
+// The same rule the other way (bus-near.js): a station's page lists the lines near it
+test('a station\'s "Buses here" opens a line\'s page', async ({ page }) => {
+    await page.goto('/el/subway/stations/syntagma');
+    const buses = page.locator('.station-buses');
+    await expect(page.getByRole('heading', { name: 'Λεωφορεία εδώ' })).toBeVisible();
+    await buses.getByRole('link', { name: 'Χ95' }).click();
+    await expect(page).toHaveURL(/\/el\/buses\/x95$/);
+    await expect(page.locator('.line-heading')).toContainText('Χ95');
+});

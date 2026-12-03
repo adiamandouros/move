@@ -29,8 +29,10 @@ const browserData = name => JSON.parse(readFileSync(new URL(`./browser/data/${na
 const [testRail, testTrains] = [browserData('rail.json'), browserData('trains.json')];
 const quietTrains = { ...testTrains, dates: { ...testTrains.dates, '2026-10-22': [] } };
 const networkPages = Object.fromEntries(['en', 'el'].flatMap(lang => [
-    ...[null, 'syntagma', 'kallithea'].map(id => [`(tram stop ${id ?? 'index'}, ${lang})`, renderPage(tramStopPage(testRail, id, { tools, trains: testTrains }), lang)]),
-    ...[null, 'piraeus', 'airport'].map(id => [`(suburban station ${id ?? 'index'}, ${lang})`, renderPage(suburbanStationPage(testRail, quietTrains, id, { tools, today: '2026-10-21' }), lang)]),
+    ...[null, 'syntagma', 'kallithea'].map(id => [`(tram stop ${id ?? 'index'}, ${lang})`, renderPage(tramStopPage(testRail, id, { tools, trains: testTrains, busStops: browserData('bus-stops.json') }), lang)]),
+    ...[null, 'piraeus', 'airport'].map(id => [`(suburban station ${id ?? 'index'}, ${lang})`, renderPage(suburbanStationPage(testRail, quietTrains, id, { tools, today: '2026-10-21', busStops: browserData('bus-stops.json') }), lang)]),
+    // A metro station with buses near it, from the same data
+    [`(station syntagma with buses, ${lang})`, renderPage(stationPage(testRail, 'syntagma', { tools, trains: testTrains, busStops: browserData('bus-stops.json') }), lang)],
 ]));
 // The bus line pages, both directions, from the same data (decision 86)
 const buses = lineData(browserData('bus-lines.json'), browserData('bus-stops.json'), browserData('bus-schedules.json'), testRail, testTrains, { kind: 'weekday', holiday: true });
