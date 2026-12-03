@@ -8,6 +8,8 @@ import { mergeStrings } from '../server/pages/i18n.js';
 import { loadTools, stringTables } from '../server/pages/registry.js';
 import { suburbanStationPage, tramStopPage } from '../server/pages/network-stations.js';
 import { stationPage } from '../server/pages/stations.js';
+import { lineData, linePage } from '../server/pages/bus-lines.js';
+import { lineSlug } from '../public/js/core/lines.js';
 import { rail } from './fixtures/rail.js';
 import { bareLineProblems, dashProblems, formProblems, headingProblems, iconProblems, idProblems, nameProblems, newTabProblems, untranslatedProblems } from './support/markup.js';
 
@@ -30,6 +32,10 @@ const networkPages = Object.fromEntries(['en', 'el'].flatMap(lang => [
     ...[null, 'syntagma', 'kallithea'].map(id => [`(tram stop ${id ?? 'index'}, ${lang})`, renderPage(tramStopPage(testRail, id, { tools, trains: testTrains }), lang)]),
     ...[null, 'piraeus', 'airport'].map(id => [`(suburban station ${id ?? 'index'}, ${lang})`, renderPage(suburbanStationPage(testRail, quietTrains, id, { tools, today: '2026-10-21' }), lang)]),
 ]));
+// The bus line pages, both directions, from the same data (decision 86)
+const buses = lineData(browserData('bus-lines.json'), browserData('bus-stops.json'), browserData('bus-schedules.json'), testRail, testTrains, { kind: 'weekday', holiday: true });
+const linePages = Object.fromEntries(['en', 'el'].flatMap(lang => [['040', 0], ['040', 1], ['Χ95', 0]].map(([line, dir]) =>
+    [`(bus line ${line}, way ${dir}, ${lang})`, renderPage(linePage(buses, buses.bySlug.get(lineSlug(line)), { tools, dir }), lang)])));
 // And the pages that have ads, with every ad setting on
 const adPages = (() => {
     const withAds = renderPages(tools, loadConfig({ ADSENSE_CLIENT: 'ca-pub-1234567890123456', ADSENSE_SLOT_HOME: '1111111111', ADSENSE_SLOT_INFO: '2222222222', ADSENSE_SLOT_STATION: '3333333333' }));
@@ -40,7 +46,7 @@ const adPages = (() => {
         '(station x, with ads)': withAds.renderPage(stationPage(rail, 'x', { tools }), 'el'),
     };
 })();
-const all = { ...pages, '(404)': notFound('/nope'), '(404, Greek)': notFound('/el/nope'), '(error)': errorPage('/subway/stations/x'), '(error, Greek)': errorPage('/el/subway/stations/x'), ...stationPages, ...networkPages, ...adPages };
+const all = { ...pages, '(404)': notFound('/nope'), '(404, Greek)': notFound('/el/nope'), '(error)': errorPage('/subway/stations/x'), '(error, Greek)': errorPage('/el/subway/stations/x'), ...stationPages, ...networkPages, ...linePages, ...adPages };
 
 // Every string in each language: the shell's, the station pages', each tool's and the tools' names
 const STRINGS = mergeStrings(...stringTables(tools));

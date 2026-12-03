@@ -3126,7 +3126,7 @@ body {
     padding-bottom: 0;
 }
 
-/* Under it on a line: the line and its directions, pinned at the top while
+/* A line's page: the line and its directions, pinned at the top while
    the stops scroll under it (unless it would fill too much of the screen) */
 .line-bar {
     position: sticky;
@@ -3156,7 +3156,8 @@ body {
    page's column) */
 .view-header:not([hidden]) + .bus-status,
 .line-bar:not([hidden]) + .bus-status,
-.nearby-heading:not([hidden]) ~ .bus-status {
+.nearby-heading:not([hidden]) ~ .bus-status,
+.line-summary ~ .bus-status {
     margin-top: 0;
 }
 
@@ -3166,15 +3167,31 @@ body {
     align-items: center;
 }
 
+/* Its number and name, the page's title; its star at the far right */
+.line-title-row {
+    display: flex;
+    align-items: center;
+    gap: var(--wh-space-2);
+}
+
 .line-heading {
-    font-size: var(--wh-fs-lg);
-    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: var(--wh-space-2);
+    flex-grow: 1;
+    font-size: var(--wh-fs-xl);
+    font-weight: 700;
     margin: var(--wh-space-1) 0 var(--wh-space-2);
 }
 
 .line-title-row > .line-heading {
     min-width: 0;
     overflow-wrap: anywhere;
+}
+
+.line-star {
+    display: flex;
+    align-self: stretch;
 }
 
 .line-heading:focus-visible {
@@ -3189,16 +3206,215 @@ body {
     margin: 0;
 }
 
-.direction-switch .btn {
-    min-height: 2.75rem;
+/* Its two directions side by side (design G, decision 86): "To" small over
+   where it goes; the one shown marked. Under each other when they don't fit. */
+.line-directions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wh-space-1);
+    padding: var(--wh-space-1);
+    border: 1px solid var(--wh-control-edge);
+    border-radius: var(--wh-radius-lg);
+    background-color: var(--bs-tertiary-bg);
+}
+
+.line-direction {
+    flex: 1 1 9em;
     min-width: 0;
+    min-height: 2.75rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: var(--wh-space-1) var(--wh-space-3);
+    border: 0;
+    border-radius: var(--wh-radius-sm);
+    background: transparent;
+    color: var(--bs-body-color);
+    text-align: left;
     overflow-wrap: anywhere;
 }
 
-/* The direction shown: filled, as the others are when hovered */
-.direction-switch .btn[aria-pressed="true"] {
-    --bs-btn-color: var(--bs-body-bg);
-    --bs-btn-bg: var(--bs-secondary-color);
+.line-direction:hover {
+    background-color: var(--bs-secondary-bg);
+}
+
+.line-direction:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+.line-direction-toward {
+    font-size: var(--wh-fs-xs);
+    color: var(--bs-secondary-color);
+}
+
+.line-direction-to {
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+/* The one shown, as the theme switch's choice: blue, a tint and a ring */
+.line-direction[aria-pressed="true"] {
+    color: var(--bs-primary);
+    background-color: rgba(var(--bs-primary-rgb), 0.1);
+    box-shadow: inset 0 0 0 1px var(--bs-primary);
+}
+
+/* Under the bar: today's hours and how often now, quiet but for the times */
+.line-summary {
+    font-size: var(--wh-fs-sm);
+    color: var(--bs-secondary-color);
+    margin: var(--wh-space-2) var(--wh-space-4);
+}
+
+.line-summary strong {
+    color: var(--bs-body-color);
+    font-variant-numeric: tabular-nums;
+}
+
+/* The page's breadcrumb, as the station pages' */
+.line-page > nav {
+    padding: var(--wh-space-3) var(--wh-space-4) 0;
+}
+
+.line-page .breadcrumb {
+    margin-bottom: 0;
+}
+
+.line-page .breadcrumb-item + .breadcrumb-item::before,
+.line-page .breadcrumb-item.active {
+    color: var(--bs-secondary-color);
+}
+
+/* Its stops as words, before the script shows them live (and the other
+   direction's, found in page): a list row each, the stations near it after */
+.line-stops {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.line-stop {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wh-space-1) var(--wh-space-2);
+    min-height: 2.75rem;
+    padding: var(--wh-space-2) var(--wh-space-4);
+    border-bottom: 1px solid var(--wh-divider);
+}
+
+.line-stop-name {
+    font-weight: 600;
+}
+
+.line-stop-code {
+    font-size: var(--wh-fs-xs);
+    font-weight: 400;
+    color: var(--bs-secondary-color);
+    font-variant-numeric: tabular-nums;
+}
+
+/* A station near a stop, or on the whole line: its lines' pills and name, a link to its page */
+.station-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wh-space-2);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.station-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--wh-space-1);
+    min-height: 1.75rem;
+    padding: 0.125em 0.625em 0.125em 0.1875em;
+    border: 1px solid var(--wh-control-edge);
+    border-radius: var(--wh-radius-round);
+    font-size: var(--wh-fs-sm);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.station-chip:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+/* The whole line for today, at the bottom: its facts in two columns */
+.line-whole {
+    margin: var(--wh-space-6) var(--wh-space-4) var(--wh-space-4);
+    padding-top: var(--wh-space-4);
+    border-top: 1px solid var(--wh-divider);
+}
+
+.line-whole-heading {
+    font-size: var(--wh-fs-lg);
+    font-weight: 700;
+    margin-bottom: var(--wh-space-3);
+}
+
+.line-facts-list {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--wh-space-2) var(--wh-space-4);
+    margin: 0;
+}
+
+.line-facts-list dt {
+    font-size: var(--wh-fs-sm);
+    font-weight: 400;
+    color: var(--bs-secondary-color);
+}
+
+.line-facts-list dd {
+    margin: 0;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.line-facts-list .line-facts-wide {
+    grid-column: 1 / -1;
+}
+
+.line-facts-list dt.line-facts-wide {
+    margin-bottom: calc(-1 * var(--wh-space-1));
+}
+
+/* How often, by part of the day: one cell each, the part now marked (line.js) */
+.line-parts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wh-space-1);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.line-part {
+    display: flex;
+    flex-direction: column;
+    min-width: 3.6em;
+    padding: var(--wh-space-1) var(--wh-space-2);
+    border-radius: var(--wh-radius-sm);
+}
+
+.line-part-now {
+    background-color: var(--bs-secondary-bg);
+}
+
+.line-part-from {
+    font-size: var(--wh-fs-xs);
+    font-weight: 400;
+    color: var(--bs-secondary-color);
+}
+
+.line-source {
+    font-size: var(--wh-fs-xs);
+    color: var(--bs-secondary-color);
+    margin: var(--wh-space-4) 0 0;
 }
 
 /* ── Info tool ── */
@@ -3226,13 +3442,15 @@ body {
 }
 
 /* A closed section is hidden="until-found", so find in page and links to a
-   piece of its text open it (tools/info/client/sections.js). Bootstrap's
+   piece of its text open it (tools/info/client/sections.js), and so is a bus
+   line's other direction on its page (tools/buses/client/line.js). Bootstrap's
    display: none would hide it from them, and so would its reboot's
    [hidden] { display: none !important }: closed, it's a box with nothing in
    it shown instead. Without content-visibility (older browsers) it stays
    display: none, as before. */
 @supports (content-visibility: hidden) {
-    .info-accordion .collapse:not(.show)[hidden="until-found"] {
+    .info-accordion .collapse:not(.show)[hidden="until-found"],
+    .line-page [hidden="until-found"] {
         display: block !important;
         content-visibility: hidden;
     }
@@ -3804,8 +4022,7 @@ body {
 .station-title .btn-outline-secondary,
 .station-actions .btn-outline-secondary,
 #bus-actions .btn-outline-secondary,
-.search-results .btn-outline-secondary,
-.direction-switch .btn-outline-secondary {
+.search-results .btn-outline-secondary {
     --bs-btn-color: var(--bs-secondary-color);
     --bs-btn-border-color: var(--bs-secondary-color);
     --bs-btn-hover-color: var(--bs-body-bg);

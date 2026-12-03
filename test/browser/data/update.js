@@ -1,6 +1,6 @@
 // Refreshes the browser tests' data from the real build (data/build/, made by
 // `npm run build:data`). Run it when rail.json's, bus-stops.json's,
-// bus-lines.json's or buses.json's format changes, then check the tests still pass and commit
+// bus-lines.json's, bus-schedules.json's or buses.json's format changes, then check the tests still pass and commit
 // the result:
 //   node test/browser/data/update.js
 //
@@ -72,6 +72,13 @@ const code = bus.fields.indexOf('code');
 bus.stops = bus.stops.filter(s => onLines.has(s[code]) || timed.has(s[code]) || AROUND.some(p => metres(p, [s[lat], s[lng]]) <= RADIUS_M));
 writeFileSync(join(HERE, 'bus-stops.json'), JSON.stringify(bus));
 writeFileSync(join(HERE, 'bus-lines.json'), JSON.stringify(lines));
+// The line pages' times, for the same lines (the tests read the 040 as
+// OASA's and the Χ95 as the August feed's: set them so by hand if the
+// build has them otherwise)
+const schedules = JSON.parse(readFileSync(join(BUILD, 'bus-schedules.json'), 'utf8'));
+schedules.today = null;
+schedules.lines = schedules.lines.filter(l => LINES.includes(l.line));
+writeFileSync(join(HERE, 'bus-schedules.json'), JSON.stringify(schedules));
 
 writeFileSync(join(HERE, 'meta.json'), readFileSync(join(BUILD, 'meta.json')));
-console.log(`rail.json: ${Object.keys(rail.stations).length} stations; bus-stops.json: ${bus.stops.length} stops; bus-lines.json: ${lines.lines.length} lines; buses.json: ${buses.routes.length} routes`);
+console.log(`rail.json: ${Object.keys(rail.stations).length} stations; bus-stops.json: ${bus.stops.length} stops; bus-lines.json: ${lines.lines.length} lines; bus-schedules.json: ${schedules.lines.length} lines; buses.json: ${buses.routes.length} routes`);

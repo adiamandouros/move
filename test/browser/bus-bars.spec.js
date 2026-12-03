@@ -58,7 +58,7 @@ test('search results: "More" is docked at the bottom of the screen too', async (
 
 test.describe('a line', () => {
     test('its number, name and directions stay at the top while its stops scroll; the way back doesn\'t', async ({ page }) => {
-        await page.goto('/buses?line=040');
+        await page.goto('/buses/040');
         await expect(page.locator('.stop-item').first()).toBeVisible();
         const content = page.locator('#app-content');
         await content.evaluate(m => m.scrollTo(0, m.scrollHeight));
@@ -66,7 +66,7 @@ test.describe('a line', () => {
         const bar = page.locator('#line-bar');
         await expect.poll(() => bar.evaluate(e => e.getBoundingClientRect().top)).toBe(top);
         await expect(bar.locator('.line-heading')).toBeInViewport();
-        await expect(page.locator('.back-link')).not.toBeInViewport();
+        await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).not.toBeInViewport();
         // Stops pass under it: it's drawn over them
         const under = await bar.evaluate(e => {
             const r = e.getBoundingClientRect();
@@ -90,7 +90,7 @@ test.describe('a line', () => {
     });
 
     test('opened, it scrolls to the nearest stop with no stop left half under its bar', async ({ page }) => {
-        await page.goto('/buses?line=040');
+        await page.goto('/buses/040');
         await expect(page.locator('.stop-nearest')).toBeInViewport();
         await expect.poll(() => cutStops(page)).toEqual([]);
     });
@@ -99,7 +99,7 @@ test.describe('a line', () => {
     // changes; replacing it, even with the same text, moved the list and left
     // a stop half under the bar (#145)
     test('a new position that changes no distance leaves the stops as they are, and one that does updates them', async ({ page }) => {
-        await page.goto('/buses?line=040');
+        await page.goto('/buses/040');
         await expect(page.locator('.stop-nearest')).toBeInViewport();
         const changes = () => page.evaluate(() => {
             const watch = new MutationObserver(() => {});
@@ -125,7 +125,7 @@ test.describe('a line, with the keyboard', () => {
     test.beforeEach(onlyOn('phone', 'desktop'));
 
     test('the keyboard never ends up under its bar, or under the bottom nav', async ({ page }) => {
-        await page.goto('/buses?line=040');
+        await page.goto('/buses/040');
         await expect(page.locator('.stop-item').first()).toBeVisible();
         await page.locator('#app-content').evaluate(m => m.scrollTo(0, 0));
         await page.locator('.line-heading').focus();
@@ -148,7 +148,7 @@ test.describe('a line, with the keyboard', () => {
     });
 
     test('the bars\' own buttons take the keyboard without the page jumping', async ({ page }) => {
-        await page.goto('/buses?line=040');
+        await page.goto('/buses/040');
         await expect(page.locator('.stop-item').first()).toBeVisible();
         const content = page.locator('#app-content');
         await content.evaluate(m => m.scrollTo(0, m.scrollHeight / 2));
@@ -173,7 +173,7 @@ test.describe('a line, at large text', () => {
 
     test('at 200% text on a small phone, its bar takes at most a third of the screen, or isn\'t pinned', async ({ page }) => {
         await page.setViewportSize({ width: 320, height: 568 });
-        await page.goto('/buses?line=040');
+        await page.goto('/buses/040');
         await expect(page.locator('.stop-item').first()).toBeVisible();
         await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
         const bar = page.locator('#line-bar');

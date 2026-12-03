@@ -210,23 +210,25 @@ test('starred stops show, with their times, even without the location', async ({
 });
 
 test('a line starred in one direction is listed by where it goes, and opens that way', async ({ page }) => {
-    await page.goto('/buses?line=040&dir=1');
-    const lineStar = page.locator('.line-favourite');
+    await page.goto('/buses/040?dir=1');
+    // Each direction has its star; the one shown is the direction's
+    const lineStar = page.getByRole('button', { name: /^Favourite: Line 040/ });
+    await expect(lineStar).toHaveCount(1);
     await expect(lineStar).toHaveAccessibleName('Favourite: Line 040, To PEIRAIAS');
     await lineStar.tap();
     await expect(lineStar).toHaveAttribute('aria-pressed', 'true');
     // The other direction is a favourite of its own
-    await page.locator('[data-direction="0"]').tap();
-    await expect(page.locator('.line-favourite')).toHaveAttribute('aria-pressed', 'false');
+    await page.locator('#line-bar [data-direction="0"]').tap();
+    await expect(lineStar).toHaveAccessibleName('Favourite: Line 040, To SYNTAGMA');
+    await expect(lineStar).toHaveAttribute('aria-pressed', 'false');
 
     await page.goto('/buses');
     const link = favourites(page).locator('#favourite-lines a');
     await expect(link).toHaveCount(1);
     await expect(link).toHaveAccessibleName(/^Line 040 ?, To PEIRAIAS$/);
     await link.tap();
-    await expect(page).toHaveURL(/line=040&dir=1/);
-    await expect(page.locator('[data-direction="1"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(favourites(page)).toBeHidden();
+    await expect(page).toHaveURL(/\/buses\/040\?dir=1$/);
+    await expect(page.locator('#line-bar [data-direction="1"]')).toHaveAttribute('aria-pressed', 'true');
 });
 
 // Open a stop's row in the favourites with the keyboard, Tab to its star, unstar it

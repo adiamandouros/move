@@ -83,7 +83,12 @@ export function createApp({
 } = {}) {
     const { relays, cspMode } = config;
     // Pages first: the Content-Security-Policy is built from their inline scripts
-    const pages = createPages(undefined, { railFile: path.join(buildDir, 'rail.json'), trainsFile: path.join(buildDir, 'trains.json'), config, usage, pageDatesFile });
+    const pages = createPages(undefined, {
+        railFile: path.join(buildDir, 'rail.json'),
+        trainsFile: path.join(buildDir, 'trains.json'),
+        busFiles: { linesFile: path.join(buildDir, 'bus-lines.json'), stopsFile: path.join(buildDir, 'bus-stops.json'), schedulesFile: path.join(buildDir, 'bus-schedules.json') },
+        config, usage, pageDatesFile,
+    });
     const csp = contentSecurityPolicy({ scripts: pages.inlineScripts, ads: Boolean(config.adsense.client) });
     const cspReports = createCspReports();
 

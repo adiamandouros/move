@@ -5,7 +5,7 @@ import { announce, html, setHtml } from '/js/core/html.js';
 import { t } from '/js/core/i18n.js';
 import { nearestStops } from '../stops.js';
 import { favouriteLine, stopItem } from '../render.js';
-import { $, accordion, applyFilter, clearStops, input, loadLines, observe, PAGE_SIZE, patchAll, patchDistances, poll, renderStops, showMessage, state, withMeters } from '../page.js';
+import { $, accordion, applyFilter, clearStops, loadLines, observe, PAGE_SIZE, patchAll, patchDistances, poll, renderStops, showMessage, state, withMeters } from '../page.js';
 
 // The stops nearby (/buses): the starred stops and lines, then the stops
 // closest to you, picked again as you walk; or why there's no location yet.
@@ -130,7 +130,7 @@ export function wireNearby() {
         const stops = $('favourite-stops').querySelectorAll('.stop-toggle');
         const nearby = $('nearby-heading');
         nearby.tabIndex = -1;
-        /** @type {HTMLElement} */ (stops[index] ?? stops[index - 1] ?? $('favourite-lines').querySelector('a') ?? (nearby.hidden ? input : nearby)).focus();
+        /** @type {HTMLElement} */ (stops[index] ?? stops[index - 1] ?? $('favourite-lines').querySelector('a') ?? (nearby.hidden ? $('bus-search-input') : nearby)).focus();
         announce(`${name}: ${t('favourites.removed')}`);
     });
 

@@ -62,6 +62,7 @@ lists them all and says where the rest are:
 | About, Privacy, Terms of use, Contact | `registry.js` | `server/views/pages/<name>.<lang>.hbs`, one file per language |
 | Metro stations | `server/pages/stations.js` | `server/views/stations/*.hbs`, from `rail.json` on request |
 | Tram stops, suburban railway stations | `server/pages/network-stations.js` | the same views, from `rail.json` and `trains.json` on request; the walks between networks from `station-changes.js` |
+| Bus lines (`/buses/040`) | `server/pages/bus-lines.js` | `server/views/buses/line.hbs` (its own strings `bus-lines.json`), from `bus-lines.json`, `bus-stops.json`, `bus-schedules.json`, `rail.json` and `trains.json` on request ([decision 86](docs/decisions/0086-bus-line-pages-from-oasa-schedules.md)) |
 | Not found (404) | `registry.js` (`NOT_FOUND`) | `server/views/notfound.hbs` |
 | Error (500) | `registry.js` (`SERVER_ERROR`) | `server/views/error.hbs` |
 | Admin | `server/admin/` | `admin/*.hbs`, English only |
@@ -94,7 +95,17 @@ All in [server/pages/](server/pages/):
    `renderPage`), and kept until it changes: `stations.js` works out what each one shows as plain data
    (`stationView`, `indexView`, tested without HTML) and its views draw it;
    `network-stations.js` does the same for the tram's and the suburban
-   railway's, through the same router (`stationRouter`).
+   railway's, through the same router (`stationRouter`), and `bus-lines.js`
+   for each bus line (`lineView`), with no index (`/buses` is the Buses
+   page), each direction its own drawing (`?dir=1`), and only the 100 opened
+   last kept (582 pages of about 45 KB; one takes a few milliseconds to
+   draw). A line's page says what its buses do on the kind of day running
+   now (a day's buses run from 04:30 to 04:30; OASA's word for the day, or
+   the calendar's, a Greek holiday a Sunday: `/js/core/days.js`); its
+   "Change to" are the metro and suburban railway stations within 200 m of
+   its stops (of the station or one of its ways in). The Buses page's old
+   view of a line, `/buses?line=040`, and a number written another way
+   (`/buses/Χ95`) are moved to it for good (301).
 
 ### Views
 
@@ -201,7 +212,9 @@ pages use.
   page (location, language link, service worker). `i18n.js`, `html.js`
   (`html`, `setHtml`, `safeUrl`, `format`, `localName`, `walkingUrl`,
   `icon`, `formatHtml`, `heardAfter`), `greek.js` (names as Greek says
-  them after a preposition), `lines.js` (lines' pills and buses' plates),
+  them after a preposition), `lines.js` (lines' pills and buses' plates,
+  and a bus line's address, `linePath`), `days.js` (the kind of day,
+  weekday, Saturday or Sunday, with Greece's holidays),
   `metro.js` (what the subway page and the station pages share: train
   diagram, central platform badge, stop notes, times),
   `location.js`, `announcements.js`, `lifts.js` (lifts out of service, for
@@ -231,8 +244,9 @@ pages use.
 - **Coming back to a tool** (`/js/core/remember.js`): the tools open where
   they were left, for this tab or app session (`sessionStorage`). What's kept
   is the tool's address, where its choices already are: Subway's stations
-  (not a boarding station that follows the location) and the bus stop or
-  line shown. Only the links marked `data-tool` go back to it: the
+  (not a boarding station that follows the location) and the bus stop
+  shown, or a bus line's page with its direction (`/040?dir=1` after
+  `/buses`, kept with its path). Only the links marked `data-tool` go back to it: the
   navigation and the home tiles, set by `shell.js` on every page. The link to
   the page you're on starts the tool over, and links that say where they
   go (a station page's "Plan a trip from here", the bus page's way back to
@@ -257,7 +271,8 @@ pages use.
 - Logic without the DOM (route finding in `tools/subway/client/network.js`,
   nearest stops in `tools/buses/client/stops.js`, finding a stop or a line in
   `tools/buses/client/search.js`, which stops the bus page asks for in
-  `tools/buses/client/timing.js`, the Trip page's ways in
+  `tools/buses/client/timing.js`, how often a line's buses leave now in
+  `tools/buses/client/schedule.js`, the Trip page's ways in
   `tools/trip/client/plan.js` and `buses.js`, which of its answers
   still count in `tickets.js`: only the newest of each kind of question,
   for the current trip, [decision 65](docs/decisions/0065-one-rule-for-late-answers.md),
@@ -356,12 +371,13 @@ version they started with, and it takes over once they're closed
   last answer is served for up to 5 minutes.
 - The bus page ([tools/buses/client/](tools/buses/client/): `main.js`
   picks the view and wires the page up, each view is in `views/`, and what
-  they share, the stop list and its polling, is in `page.js`)
+  they share with a line's page (`line.js`), the stop list and its polling,
+  is in `page.js`)
   refreshes only the stops on screen, by when their next bus comes: within
   10 minutes every 30 s, 10–20 minutes every 60 s, later or none every 2
   minutes (an opened stop every 30 s), and counts the minutes down in between.
-  A stop or a line opened from the search (`?stop=`, `?line=`) asks only for
-  the stops opened, every 30 s; searching asks OASA nothing. These rules are
+  A stop opened from the search (`?stop=`) and a line's page (`/buses/040`)
+  ask only for the stops opened, every 30 s; searching asks OASA nothing. These rules are
   `dueStops` in `timing.js`, given what the page shows as data;
   `test/browser/bus-trace.spec.js` writes down every request of a scripted
   visit, second by second, so a change to them shows.

@@ -19,29 +19,28 @@ export const RESULTS_SIZE = 20;
 /** @typedef {import('./timing.js').StopResult & { stale?: boolean }} Result */
 /** @typedef {'denied' | 'unavailable' | 'slow' | 'unsupported'} Problem */
 /**
- * What the page shows (readView)
- * @typedef {{ kind: 'nearby' } | { kind: 'stop', code: string } | { kind: 'line', line: string, direction: 0 | 1 }} View
+ * What the page shows (readView; a line's page, line.js)
+ * @typedef {{ kind: 'nearby' } | { kind: 'stop', code: string } | { kind: 'line', line: string, direction: number }} View
  */
 
-// One of the page's own elements, always in its template
+// One of the page's own elements, in the template of both the Buses page
+// and a line's page (server/views/buses/line.hbs), or of the one it's used on
 export const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 export const accordion = $('stops-accordion');
 const busView = $('bus-view');
-export const header = $('view-header');
-export const lineBar = $('line-bar');
-export const input = /** @type {HTMLInputElement} */ ($('bus-search-input'));
+// Only on the Buses page: the buttons under the stops nearby, and their heading
+const actions = document.getElementById('bus-actions');
+const nearbyHeading = document.getElementById('nearby-heading');
 
-// What the page shows, from its address: the stops nearby (/buses), one stop
-// (?stop=10341) or a line's stops in order (?line=040, &dir=1 the other way).
-// A link to the trip finder (?trip, gone with decision 39) shows the stops nearby
+// What the Buses page shows, from its address: the stops nearby (/buses) or
+// one stop (?stop=10341). A line's stops in order are its own page
+// (/buses/040, line.js), which sets the view itself; the server moves the
+// Buses page's old view of a line there (?line=040). A link to the trip
+// finder (?trip, gone with decision 39) shows the stops nearby.
 /** @returns {View} */
 export function readView() {
-    const params = new URLSearchParams(location.search);
-    const stop = params.get('stop');
-    if (stop) return { kind: 'stop', code: stop };
-    const line = params.get('line');
-    if (line) return { kind: 'line', line, direction: params.get('dir') === '1' ? 1 : 0 };
-    return { kind: 'nearby' };
+    const stop = new URLSearchParams(location.search).get('stop');
+    return stop ? { kind: 'stop', code: stop } : { kind: 'nearby' };
 }
 
 export const state = {
@@ -86,6 +85,33 @@ export const state = {
     drawn: 0,
 };
 
+// ── Pinned and docked bars ──────────────────────────────────────────────────
+
+// A line's bar (on its page) is pinned at the top while its stops scroll,
+// and the Buses page's buttons (more stops, hide the empty ones, more
+// results) are docked at the bottom: whatever the keyboard moves to scrolls
+// clear of both (WCAG 2.4.11). A line bar taller than a third of the screen
+// (long names at large text sizes) isn't pinned, so the stops keep room.
+function fitBars() {
+    const content = $('app-content');
+    const bar = document.getElementById('line-bar');
+    const tall = bar ? bar.offsetHeight > content.clientHeight / 3 : false;
+    bar?.classList.toggle('line-bar-unpinned', tall);
+    content.style.setProperty('--pinned-top', `${!bar || bar.hidden || tall ? 0 : bar.offsetHeight}px`);
+    const docked = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.nearby-buses-view .filter-bar'))].find(el => el.getClientRects().length);
+    content.style.setProperty('--docked-bottom', `${docked?.offsetHeight ?? 0}px`);
+}
+
+export function pinBars() {
+    // Measured on the next frame: the observer would be set off again inside
+    // its own callback (WebKit reports that as an error)
+    const observer = new ResizeObserver(() => requestAnimationFrame(fitBars));
+    for (const id of ['app-content', 'line-bar', 'bus-actions', 'search-results']) {
+        const el = document.getElementById(id);
+        if (el) observer.observe(el);
+    }
+}
+
 // ── Rendering ───────────────────────────────────────────────────────────────
 
 // Draw these stops. open: each shown opened (one stop)
@@ -96,8 +122,8 @@ export function renderStops(stops, { open = false } = {}) {
     const hadFocus = $('bus-message').contains(document.activeElement);
     setHtml($('bus-message'), '');
     setHtml(accordion, html`${stops.map((stop, i) => stopItem(stop, i, { open }))}`);
-    $('bus-actions').hidden = state.view.kind !== 'nearby';
-    $('nearby-heading').hidden = state.view.kind !== 'nearby';
+    if (actions) actions.hidden = state.view.kind !== 'nearby';
+    if (nearbyHeading) nearbyHeading.hidden = state.view.kind !== 'nearby';
     observe();
     patchAll();
     if (hadFocus) /** @type {HTMLElement | null} */ (accordion.querySelector('.stop-toggle'))?.focus();
@@ -107,8 +133,8 @@ export function clearStops() {
     state.stops = [];
     setHtml(accordion, '');
     observe();
-    $('bus-actions').hidden = true;
-    $('nearby-heading').hidden = true;
+    if (actions) actions.hidden = true;
+    if (nearbyHeading) nearbyHeading.hidden = true;
     renderStatus();
 }
 
@@ -139,7 +165,8 @@ export function applyFilter() {
     /** @type {NodeListOf<HTMLElement>} */ (accordion.querySelectorAll('.stop-item')).forEach(item => {
         item.classList.toggle('d-none', hide && item.dataset.hasArrivals !== 'true');
     });
-    const btn = $('toggle-empty-btn');
+    const btn = document.getElementById('toggle-empty-btn');
+    if (!btn) return;
     btn.setAttribute('aria-pressed', String(state.hideEmpty));
     const swap = document.createElement('span');
     setHtml(swap, icon(state.hideEmpty ? 'show-empty' : 'hide-empty', 'me-2'));

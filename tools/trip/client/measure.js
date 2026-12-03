@@ -1,3 +1,4 @@
+import { dayType } from '/js/core/days.js';
 import { distanceMeters } from '/js/core/geo.js';
 import { athensNow } from '/tools/subway/network.js';
 import { ROUGH_METRES } from './follow.js';
@@ -53,7 +54,7 @@ export const MOST = 40;
  * type and hour it boarded; each stretch between two stops it was placed at
  * in a row, in seconds; how long the train stood at each stop on the way
  * (GPS); how long the rider waited where they boarded (GPS)
- * @typedef {{ line: string, dir: string, day: 'weekday' | 'saturday' | 'sunday', hour: number,
+ * @typedef {{ line: string, dir: string, day: import('/js/core/days.js').DayKind, hour: number,
  *   stretches: { from: string, to: string, s: number, by: By }[], stops: { stop: string, s: number, by: By }[], wait: { stop: string, s: number, by: By } | null }} Report
  */
 /** @typedef {{ stop: number, arrive: number, leave: number, by: By, left: boolean }} Seen when the train came to a stop (`stop`, its place in the ride's), and last stood there, by GPS; `left`: seen moving on after */
@@ -205,32 +206,4 @@ export function reportOf(m) {
     const first = m.departed ?? m.seen[0]?.arrive ?? /** @type {number} */ (m.platform);
     const when = athensNow(new Date(first));
     return { line: m.target.line, dir: m.target.dir, day: dayType(when.date, when.weekday), hour: Math.floor(when.seconds / 3600), stretches, stops, wait };
-}
-
-/**
- * The kind of day `date` (Athens, YYYY-MM-DD) is: a weekday, a Saturday, or
- * a Sunday or Greek public holiday, when trains run as on a Sunday
- * @param {string} date @param {number} weekday 0 = Sunday
- * @returns {Report['day']}
- */
-export function dayType(date, weekday) {
-    if (weekday === 0 || holidays(+date.slice(0, 4)).has(date.slice(5))) return 'sunday';
-    return weekday === 6 ? 'saturday' : 'weekday';
-}
-
-/**
- * Greece's public holidays in `year`, as MM-DD: the fixed ones, and those
- * that move with Orthodox Easter (Clean Monday, Good Friday, Easter Monday,
- * Whit Monday)
- * @param {number} year @returns {Set<string>}
- */
-export function holidays(year) {
-    // Orthodox Easter by the Julian calendar (Meeus), 13 days on to the Gregorian (1900–2099)
-    const d = (19 * (year % 19) + 15) % 30;
-    const e = (2 * (year % 4) + 4 * (year % 7) - d + 34) % 7;
-    const julian = Date.UTC(year, Math.floor((d + e + 114) / 31) - 1, ((d + e + 114) % 31) + 1);
-    const easter = julian + 13 * 86_400_000;
-    /** @param {number} days */
-    const moved = days => new Date(easter + days * 86_400_000).toISOString().slice(5, 10);
-    return new Set(['01-01', '01-06', '03-25', '05-01', '08-15', '10-28', '12-25', '12-26', moved(-48), moved(-2), moved(1), moved(50)]);
 }

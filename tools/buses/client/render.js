@@ -1,7 +1,7 @@
-import { favouriteButton, isFavourite, lineFavourite } from '/js/core/favourites.js';
+import { favouriteButton, isFavourite } from '/js/core/favourites.js';
 import { externalLink, format, html, icon, localName, setHtml, walkingUrl } from '/js/core/html.js';
 import { language, localHref, t } from '/js/core/i18n.js';
-import { busPlate, pillList } from '/js/core/lines.js';
+import { busPlate, linePath, pillList } from '/js/core/lines.js';
 import { minutesBadge, minutesWords } from '/js/core/times.js';
 
 // What the bus page draws, with html`` (every value escaped: stop names,
@@ -19,8 +19,11 @@ function formatDistance(meters) {
     return meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${meters} m`;
 }
 
-// The address of a view of the bus page: viewHref({ stop: '10341' }), viewHref({ line: '040' })
+// The address of a view of the bus page: viewHref({ stop: '10341' })
 export const viewHref = (/** @type {Record<string, string>} */ params) => `${localHref('/buses')}?${new URLSearchParams(params)}`;
+
+// A line's own page (decision 86), dir: its other direction (1)
+const lineHref = (/** @type {string} */ line, dir = 0) => localHref(linePath(line, dir));
 
 // A line's plate, for a screen reader "Line 040"
 /** @param {string} line @param {import('/js/core/lines.js').PillSize} size */
@@ -92,8 +95,8 @@ export function stopRow(stop, index, { open = false, nearest = false, id = 'stop
 // On a line, under the stop nearest to you
 export const nearestNote = () => html`<span class="sr-only">, </span>${t('buses.nearest')}`;
 
-// A stop's lines, each a link to its stops in order
-const lineLinks = (/** @type {string[]} */ lines) => pillList(lines.map(line => html`<a class="plate-link" href="${viewHref({ line })}" data-view>${busPlate(line, 's')}</a>`));
+// A stop's lines, each a link to its page
+const lineLinks = (/** @type {string[]} */ lines) => pillList(lines.map(line => html`<a class="plate-link" href="${lineHref(line)}">${busPlate(line, 's')}</a>`));
 
 // Fill in one stop's arrivals. `result` is undefined until the first answer
 // arrives; waiting: false when none is on its way (a line's stop, until it's opened).
@@ -197,23 +200,23 @@ function searchHint(lines, stops) {
     return html`<p class="search-hint">${t(key)}</p>`;
 }
 
-// A line found by its number: a link to its stops
+// A line found by its number: a link to its page
 /** @param {BusLine} line */
 export function lineResult(line) {
     return html`
         <li class="list-group-item p-0">
-            <a class="list-group-item-action d-flex align-items-center gap-2 px-3 py-2 search-result" href="${viewHref({ line: line.line })}" data-view>
+            <a class="list-group-item-action d-flex align-items-center gap-2 px-3 py-2 search-result" href="${lineHref(line.line)}">
                 ${plate(line.line, 'm')}<span class="search-result-text flex-grow-1"><span class="sr-only">, </span>${local(line.name)}</span>${resultArrow()}
             </a>
         </li>`;
 }
 
-// A starred line, in the direction it was starred: a link to its stops that way
+// A starred line, in the direction it was starred: a link to its page, that way
 /** @param {BusLine} line @param {number} dir */
 export function favouriteLine(line, dir) {
     return html`
         <li class="list-group-item p-0">
-            <a class="list-group-item-action d-flex align-items-center gap-2 px-3 py-2 search-result" href="${viewHref({ line: line.line, dir: String(dir) })}" data-view>
+            <a class="list-group-item-action d-flex align-items-center gap-2 px-3 py-2 search-result" href="${lineHref(line.line, dir)}">
                 ${plate(line.line, 'm')}<span class="search-result-text flex-grow-1"><span class="sr-only">, </span>${t('buses.toward')} ${local(line.directions[dir].to)}</span>${resultArrow()}
             </a>
         </li>`;
@@ -254,25 +257,7 @@ export function searchStatus(query, lines, stops) {
     return [lines.length && format(t('buses.found-lines'), { count: lines.length }), stops.length && format(t('buses.found-stops'), { count: stops.length })].filter(Boolean).join(' · ');
 }
 
-// Above a stop or a line: the way back to the stops nearby
+// Above a stop: the way back to the stops nearby
 export function backLink() {
     return html`<a class="btn btn-sm btn-link px-0 back-link" href="${localHref('/buses')}" data-view>${icon('back', 'me-1')}${t('buses.nearby')}</a>`;
-}
-
-// Above a line's stops, pinned while they scroll (under the way back, which
-// isn't): its number and name, a switch between its two directions
-// (`direction`: the one shown), and a star for the line that way. The
-// heading takes the keyboard when the line opens.
-/** @param {BusLine} line @param {number} direction */
-export function lineHeader(line, direction) {
-    const switcher = line.directions.length > 1 && html`
-        <div class="btn-group w-100 direction-switch" role="group" aria-label="${t('buses.direction')}">
-            ${line.directions.map((d, i) => html`<button type="button" class="btn btn-sm btn-outline-secondary" data-direction="${i}" aria-pressed="${String(i === direction)}">${t('buses.toward')} ${local(d.to)}</button>`)}
-        </div>`;
-    return html`
-        <div class="line-title-row d-flex align-items-center gap-2">
-            <h2 class="line-heading d-flex align-items-center gap-2 flex-grow-1" tabindex="-1">${plate(line.line, 'l')}<span><span class="sr-only">, </span>${local(line.name)}</span></h2>
-            ${favouriteButton({ kind: 'line', key: lineFavourite(line.line, direction), on: isFavourite('line', lineFavourite(line.line, direction)), label: `${t('favourites.star')}: ${t('buses.line')} ${line.line}, ${t('buses.toward')} ${local(line.directions[direction].to)}`, cls: 'line-favourite' })}
-        </div>
-        ${switcher || html`<p class="line-toward">${t('buses.toward')} ${local(line.directions[0].to)}</p>`}`;
 }

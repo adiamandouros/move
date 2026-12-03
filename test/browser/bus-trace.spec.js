@@ -53,7 +53,7 @@ test('the stops nearby: more stops, refreshes for 2 minutes, a scroll, a stop op
 
 test('a line: nothing until a stop is opened, then that stop every 30 s', async ({ page }) => {
     const { asks, run } = await watchRequests(page);
-    await page.goto('/buses?line=040');
+    await page.goto('/buses/040');
     await expect(page.locator('.stop-item').first()).toBeVisible();
     await run(1);
     const trace = await recorder(page, asks);

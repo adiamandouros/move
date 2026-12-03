@@ -9,6 +9,7 @@ import { fares } from './fares.js';
 import { lastTrains } from './last-trains.js';
 import { appData } from './seo.js';
 import { STATION_STRINGS } from './stations.js';
+import { LINE_STRINGS } from './bus-lines.js';
 import { view } from './templates.js';
 
 // Every page of the site. Each one is at its path in English and under /el
@@ -190,9 +191,10 @@ const UPDATED = {
 // ── Strings ─────────────────────────────────────────────────────────────────
 
 // Every table of strings ({ en, el }) as it's written, for checks: the
-// shell's, the tools' names, each tool's own and the station pages'
+// shell's, the tools' names, each tool's own, the station pages' and the
+// bus line pages'
 /** @param {Tool[]} tools */
-export const stringTables = tools => [SHELL_STRINGS, toolNames(tools), ...tools.map(t => t.strings), STATION_STRINGS, HOME_STRINGS];
+export const stringTables = tools => [SHELL_STRINGS, toolNames(tools), ...tools.map(t => t.strings), STATION_STRINGS, LINE_STRINGS, HOME_STRINGS];
 
 // ── Facts checked by hand ───────────────────────────────────────────────────
 

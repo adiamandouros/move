@@ -83,14 +83,19 @@ test.describe('the buses', () => {
         await expect(page.locator('.stop-item')).toContainText('10341');
     });
 
-    test('a line in its other direction comes back the same, from the home page too', async ({ page }) => {
-        await page.goto('/buses?line=040&dir=1');
+    test('a line\'s page in its other direction comes back the same, from the home page too; on it, the tab starts over', async ({ page }) => {
+        await page.goto('/buses/040?dir=1');
         await expect(page.locator('.stop-item').first()).toBeVisible();
+        await expect(nav(page, 'buses')).toHaveAttribute('href', '/buses');
         await page.goto('/');
-        await expect(nav(page, 'buses')).toHaveAttribute('href', '/buses?line=040&dir=1');
+        await expect(nav(page, 'buses')).toHaveAttribute('href', '/buses/040?dir=1');
         await nav(page, 'buses').click();
-        await expect(page).toHaveURL(/\/buses\?line=040&dir=1$/);
+        await expect(page).toHaveURL(/\/buses\/040\?dir=1$/);
         await expect(page.locator('#line-bar [data-direction="1"]')).toHaveAttribute('aria-pressed', 'true');
+        // Its other direction is kept as it's chosen
+        await page.locator('#line-bar [data-direction="0"]').click();
+        await page.goto('/');
+        await expect(nav(page, 'buses')).toHaveAttribute('href', '/buses/040');
     });
 
     test('going back to the stops nearby forgets the stop; so does the buses tab, tapped on the buses', async ({ page }) => {

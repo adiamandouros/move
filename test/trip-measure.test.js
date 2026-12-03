@@ -10,7 +10,7 @@ import { browserModule } from './support/browser-modules.js';
 // on), the tram's from GPS positions made up here. The page's side:
 // test/browser/rider-times.spec.js; the server's: test/rider-times.test.js.
 
-const { measure, reportOf, targetsOf, dayType, holidays, byOf, GPS_METRES, STOP_METRES, STOPPED_SPEED, MOVING_SPEED, AFTER_MS, AWAY_METRES, MOST } = await browserModule('tools/trip/client/measure.js');
+const { measure, reportOf, targetsOf, byOf, GPS_METRES, STOP_METRES, STOPPED_SPEED, MOVING_SPEED, AFTER_MS, AWAY_METRES, MOST } = await browserModule('tools/trip/client/measure.js');
 const { placeOn, starting } = await browserModule('tools/trip/client/follow.js');
 
 const fixture = name => JSON.parse(readFileSync(new URL(`./fixtures/rider-times/${name}.json`, import.meta.url), 'utf8'));
@@ -270,19 +270,4 @@ test('the ways\' metro and tram rides as measured: their line, direction, stops 
     };
     const metro = { plan: { legs: [{ line: 'M1', dir: 'up', fromIndex: 1, toIndex: 2 }, { line: 'A1', dir: 'x', fromIndex: 0, toIndex: 1 }] } };
     assert.deepEqual(targetsOf(metro, rail), [{ line: 'M1', dir: 'up', stops: ['b', 'c'], points: [at(3, 4), at(5, 6)] }, null]);
-});
-
-test('the kind of day: weekdays, Saturdays, and Sundays with Greece\'s public holidays, Easter\'s moving with it', () => {
-    assert.equal(dayType('2026-11-27', 5), 'weekday');
-    assert.equal(dayType('2026-11-28', 6), 'saturday');
-    assert.equal(dayType('2026-11-29', 0), 'sunday');
-    assert.equal(dayType('2026-10-28', 3), 'sunday', 'Ochi day, a Wednesday');
-    assert.equal(dayType('2026-12-26', 6), 'sunday', 'a holiday on a Saturday runs as a Sunday');
-    // Orthodox Easter 2026: 12 April; 2027: 2 May
-    const y2026 = holidays(2026);
-    for (const day of ['02-23', '04-10', '04-13', '06-01', '01-06', '03-25', '05-01', '08-15', '12-25']) assert.ok(y2026.has(day), day);
-    assert.ok(!y2026.has('04-12'), 'Easter Sunday is a Sunday anyway');
-    const y2027 = holidays(2027);
-    for (const day of ['03-15', '04-30', '05-03', '06-21']) assert.ok(y2027.has(day), `2027 ${day}`);
-    assert.equal(y2026.size, 12);
 });
