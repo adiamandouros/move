@@ -14,11 +14,12 @@ import { fileURLToPath } from 'url';
 import express from 'express';
 import { dayType } from '../../public/js/core/days.js';
 import { favouriteButton, lineFavourite } from '../../public/js/core/favourites.js';
-import { format, formatDate, formatHtml, localName } from '../../public/js/core/html.js';
+import { format, formatDate, formatHtml, html, localName } from '../../public/js/core/html.js';
 import { BUS_LINES_PATH, busPlate, linePath, linePill, lineSlug, pillList } from '../../public/js/core/lines.js';
 import { latinName } from '../../public/js/core/text.js';
 import { DAY_STARTS, hourRows, lineStops, marksOf, middleRides, minutesIn, timesAt, timetableRows, wayWords } from '../../public/js/core/line-times.js';
 import { minutesMark } from '../../public/js/core/times.js';
+import { tripLink } from '../../public/js/core/trip-link.js';
 import { athensNow } from '../../tools/subway/client/network.js';
 import { LANGS, localPath, mergeStrings, stringGetter } from './i18n.js';
 import { nearStop, stationPlaces } from './bus-near.js';
@@ -273,6 +274,9 @@ export function lineView(data, line, lang, s, { dir = 0, dated = true } = {}) {
             hours: !today ? s('line.no-buses-today') : today.allDay ? s('line.all-day') : `${clock(today.first)}-${clock(today.last)}`,
             stops: listed,
             first: listed[0],
+            // A trip from it, on the Trip page (decision 88): the page's
+            // script follows the stop picked
+            trip: listed.length ? html`${tripLink({ from: { lat: stops[0].lat, lng: stops[0].lng, name: listed[0].name } })}` : null,
             timetable: schedule && listed.length ? stopTimetable(times, stops[0], kind, words, s) : null,
             facts: KINDS.map(k => ({ kind: k, today: k === kind, facts: factsView(facts[k], s) })),
             changes: [...changes.values()].map(station),

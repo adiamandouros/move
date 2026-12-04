@@ -3425,13 +3425,28 @@ body {
     gap: var(--wh-space-1);
 }
 
-/* Under the field: the stations near the stop, each a link */
-.line-stop-stations {
+/* Under the field: the stations near the stop, each a link, then a trip
+   from it (decision 88), wrapping onto a line of its own when they don't fit */
+.line-stop-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wh-space-2) var(--wh-space-3);
     margin-bottom: var(--wh-space-2);
 }
 
 .line-stop-stations:empty {
     display: none;
+}
+
+.line-trip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--wh-space-1);
+    min-height: 2.75rem;
+    font-size: var(--wh-fs-sm);
+    font-weight: 600;
+    text-decoration: none;
 }
 
 /* Its next buses: OASA's live times or the timetable's */

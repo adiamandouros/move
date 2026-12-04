@@ -555,7 +555,10 @@ Design G of the line-page canvas (decision 86), `/buses/040`. From the top:
   filled in the press colour, its name too), then the name and the stations
   near it as chips. Typing filters it by a stop's name or a station's, in
   Greek or Latin letters; searching, the rail goes. Under the block, the
-  stations near the stop as chips, each a link to its page.
+  stations near the stop as chips, each a link to its page, then "Trip
+  from here", its icon and words (`--wh-fs-sm`, strong, in the link
+  colour, at least 2.75rem tall), opening the Trip page from the stop
+  (decision 88); on a line of its own when they don't fit.
 - **"Next here"**, small and secondary, then its next two buses as time
   badges: OASA's live times; with none of the line, those not on their way
   yet by the timetable, "~" (decision 87); nothing when there are none.

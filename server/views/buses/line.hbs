@@ -64,12 +64,17 @@ stops and the other days' facts. --}}
                 <p id="line-stop-status" class="line-stop-status">{{#each directions}}{{#if shown}}{{#if first.side}}<span class="line-tag">{{first.only}}</span>{{/if}}{{/if}}{{/each}}</p>
             </div>
         </div>
-        {{!-- The stations near the stop, each a link to its page --}}
-        <ul id="line-stop-stations" class="station-chips line-stop-stations">
+        {{!-- The stations near the stop, each a link to its page, then a trip from it --}}
+        <div class="line-stop-links">
+            <ul id="line-stop-stations" class="station-chips line-stop-stations">
 {{#each directions}}{{#if shown}}{{#each first.stations}}
-            <li><a class="station-chip" href="{{href}}">{{pills}}<span class="sr-only">, </span>{{name}}</a></li>
+                <li><a class="station-chip" href="{{href}}">{{pills}}<span class="sr-only">, </span>{{name}}</a></li>
 {{/each}}{{/if}}{{/each}}
-        </ul>
+            </ul>
+{{#each directions}}{{#if shown}}{{#if trip}}
+            <a id="line-trip" class="line-trip" href="{{trip}}">{{icon "trip-from"}}{{t "line.trip-from"}}</a>
+{{/if}}{{/if}}{{/each}}
+        </div>
         {{!-- Its next buses: OASA's live times, or the timetable's (~) --}}
         <p id="line-next" class="line-next" hidden><span class="line-next-label">{{t "line.next-here"}}</span> <span class="line-next-badges"></span></p>
     </div>

@@ -9,7 +9,8 @@ import { watchLegStations } from '/tools/subway/render.js';
 import { drawStrips } from '/tools/subway/strip.js';
 import { suburbanHidden, tramHidden } from '/tools/subway/tram-switch.js';
 import { forgetTrip, keepPicked, keepRide, keepTrip, keptTrip } from './kept.js';
-import { linkedKey, linkedPlace, withoutLink } from './link.js';
+import { linkedEnd } from '/js/core/trip-link.js';
+import { linkedPlace, withoutLink } from './link.js';
 import { arrivalsUrl, stopLive } from './live.js';
 import { doorToDoor, isLongWalk } from './plan.js';
 import { placePicker } from './picker.js';
@@ -524,33 +525,42 @@ function start(metro) {
         if (input.value) input.dispatchEvent(new Event('input', { bubbles: true }));
     });
 
-    // A station linked to (/trip?to=syntagma, link.js): taken out of the
-    // address at once, so a reload keeps the trip as any other
-    const linked = toInput.value ? null : linkedKey(location.search);
-    if (linked) history.replaceState(history.state, '', withoutLink(location.href));
+    // What a link says of each end (/trip?to=syntagma,
+    // ?from=37.94211,23.64674&from-name=…, link.js): taken out of the address
+    // at once, so a reload keeps the trip as any other. An end typed into
+    // before this script started keeps what was typed
+    const said = { from: linkedEnd(location.search, 'from'), to: linkedEnd(location.search, 'to') };
+    if (said.from !== undefined || said.to !== undefined) history.replaceState(history.state, '', withoutLink(location.href));
+    const linked = { from: fromInput.value ? undefined : said.from, to: toInput.value ? undefined : said.to };
     // The trip kept from earlier in this session, unless something was typed
-    // first or a link says where to go. With no start kept, My location
-    // starts it as below
-    const kept = !linked && !fromInput.value && !toInput.value ? keptTrip(Date.now()) : null;
+    // first or a link says where to go or from. With no start kept, My
+    // location starts it as below
+    const kept = linked.from === undefined && linked.to === undefined && !fromInput.value && !toInput.value ? keptTrip(Date.now()) : null;
     const keptFrom = kept?.from ? placeFor(kept.from) : null;
     const keptTo = kept?.to ? placeFor(kept.to) : null;
     tell({ type: 'kept', from: keptFrom, to: keptTo, picked: kept?.picked ?? null });
     if (keptFrom) { fromInput.value = keptFrom.title; sayExact(fromPicker, keptFrom); }
     if (keptTo) { toInput.value = keptTo.title; sayExact(toPicker, keptTo); }
-    // The linked station is To, as if picked; a suburban station's name
-    // waits for trains.json. Not over what's been typed or picked meanwhile
-    if (linked) {
+    // Each end linked to is set as if picked (From turns My location off);
+    // a suburban station waits for trains.json. Not over what's been typed or
+    // picked meanwhile. One that can't be (a point outside Attica, a station
+    // Wayhop doesn't know) says so under its field
+    for (const [end, input, picker] of /** @type {const} */ ([['from', fromInput, fromPicker], ['to', toInput, toPicker]])) {
+        const link = linked[end];
+        if (link === undefined) continue;
         /** @param {import('../../../types/data.js').Trains | null} trains */
-        const linkTo = trains => {
-            const found = linkedPlace(metro, trains, linked, language);
-            if (!found || toInput.value) return Boolean(found);
+        const put = trains => {
+            const found = link && linkedPlace(metro, trains, link, language);
+            if (!found || input.value) return Boolean(found);
             const place = placeFor(found);
-            toInput.value = place.title;
-            sayExact(toPicker, place);
-            tell({ type: 'to', place, say: false });
+            input.value = place.title;
+            sayExact(picker, place);
+            tell({ type: end, place, say: false });
             return true;
         };
-        if (!linkTo(null)) loadTrains().then(trains => trains && linkTo(trains));
+        const unknown = () => { if (!input.value) picker.say(t('trip.link-unknown')); };
+        if (!link) unknown();
+        else if (!put(null)) loadTrains().then(trains => { if (!trains || !put(trains)) unknown(); });
     }
     // The ride followed from My location when the page was last open
     // (decision 58): taken up below, in place of a start from where the rider is
@@ -584,8 +594,9 @@ function start(metro) {
     // On when the page opens without a start: from a recent position at
     // once, then following it if the browser already allows that. Nothing
     // asks for the location here, and what's typed meanwhile wins. The
-    // answer isn't said, as nothing is said of a trip the page opens with
-    if (!fromInput.value) {
+    // answer isn't said, as nothing is said of a trip the page opens with.
+    // Not when a link says where from, even one still waiting for its trains
+    if (!fromInput.value && linked.from === undefined) {
         const last = lastPosition();
         if (resume) tell({ type: 'resume', ride: resume });
         else if (last && !inFrom()) tell({ type: 'use-location', position: last, say: false });

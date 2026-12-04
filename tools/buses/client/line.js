@@ -1,6 +1,6 @@
 import { distanceMeters } from '/js/core/geo.js';
 import { format, formatHtml, html, setHtml } from '/js/core/html.js';
-import { t } from '/js/core/i18n.js';
+import { localHref, t } from '/js/core/i18n.js';
 import { dayMinutes, everyNow, hourRows, marksOf, timesAt, timetableRows } from '/js/core/line-times.js';
 import { linePill, pillList } from '/js/core/lines.js';
 import { lastPosition, locationPermission, onLocation, showFollowing, startLocation } from '/js/core/location.js';
@@ -8,6 +8,7 @@ import { remember, restoreLinks } from '/js/core/remember.js';
 import { selectOnFirstTap } from '/js/core/select-on-tap.js';
 import { latinName } from '/js/core/text.js';
 import { keyedMinutes, markChanges, minutesBadge, minutesMark, soonTier, timeBadge } from '/js/core/times.js';
+import { tripLink } from '/js/core/trip-link.js';
 import { athensNow } from '/tools/subway/network.js';
 import { formatDistance } from './render.js';
 import { countDown, elapsedMinutes, isIdle, refreshEvery } from './timing.js';
@@ -150,10 +151,13 @@ function drawStatus() {
     }
 }
 
-// The stations near the stop, each a link to its page
+// The stations near the stop, each a link to its page in the page's
+// language, and a trip from the stop on the Trip page (decision 88)
 function drawStations() {
-    setHtml($('line-stop-stations'), html`${direction().stops[state.stop].stations.map(station => html`
-            <li><a class="station-chip" href="${station.href}">${pillList(station.lines.map(([id, name]) => linePill(id, name, 's')))}<span class="sr-only">, </span>${station.name}</a></li>`)}`);
+    const stop = direction().stops[state.stop];
+    setHtml($('line-stop-stations'), html`${stop.stations.map(station => html`
+            <li><a class="station-chip" href="${localHref(station.href)}">${pillList(station.lines.map(([id, name]) => linePill(id, name, 's')))}<span class="sr-only">, </span>${station.name}</a></li>`)}`);
+    $('line-trip')?.setAttribute('href', localHref(tripLink({ from: { lat: stop.lat, lng: stop.lng, name: optionName(state.stop) } })));
 }
 
 // The address: the direction and the stop picked, replaced, so Back leaves the page

@@ -184,7 +184,7 @@ const TEXT_PAGES = ['about', 'privacy', 'terms', 'contact'];
 // When the privacy and terms pages last changed in substance (shown on them)
 /** @type {Partial<Record<string, import('../../types/data.js').Names>>} */
 const UPDATED = {
-    privacy: { en: '28 November 2026', el: '28 Νοεμβρίου 2026' },
+    privacy: { en: '4 December 2026', el: '4 Δεκεμβρίου 2026' },
     terms: { en: '29 October 2026', el: '29 Οκτωβρίου 2026' },
 };
 

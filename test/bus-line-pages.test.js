@@ -133,6 +133,9 @@ test('the 040\'s page: both directions, their stops in order with the stations n
     const [there] = view.directions;
     assert.deepEqual(there.stops.slice(-2).map(stop => [stop.name, stop.side, stop.only]), [['ZAPPEIO', true, 'Only 22:00-06:00'], ['SYNTAGMA', false, '']]);
     assert.deepEqual([there.stops[0].name, there.first.name], ['PEIRAIAS', 'PEIRAIAS']);
+    // A trip from the stop, on the Trip page (decision 88): its place and name
+    const [first] = view.data.directions[0].stops;
+    assert.equal(String(there.trip), `/trip?from=${first.lat.toFixed(5)},${first.lng.toFixed(5)}&amp;from-name=PEIRAIAS`);
     // How far in each stop is, about: none for the first
     assert.equal(there.stops[0].into, '');
     assert.match(text(there.stops[14].into), /^~\d+'$/);
@@ -179,6 +182,7 @@ test('a line\'s page in Greek, its other direction, on a holiday, and as the sit
     assert.deepEqual(el.directions.map(d => [d.to, d.shown]), [['ΣΥΝΤΑΓΜΑ', false], ['ΠΕΙΡΑΙΑΣ', true]]);
     assert.equal(el.source, 'Ώρες από το πρόγραμμα του ΟΑΣΑ της 20/10/2026.');
     assert.equal(el.directions[0].stops.at(-2).only, 'Μόνο 22:00-06:00');
+    assert.match(String(el.directions[1].trip), /^\/trip\?from=[\d.]+,[\d.]+&amp;from-name=%CE%A3%CE%A5%CE%9D%CE%A4%CE%91%CE%93%CE%9C%CE%91$/, 'the shown direction\'s first stop, ΣΥΝΤΑΓΜΑ, by its Greek name');
     assert.deepEqual(el.directions[0].timetable.notes, [{ mark: '*', words: '22:00-06:00, περνούν και από ΖΑΠΠΕΙΟ' }]);
     const holiday = lineView({ ...data, today: { kind: 'sunday', holiday: true } }, line('040'), 'el', s('el'));
     assert.deepEqual(holiday.wholeTitles.filter(w => w.shown).map(w => w.title), ['Όλη η γραμμή, Κυριακή και αργίες']);
@@ -368,6 +372,7 @@ test('the pages in both languages, either direction, a 404 for a line that isn\'
     assert.match((await get('/el/buses/x95')).html, /<title>Λεωφορείο Χ95 ΣΥΝΤΑΓΜΑ - ΑΕΡΟΛ. ΑΘΗΝΩΝ \(EXPRESS\): δρομολόγια, ώρες και στάσεις - Wayhop<\/title>/);
     // Links in the Greek page stay Greek
     assert.match((await get('/el/buses/040')).html, /href="\/el\/subway\/stations\/syntagma"/);
+    assert.match((await get('/el/buses/040')).html, /<a id="line-trip" class="line-trip" href="\/el\/trip\?from=[\d.]+,[\d.]+&amp;from-name=[^"]+">/);
     for (const path of ['/buses/nope', '/buses/constructor', '/el/buses/__proto__']) assert.equal((await get(path)).status, 404, path);
     // The Buses page's view of a line, and a number written otherwise, moved for good
     for (const [from, to] of [
