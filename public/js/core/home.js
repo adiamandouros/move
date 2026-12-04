@@ -6,6 +6,7 @@ import { lastPosition, locationPermission, onLocation, onLocationProblem, restar
 import { lineEnd } from './metro.js';
 import { nearestBusStop, nearestStation, stationTrains, starredStations } from './near.js';
 import { countBadges, keyedMinutes, markChanges } from './times.js';
+import { tripLink } from './trip-link.js';
 import { distanceMeters } from './geo.js';
 import { athensClock, isTimetableExpired, withTram } from '/tools/subway/network.js';
 import { departureChip } from '/tools/subway/render.js';
@@ -75,13 +76,13 @@ const state = {
 
 // ── The starred stations ────────────────────────────────────────────────────
 
-// Each a link to the Trip page with it as To (/trip?to=, link.js there);
+// Each a link to the Trip page with it as To (/trip?to=, trip-link.js);
 // a suburban station's once trains.json is in
 /** @param {import('../../../types/data.js').Trains | null} trains */
 function drawStars(trains) {
     if (!state.metro) return;
     const shown = starredStations(state.metro, trains, favourites().station, language);
-    setHtml(stars, html`${shown.map(({ key, name }) => html`<li><a class="star-chip" href="${localHref('/trip')}?to=${encodeURIComponent(key)}">${icon('favourite', '', { filled: true })}${heardAfter(t('near.trip-to'), name, name)}</a></li>`)}`);
+    setHtml(stars, html`${shown.map(({ key, name }) => html`<li><a class="star-chip" href="${localHref(tripLink({ to: { key } }))}">${icon('favourite', '', { filled: true })}${heardAfter(t('near.trip-to'), name, name)}</a></li>`)}`);
     stars.hidden = !shown.length;
     return shown.length < favourites().station.length;
 }

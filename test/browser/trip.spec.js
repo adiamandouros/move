@@ -1927,16 +1927,61 @@ test.describe('the trip page', () => {
                 await expect(page.getByRole('combobox', { name: 'Προς' })).toHaveValue('Σύνταγμα');
             });
 
-            test('a link with a suburban station once its trains are in; one with a station Wayhop doesn\'t know, nothing', async ({ page }) => {
+            test('a link with a suburban station once its trains are in; one with a station Wayhop doesn\'t know says so under To', async ({ page }) => {
                 await page.goto('/trip?to=piraeus-suburban');
                 await expect(to(page)).toHaveValue('Piraeus');
                 await expect(page.locator('.trip-card').first()).toBeVisible();
                 await page.goto('/trip?to=nowhere');
+                await expect(page.locator('#trip-to-status')).toHaveText('The link\'s place can\'t be planned with: Wayhop plans trips in Attica');
                 await expect(to(page)).toHaveValue('');
                 await expect(page.locator('.trip-intro')).toBeVisible();
                 await expect(page).toHaveURL(/\/trip$/);
+                await page.goto('/el/trip?to=nowhere');
+                await expect(page.locator('#trip-to-status')).toHaveText('Το μέρος του συνδέσμου δεν μπορεί να χρησιμοποιηθεί: το Wayhop σχεδιάζει διαδρομές στην Αττική');
             });
         });
+    });
+});
+
+// Decision 88: a link names a point with its name for either end, as a bus
+// line page's "Trip from here" does and other sites and apps may (made and
+// read by /js/core/trip-link.js; the formats in trip-link.test.js)
+test.describe('a link that names a place', () => {
+    test('To a point: planned to by its name, from My location; the link gone from the address, the trip kept', async ({ page }) => {
+        await page.goto(`/trip?to=${PARK.lat},${PARK.lng}&to-name=${encodeURIComponent('Άλσος Παπαστράτου')}`);
+        await expect(to(page)).toHaveValue('Άλσος Παπαστράτου');
+        await expect(page.locator('#trip-to-status')).toHaveText('');
+        await expect(from(page)).toHaveValue('My location');
+        await expect(page.locator('#trip-locate')).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.locator('.trip-card').first()).toBeVisible();
+        await expect(page).toHaveURL(/\/trip$/);
+        await page.reload();
+        await expect(to(page)).toHaveValue('Άλσος Παπαστράτου');
+        await expect(page.locator('.trip-card').first()).toBeVisible();
+    });
+
+    test('From and To both points: From set as if picked, so My location stays off; planned as picking them would', async ({ page }) => {
+        await page.goto(`/trip?from=${MENELAOU_45.lat},${MENELAOU_45.lng}&from-name=${encodeURIComponent('Μενελάου 45')}&to=${PARK.lat},${PARK.lng}&to-name=Park`);
+        await expect(from(page)).toHaveValue('Μενελάου 45');
+        await expect(to(page)).toHaveValue('Park');
+        await expect(page.locator('#trip-locate')).toHaveAttribute('aria-pressed', 'false');
+        // pickPark's trip: the walk to Pl. Dabaki, then the 040
+        await expect(page.locator('.trip-card').first()).toContainText('040');
+        await expect(page).toHaveURL(/\/trip$/);
+    });
+
+    test('a point outside Attica isn\'t set and says so under its field; My location doesn\'t take a From the link named', async ({ page }) => {
+        // From Thessaloniki to Syntagma
+        await page.goto('/trip?from=40.6401,22.9444&from-name=Thessaloniki&to=syntagma');
+        await expect(to(page)).toHaveValue('Syntagma');
+        await expect(page.locator('#trip-from-status')).toHaveText('The link\'s place can\'t be planned with: Wayhop plans trips in Attica');
+        await expect(from(page)).toHaveValue('');
+        await expect(page.locator('#trip-locate')).toHaveAttribute('aria-pressed', 'false');
+        await expect(page).toHaveURL(/\/trip$/);
+        // Picked by hand then, as ever
+        await page.locator('#trip-locate').click();
+        await expect(from(page)).toHaveValue('My location');
+        await expect(page.locator('.trip-card').first()).toBeVisible();
     });
 });
 

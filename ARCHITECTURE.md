@@ -264,10 +264,14 @@ pages use.
   was on them. Opened again, the page searches the same again, so the same
   way comes back, and places the rider where they were on it; nothing is
   planned again from where they are until a fix puts them off it. A link
-  with a station, `/trip?to=<station>` (Home's starred stations,
-  `tools/trip/client/link.js`, [decision 81](docs/decisions/0081-home-is-near-you.md)),
-  sets To in place of the trip kept, and is taken out of the address, so
-  the trip is kept as any other.
+  that names an end, `/trip?to=<station>` (Home's starred stations,
+  [decision 81](docs/decisions/0081-home-is-near-you.md)) or a point with
+  its name, `/trip?from=<lat>,<lng>&from-name=<name>` (a bus line page's
+  "Trip from here"), sets that end in place of the trip kept, and is taken
+  out of the address, so the trip is kept as any other
+  ([decision 88](docs/decisions/0088-a-place-in-a-link-to-the-trip-page.md)).
+  `/js/core/trip-link.js` makes and reads these links, so every side
+  agrees; `tools/trip/client/link.js` turns what one names into a place.
 - Scripts import each other by absolute URL (`/js/core/i18n.js`). An import
   map in every page points each of those URLs at its version (`?v=<hash>`;
   [decision 1](docs/decisions/0001-no-build-step.md)).

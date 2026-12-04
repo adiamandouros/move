@@ -99,6 +99,30 @@ test('a stop picked from the list: by its name or a station near it, with the ke
     await expect(page).toHaveURL(/\/buses\/040$/);
 });
 
+// Decision 88: a trip from the stop picked, on the Trip page
+test('"Trip from here" follows the stop picked and opens the Trip page from it; in Greek, it and the stations near the stop stay Greek', async ({ page }) => {
+    await page.goto('/buses/040');
+    await expect(field(page)).toHaveValue('MAKRYGIANNH');
+    const trip = page.getByRole('link', { name: 'Trip from here' });
+    await expect(trip).toHaveAttribute('href', /^\/trip\?from=37\.\d{5},23\.\d{5}&from-name=MAKRYGIANNH$/);
+    await field(page).click();
+    await page.keyboard.type('φιξ');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(field(page)).toHaveValue('ST. SYGGROY-FIX');
+    await expect(trip).toHaveAttribute('href', /&from-name=ST\.%20SYGGROY-FIX$/);
+    await trip.click();
+    await expect(page).toHaveURL(/\/trip$/);
+    await expect(page.getByRole('combobox', { name: 'From' })).toHaveValue('ST. SYGGROY-FIX');
+    await expect(page.locator('#trip-locate')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('combobox', { name: 'To' })).toHaveValue('');
+    // In Greek, once the page's script has drawn the stop picked
+    await page.goto('/el/buses/040');
+    await expect(page.getByRole('combobox', { name: 'Στάση' })).toHaveValue('ΜΑΚΡΥΓΙΑΝΝΗ');
+    await expect(page.locator('#line-stop-stations').getByRole('link', { name: /Ακρόπολη/ })).toHaveAttribute('href', '/el/subway/stations/acropolis');
+    await expect(page.getByRole('link', { name: 'Διαδρομή από εδώ' })).toHaveAttribute('href', /^\/el\/trip\?from=37\.\d{5},23\.\d{5}&from-name=%CE%9C%CE%91%CE%9A%CE%A1%CE%A5%CE%93%CE%99%CE%91%CE%9D%CE%9D%CE%97$/);
+});
+
 test('another day: its buses at the stop and the whole line that day; the night route\'s buses marked', async ({ page }) => {
     await page.goto('/buses/040');
     await expect(page.locator('.tt-next')).toHaveCount(1);
