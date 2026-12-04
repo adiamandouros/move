@@ -474,7 +474,9 @@ the change.
 
 - **Moving between pages**: the page cross-fades and the current tab's
   highlight slides to the new one, a quarter of a second; the bottom bar
-  and the sidebar stay put (`@view-transition` in `style.css`). The
+  and the sidebar stay put (`style.css`; that a page takes part,
+  `@view-transition`, is in its `<head>`, so it's there however late
+  `style.css` comes). The
   highlight is a layer of its own (the tab's `::before`): it slides alone,
   the icons and labels staying in the bar and turning as it passes, and it
   only moves, never resizes, so a phone plays it smoothly while the new

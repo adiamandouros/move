@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { PAGE_TRANSITION_SCRIPT } from '../public/js/core/page-transition.js';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { PAGE_TRANSITION_SCRIPT, PAGE_TRANSITION_STYLE } from '../public/js/core/page-transition.js';
 import { inlineScripts } from '../server/csp.js';
 import { renderPages } from '../server/pages/index.js';
 
@@ -79,4 +81,26 @@ test('every page has the script in <head>', () => {
         assert.ok(inlineScripts(html).includes(PAGE_TRANSITION_SCRIPT), `${path} runs the script`);
         assert.ok(html.indexOf(PAGE_TRANSITION_SCRIPT) < html.indexOf('</head>'), `${path}: in <head>`);
     }
+});
+
+// Chrome decides whether the new page takes part as its <body> starts: a
+// stylesheet still on its way then counts as none (4 December 2026). What a
+// person sees with style.css late: test/browser/motion.spec.js.
+const styles = (/** @type {string} */ html) => [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map(([, text]) => text);
+
+test('every page takes part in moving between pages in its own <head>, before anything that may come late', () => {
+    const { pages, notFound, errorPage } = renderPages();
+    for (const [path, html] of Object.entries({ ...pages, '404': notFound('/'), error: errorPage('/el/') })) {
+        assert.deepEqual(styles(html), [PAGE_TRANSITION_STYLE], `${path}: its one inline style`);
+        assert.ok(html.indexOf(PAGE_TRANSITION_STYLE) < html.indexOf('</head>'), `${path}: in <head>`);
+    }
+    assert.match(PAGE_TRANSITION_STYLE, /^@media \(prefers-reduced-motion: no-preference\) \{ @view-transition \{ navigation: auto; \} \}$/);
+});
+
+test('no stylesheet says whether a page takes part, so none can come too late, and the admin pages take none', () => {
+    const sheets = execFileSync('git', ['ls-files', '*.css'], { encoding: 'utf8' }).trim().split('\n');
+    assert.ok(sheets.includes('public/css/style.css'));
+    for (const sheet of sheets) assert.doesNotMatch(readFileSync(sheet, 'utf8'), /@view-transition\s*\{/, sheet);
+    const admin = renderPages().renderAdmin({ title: 'Admin', content: '' });
+    assert.doesNotMatch(admin, /@view-transition\s*\{/);
 });

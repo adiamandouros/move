@@ -1,7 +1,17 @@
-// Moving between pages (decision 82, the @view-transition in style.css). Run
-// in <head> before the page is drawn (layout.hbs), as the colour mode's
-// script is (theme.js): the transition starts when the new page is first
-// drawn, mostly before the page's own scripts have run.
+// Moving between pages (decision 82). Both in <head> (layout.hbs), there
+// before the page is drawn, as the colour mode's script is (theme.js): the
+// transition starts when the new page is first drawn, mostly before the
+// page's own scripts have run.
+
+// The page takes part: a style in the page itself, not in style.css. Chrome
+// decides as the new page's <body> starts, and a stylesheet still on its way
+// then counts as none: the cross-fade was lost and Chrome threw "Transition
+// was aborted because of invalid state. ViewTransition opt-in disabled",
+// where no script can catch it, as the page never gets the transition (about
+// one move in eight on wayhop.gr, 4 December 2026). Only when the phone
+// hasn't asked for less motion; the rest of it, what moves and how, is in
+// style.css, there by the time anything is drawn.
+export const PAGE_TRANSITION_STYLE = '@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }';
 
 // The current tab's highlight (.nav-btn.active::before) slides as a move
 // alone. The browser's own slide also resizes it, which a phone can't play

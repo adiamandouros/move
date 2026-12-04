@@ -112,8 +112,9 @@ test('no HTML in plain strings: views or html`` only', () => {
     assert.deepEqual(found, []);
 });
 
-// (and the scripts in <head> for the colour mode and moving between pages:
-// our own constants, with no input in them)
+// (and the scripts in <head> for the colour mode and moving between pages,
+// and the style there that a page takes part in moving: our own constants,
+// with no input in them)
 test('views put nothing in unescaped but the page inside the layouts', () => {
     const unescaped = [];
     const walk = (node, file) => {
@@ -122,8 +123,8 @@ test('views put nothing in unescaped but the page inside the layouts', () => {
         for (const value of Object.values(node)) if (value && typeof value === 'object' && value !== node.loc) walk(value, file);
     };
     for (const { file, text } of sources(['server/views', 'admin', 'tools']).filter(f => f.file.endsWith('.hbs'))) walk(parseTemplate(text), file);
-    assert.deepEqual(unescaped.sort(), ['admin/layout.hbs: {{{content}}}', 'server/views/layout.hbs: {{{content}}}', 'server/views/partials/head.hbs: {{{themeScript}}}',
-        'server/views/partials/head.hbs: {{{transitionScript}}}']);
+    assert.deepEqual(unescaped.sort(), ['admin/layout.hbs: {{{content}}}', 'server/views/layout.hbs: {{{content}}}', 'server/views/layout.hbs: {{{transitionStyle}}}',
+        'server/views/partials/head.hbs: {{{themeScript}}}', 'server/views/partials/head.hbs: {{{transitionScript}}}']);
 });
 
 test('what goes into <head> is escaped: title, description, structured data', () => {

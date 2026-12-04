@@ -1,6 +1,6 @@
 import { html } from '../../public/js/core/html.js';
 import { STATION_PAGES } from '../../public/js/core/metro.js';
-import { PAGE_TRANSITION_SCRIPT } from '../../public/js/core/page-transition.js';
+import { PAGE_TRANSITION_SCRIPT, PAGE_TRANSITION_STYLE } from '../../public/js/core/page-transition.js';
 import { FIRST_PAINT_SCRIPT } from '../../public/js/core/theme.js';
 import { adUnit } from '../ads.js';
 import { FONTS, importMap, versioned } from './assets.js';
@@ -79,6 +79,7 @@ export function createRenderer(tools, pagePaths, config, layoutFile = 'server/vi
             lang,
             themeScript: FIRST_PAINT_SCRIPT,
             transitionScript: PAGE_TRANSITION_SCRIPT,
+            transitionStyle: PAGE_TRANSITION_STYLE,
             // For icon() in the browser (public/js/core/html.js); built with
             // html``, so Handlebars keeps the = of its ?v= as it is
             icons: html`${versioned('/icons.svg')}`,
