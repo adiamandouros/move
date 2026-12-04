@@ -6,6 +6,7 @@ import { createAdmin } from './admin/index.js';
 import { BUILD_DIR, loadCurated, rebuildSoon } from './data/index.js';
 import { runDiagnostics } from './diagnostics/index.js';
 import { createBusApi } from './oasa/index.js';
+import { createScheduled } from './oasa/scheduled.js';
 import { createOasaClient } from './oasa/client.js';
 import { createCollector } from './oasa/collector.js';
 import { createUsage } from './oasa/usage.js';
@@ -62,6 +63,7 @@ const DATA_DIR = path.join(ROOT, 'data');
  *   fetch?: typeof globalThis.fetch, usage?: ReturnType<typeof createUsage>, oasaClient?: ReturnType<typeof createOasaClient>,
  *   limiter?: { take(key: string, stops: number): number }, logError?: (message: string) => void,
  *   processGuard?: ReturnType<typeof createProcessGuard>, curated?: typeof loadCurated,
+ *   scheduled?: ReturnType<typeof createScheduled>,
  * }} [options]
  */
 export function createApp({
@@ -80,6 +82,8 @@ export function createApp({
     logError = console.error,
     processGuard = createProcessGuard(),
     curated = loadCurated,
+    // A stop's buses not on their way yet, by the timetable (decision 87)
+    scheduled = createScheduled({ schedulesFile: path.join(buildDir, 'bus-schedules.json'), linesFile: path.join(buildDir, 'bus-lines.json') }),
 } = {}) {
     const { relays, cspMode } = config;
     // Pages first: the Content-Security-Policy is built from their inline scripts
@@ -110,6 +114,7 @@ export function createApp({
         stopsFile: path.join(buildDir, 'bus-stops.json'),
         passesDir,
         relays,
+        scheduled,
         usage,
         client: oasaClient,
         limiter,

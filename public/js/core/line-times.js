@@ -22,8 +22,9 @@ import { format, html } from './html.js';
  */
 /**
  * A bus at a stop: when (minutes after the day's midnight, past 1440 in the
- * night), its way, and whether that's worked out rather than when it leaves
- * @typedef {{ at: number, way: number, est: boolean }} StopTime
+ * night), its way, whether that's worked out rather than when it leaves, and
+ * when it leaves its way's first stop (so whether it's on its way yet)
+ * @typedef {{ at: number, way: number, est: boolean, leaves: number }} StopTime
  */
 
 // A day's buses run from 04:30 to 04:30, the night's the day's last
@@ -87,7 +88,7 @@ export function timesAt(direction, kind, stop) {
     const calls = new Map(stop.calls);
     return direction[kind].flatMap(([start, ride, way]) => {
         const i = calls.get(way);
-        return i === undefined ? [] : [{ at: timeOf(start, ride, direction.ways[way].share[i]), way, est: i > 0 }];
+        return i === undefined ? [] : [{ at: timeOf(start, ride, direction.ways[way].share[i]), way, est: i > 0, leaves: timeOf(start, ride, 0) }];
     }).sort((a, b) => a.at - b.at || a.way - b.way);
 }
 

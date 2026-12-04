@@ -47,6 +47,9 @@ test('counting down takes minutes off and drops buses that should have come', ()
     assert.equal(countDown(undefined, 3), undefined);
     const unavailable = { arrivals: [], unavailable: true };
     assert.equal(countDown(unavailable, 3), unavailable);
+    // The buses not on their way yet by the timetable (decision 87) count down the same way
+    assert.deepEqual(countDown({ arrivals: [], scheduled: [{ line: 'Χ95', minutes: 1 }, { line: 'Χ95', minutes: 13 }] }, 2),
+        { arrivals: [], scheduled: [{ line: 'Χ95', minutes: 11 }] });
 });
 
 test('the Buses page counts down by the rule every page does (times.js minutesLeft, decision 61)', () => {

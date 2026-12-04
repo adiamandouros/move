@@ -369,6 +369,10 @@ version they started with, and it takes over once they're closed
   direct, the Cloudflare Worker, the home relay ([proxy/README.md](proxy/README.md);
   [decision 27](docs/decisions/0027-oasa-direct-first.md)). A route that keeps
   failing rests for 10 minutes.
+- `scheduled.js`: beside OASA's buses, each answer of `/api/arrivals` has
+  the stop's buses not on their way yet by the timetable, for the lines and
+  directions OASA shows none for (`scheduled`, worked out from
+  `bus-schedules.json` with `/js/core/line-times.js`; [decision 87](docs/decisions/0087-buses-not-yet-on-their-way.md)).
 - `arrivals.js`: each stop's arrivals are shared by everyone for 30 s; while
   requests queue for OASA (over 2 s, over 5 s), for 60 s or 90 s, counted
   down and marked stale from a minute old. When OASA can't be reached, the

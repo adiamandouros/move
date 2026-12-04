@@ -380,15 +380,18 @@ the row's whole width: its plate, where it goes (up to two lines before
 it's cut short) and its time at the right end, level with the plate. The
 whole of both lines, but for the star and the walking figure, is the
 button that opens the stop. Its code isn't on the stop's line, where it
-was one number too many; screen readers hear it with the name. The nearest
-stop on a line has a bar in the press colour down its left.
+was one number too many; screen readers hear it with the name.
 
 Opened, the list of buses takes the next bus's place, drawn the same way:
 one row a line and where it goes, its plate as large as the next bus's,
 every plate in the stop as wide, so where each bus goes starts at one
 edge. The line's next bus is the badge at the right; its next two are
 under where it goes, "then in 15', 31'", badges drawn as the words around
-them. Under the rows, its lines, then "Stop 10361" (the code, as on its
+them. After OASA's buses, the lines with a bus not on its way yet by the
+timetable (decision 87): a quiet line, small and secondary, "Not on their
+way yet, by the timetable", then their rows drawn the same way, every time
+"~". With no bus from OASA, its words first ("No upcoming arrivals"), then
+those. Under the rows, its lines, then "Stop 10361" (the code, as on its
 sign), smaller, at the right end of the lines' last line.
 
 ### Walking directions
@@ -554,7 +557,8 @@ Design G of the line-page canvas (decision 86), `/buses/040`. From the top:
   Greek or Latin letters; searching, the rail goes. Under the block, the
   stations near the stop as chips, each a link to its page.
 - **"Next here"**, small and secondary, then its next two buses as time
-  badges: OASA's live times, or the timetable's with "~".
+  badges: OASA's live times; with none of the line, those not on their way
+  yet by the timetable, "~" (decision 87); nothing when there are none.
 - **Its buses by the hour**: "Departures" (`--wh-fs-lg`) where every time
   is a bus leaving, "Times here" where they're worked out, with "Now"
   (another day "This time") at the right once the window is scrolled away.

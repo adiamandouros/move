@@ -292,26 +292,33 @@ function listen() {
 
 // ── The next buses ──────────────────────────────────────────────────────────
 
-// This line's buses at the stop that OASA says are coming, this way: its
-// ways' routes, or a route of the line OASA hasn't told us of that isn't
-// the other way's
-function liveBuses() {
+// This line's buses at the stop, this way: its ways' routes, or a route of
+// the line OASA hasn't told us of that isn't the other way's. OASA's
+// (`arrivals`), or those not on their way yet by the timetable (`scheduled`,
+// decision 87), counted down to now
+/** @param {'arrivals' | 'scheduled'} which */
+function buses(which) {
     const shown = countDown(state.result, elapsedMinutes(state.fetched || undefined, Date.now()));
     const mine = new Set(direction().ways.map(way => way.route));
     const theirs = new Set(data.directions.filter((_, i) => i !== state.dir).flatMap(d => d.ways.map(way => way.route)));
-    return (shown?.arrivals ?? []).filter(a => mine.has(a.route ?? '') || (a.line === data.line && !theirs.has(a.route ?? '')));
+    return (shown?.[which] ?? []).filter(a => mine.has(a.route ?? '') || (a.line === data.line && !theirs.has(a.route ?? '')));
 }
 
-// "Next here": the next two live, or by the timetable (~) for today.
+// "Next here": the next two live; with none, once OASA has answered, those
+// not on their way yet by the timetable (~): one that should be on its way
+// and OASA doesn't show isn't coming (decision 87). Before an answer, or
+// with none to be had, the timetable's next two (~).
 // fresh: drawn for a new answer, its changed times marked so (a ring), else
 // counted down (a roll)
 function drawNext(fresh = false) {
-    const live = liveBuses();
+    const live = buses('arrivals');
     const now = nowMinutes();
-    const timed = live.length ? [] : timesAt(direction(), data.kind, direction().stops[state.stop]).filter(time => time.at >= now).slice(0, NEXT_SHOWN);
+    const answered = state.result !== undefined && !state.result.unavailable;
+    const later = answered ? buses('scheduled').map(a => a.minutes)
+        : timesAt(direction(), data.kind, direction().stops[state.stop]).filter(time => time.at >= now).map(time => time.at - now);
     const badges = live.length
         ? live.slice(0, NEXT_SHOWN).map(a => minutesBadge(a.minutes, t))
-        : timed.map(time => timeBadge(soonTier(time.at - now), minutesMark(time.at - now, t, { about: true })));
+        : later.slice(0, NEXT_SHOWN).map(minutes => timeBadge(soonTier(minutes), minutesMark(minutes, t, { about: true })));
     const holder = /** @type {HTMLElement} */ (next.querySelector('.line-next-badges'));
     const before = keyedMinutes(next);
     setHtml(holder, html`${badges.map((badge, i) => html`<span data-key="${i}">${badge}</span>`)}`);

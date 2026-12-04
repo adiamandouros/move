@@ -133,6 +133,11 @@ test.describe('with a keyboard', () => {
         await page.goto('/info');
         await openSection(page, '#toggle-map');
         await page.locator('#toggle-suburban').click();
+        // The railway's part open and its map drawn (the list's links come
+        // with it) before its list is opened: on GitHub's desktop run (3 Dec
+        // 2026) a click while the part still slid open left the list shut
+        await expect(page.locator('#suburban')).toHaveClass(/\bshow\b/);
+        await expect(page.locator('#suburban-map .map-svg')).toBeAttached();
         await page.locator('#toggle-suburban-station-list').click();
         const athens = page.locator('#suburban-station-list a', { hasText: /^Athens$/ }).first();
         // The list on screen first: a link still in the closed list takes no

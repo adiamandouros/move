@@ -134,3 +134,33 @@ test('the Trip page\'s live times are counted apart: a search when it starts, a 
     assert.equal(api.status().usage.hour.trips, undefined, 'nothing counted for the trip finder');
 });
 
+
+// Beside OASA's buses, a stop's not on their way yet by the timetable
+// (decision 87, server/oasa/scheduled.js): asked with OASA's buses there,
+// sent only where there are some
+test('the answer carries the stop\'s buses not on their way yet, worked out with OASA\'s there', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'scheduled-'));
+    const stopsFile = join(dir, 'bus-stops.json');
+    writeFileSync(stopsFile, JSON.stringify({ fields: ['code', 'lat', 'lng'], stops: [['10183', 37.9, 23.6], ['10341', 37.97, 23.73]] }));
+    const client = {
+        request: async (act, stop) => act === 'getStopArrivals' && stop === '10183' ? [{ route_code: 3922, veh_code: 1, btime2: '4' }] : [],
+        status: () => ({ at: now(), routes: [] }),
+    };
+    /** @type {[string, unknown[]][]} */
+    const asked = [];
+    const scheduled = { at: (code, live) => {
+        asked.push([code, live.map(a => a.route)]);
+        return code === '10341' ? [{ line: '040', to: { el: 'ΠΕΙΡΑΙΑΣ', en: 'PEIRAIAS' }, route: '3923', minutes: 5 }] : [];
+    } };
+    const app = express().use('/api', createBusApi({ client, stopsFile, now, scheduled }));
+    const local = await listen(app);
+    try {
+        const { stops } = await (await fetch(`${local.url}/api/arrivals?stops=10183,10341`)).json();
+        assert.deepEqual(asked, [['10183', ['3922']], ['10341', []]]);
+        assert.equal(stops['10183'].scheduled, undefined, 'none there: not sent');
+        assert.equal(stops['10183'].arrivals.length, 1);
+        assert.deepEqual(stops['10341'].scheduled, [{ line: '040', to: { el: 'ΠΕΙΡΑΙΑΣ', en: 'PEIRAIAS' }, route: '3923', minutes: 5 }]);
+    } finally {
+        local.close();
+    }
+});

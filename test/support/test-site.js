@@ -9,6 +9,7 @@ import { gzipSync } from 'zlib';
 import express from 'express';
 import { buildIndex } from '../../scripts/places/build.js';
 import { createApp } from '../../server/app.js';
+import { createScheduled } from '../../server/oasa/scheduled.js';
 import { loadCurated } from '../../server/data/index.js';
 import { loadConfig } from '../../server/config.js';
 import { LIFTS_PAGE } from '../../server/info/lifts.js';
@@ -17,6 +18,8 @@ import { raw } from '../fixtures/places.js';
 import { liftsPage } from '../fixtures/stasy-lifts.js';
 
 export const DATA = fileURLToPath(new URL('../browser/data/', import.meta.url));
+// The browsers' clock in the browser tests (fixtures.js), for what the server works out by the time
+export const TESTS_NOON = '2026-10-21T12:00:00+03:00';
 
 // The site's settings (server/config.js), whatever .env says: the policy
 // enforced, so a page that breaks it fails its browser tests
@@ -186,6 +189,9 @@ export const site = ({ env = {}, ...overrides } = {}) => createApp({
     oasaClient,
     // Every test comes from 127.0.0.1, so the per-visitor limit would be shared
     limiter: { take: () => 0 },
+    // The buses not on their way yet (decision 87) by the tests' clock, as
+    // the browsers have it: Wednesday 21 October 2026, 12:00 (fixtures.js)
+    scheduled: createScheduled({ schedulesFile: join(DATA, 'bus-schedules.json'), linesFile: join(DATA, 'bus-lines.json'), now: () => new Date(TESTS_NOON) }),
     ...overrides,
 });
 // The site with /api/arrivals answered by `handler` instead

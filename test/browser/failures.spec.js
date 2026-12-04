@@ -25,7 +25,8 @@ test.describe('OASA down', () => {
         await page.goto('/buses');
         await expect(status(page)).toHaveText('Live times are unavailable right now.');
         await expect(page.locator('.stop-item').first()).toContainText('Live times are unavailable right now.');
-        await expect(page.locator('.stop-item .time-badge')).toHaveCount(0);
+        // No live time (the buses not on their way yet, by the timetable, are no live times: decision 87)
+        await expect(page.locator('.stop-item :is(.header-badge-wrap, .arrival-row:not(.arrival-timetable)) .time-badge')).toHaveCount(0);
         expect(await axe(page)).toEqual([]);
 
         // Not before its time…

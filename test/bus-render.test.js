@@ -19,6 +19,7 @@ const STATES = {
     'buses on the way': { arrivals },
     'no buses': { arrivals: [] },
     'unavailable': { arrivals: [], unavailable: true },
+    'buses not on their way yet': { arrivals, scheduled: [{ line: 'Χ95', to: { el: 'ΑΕΡΟΔΡΟΜΙΟ', en: 'AIRPORT' }, minutes: 12 }] },
 };
 
 for (const lang of ['en', 'el']) {
@@ -120,6 +121,32 @@ test('one row a line and where it goes: the next bus, then the next two', async 
     ] }, 1)).split(/<li class="arrival-row" data-key="[^"]*">/).slice(1);
     assert.equal(first.length, 1);
     assert.match(first[0], /then/);
+});
+
+// Decision 87: after OASA's, the lines it shows no bus for that have one not
+// on its way yet, by the timetable, under a line saying so, their times "~"
+test('a stop\'s buses not on their way yet: after the live ones, said so, their times about', async () => {
+    const { arrivalRows } = await browserModule('tools/buses/client/render.js', 'en');
+    const airport = { el: 'ΑΕΡΟΔΡΟΜΙΟ', en: 'AIRPORT' };
+    const scheduled = [{ line: 'Χ95', to: airport, minutes: 3 }, { line: 'Χ95', to: airport, minutes: 15 }, { line: '040', to: { en: 'PIRAEUS' }, minutes: 20 }];
+    const html = String(arrivalRows({ arrivals: [{ line: '3', to: { en: 'NEA FILOTHEI' }, minutes: 4 }], scheduled }));
+    const parts = html.split('arrival-later');
+    assert.equal(parts.length, 2);
+    assert.match(parts[0], /NEA FILOTHEI/, 'the live bus first');
+    assert.match(parts[1], /Not on their way yet, by the timetable/);
+    const later = parts[1].split(/<li class="arrival-row arrival-timetable" data-key="[^"]*">/).slice(1);
+    assert.equal(later.length, 2);
+    assert.equal(spoken(later[0]).replace(/\s+/g, ' ').trim(), 'Line Χ95 , AIRPORT, about 3 minutes , then in about 15 minutes');
+    assert.match(later[0], /<span aria-hidden="true">~3'<\/span>/);
+    // Keyed apart from a live row of the same line, so a bus going from one to the other isn't one changing time
+    assert.match(parts[1], /data-key="Χ95\nAIRPORT\n~"/);
+    // None live: OASA's word first, then the timetable's
+    const none = String(arrivalRows({ arrivals: [], scheduled }));
+    assert.ok(none.indexOf('No upcoming arrivals') < none.indexOf('Not on their way yet'));
+    // Home's few rows: the live ones first, the timetable's in what's left
+    const home = String(arrivalRows({ arrivals: [{ line: '3', to: { en: 'NEA FILOTHEI' }, minutes: 4 }], scheduled }, 2));
+    assert.equal((home.match(/class="arrival-row/g) ?? []).length, 2);
+    assert.equal(String(arrivalRows({ arrivals: [{ line: '3', to: { en: 'X' }, minutes: 4 }], scheduled }, 1)).includes('arrival-later'), false);
 });
 
 test('every line is listed; an unknown line or destination says so', async () => {

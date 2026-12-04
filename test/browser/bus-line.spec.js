@@ -22,8 +22,10 @@ test('its stop: the nearest you, its next buses and its buses by the hour; the o
     await expect(page.locator('#line-nearest')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#line-stop-status')).toContainText(/Nearest to you.*\d+ m from you/);
     await expect(page.locator('#line-stop-stations').getByRole('link', { name: /Acropolis/ })).toHaveAttribute('href', '/subway/stations/acropolis');
-    // Its next buses, and its buses today by the hour: worked out from the ride, noon's hour now
-    await expect(page.locator('#line-next .time-badge').first()).toBeVisible();
+    // No next buses: OASA shows no 040 there (the tests' fake), and the next
+    // not on its way yet comes in over an hour (decision 87)
+    await expect(page.locator('#line-next')).toBeHidden();
+    // Its buses today by the hour: worked out from the ride, noon's hour now
     await expect(page.getByRole('heading', { name: 'Times here' })).toBeVisible();
     await expect(page.locator('#line-tt-about')).toBeVisible();
     await expect(page.locator('.tt-row.tt-now')).toHaveAttribute('data-hour', '12');
@@ -44,6 +46,8 @@ test('its stop: the nearest you, its next buses and its buses by the hour; the o
     await expect(back).toHaveAttribute('aria-pressed', 'true');
     await expect(back).toBeFocused();
     await expect(field(page)).toHaveValue('SYNTAGMA');
+    // OASA's 040 there, live
+    await expect(page.locator('#line-next .time-badge').first()).toHaveText(/^\d+'/);
     await expect(page.getByRole('heading', { name: 'Departures' })).toBeVisible();
     await expect(page.locator('#line-tt-about')).toBeHidden();
     await expect(page.locator('.line-facts[data-shows="1"]')).toBeVisible();
@@ -124,6 +128,16 @@ test('another day: its buses at the stop and the whole line that day; the night 
     await now.click();
     await expect(page.locator('.tt-row[data-hour="12"]')).toBeInViewport();
     await expect(now).toBeHidden();
+});
+
+// Decision 87: with no live bus of the line, "Next here" has its next ones
+// not on their way yet by the timetable, as the server sends them: at the
+// Χ95's second stop, the 12:03 and 12:15 out of Syntagma
+test('"Next here" with no bus of the line live: its next not on their way yet, by the timetable', async ({ page }) => {
+    await page.goto('/buses/x95?stop=60589');
+    await expect(field(page)).toHaveValue('BYZANTINO MOYSEIO - RHGILLHS');
+    const next = page.locator('#line-next .time-badge');
+    await expect(next).toHaveText([/^~3'about 3 minutes/, /^~15'about 15 minutes/]);
 });
 
 test('its hours today and how often its buses leave now, the part of the day marked', async ({ page }) => {
