@@ -52,18 +52,32 @@ tests go to public stops.
 from making them. What the model gets right must stay right. What it doesn't
 yet is a `todo` that says what it needs, so it's on record as a target and
 doesn't fail the checks. When a change gets one right, take its `todo` off.
+Where what's measured and what a rider remembers differ, the test follows the
+measurement: the Kallithea trip's "a bus from Syntagma to Syggrou takes 10 to
+30 minutes" became the Α2's measured 11.5 to Efesou.
+
+The test data, `test/fixtures/planner-lab/wednesday.json`, is a Wednesday cut
+to the area, with the ride times the site had measured (last made on
+5 December 2026, from that day's bus-rides.json):
+
+```
+node scripts/planner-lab/build-buses.js test/fixtures/planner-lab/wednesday.json --box 37.94,23.63,38.02,23.75 --rides data/local/planner-lab/bus-rides.json
+```
 
 ## What's a stand-in
 
 - **Bus times.** The open-data feed stopped in August 2026, so its timetable is
   a summer one. It spreads a trip's time evenly along its route (the first half
-  of the distance takes 49 to 54% of the time): it gives Syntagma to Syggrou 2.6
-  minutes where riders see 10 to 30. No general rule makes up for that: doubling
-  all buses, or slowing a circle around the centre, each gets real trips wrong.
-  It takes real times by stretch of road and hour: `build-buses.js --rides` puts
-  in the site's measured ones where there are enough (decision 26), and the
-  rest stay the feed's. On the morning of 2 November 2026 the A2 took about 6 minutes
-  from Syntagma to Fix and 12 to Efesou.
+  of the distance takes 49 to 54% of the time): it gives the A2 9.3 minutes
+  from Syntagma to Efesou at 8 in the morning, where 27 rides measured from 23
+  to 27 November 2026 took 11.5 (13.5 at the slowest tenth). No general rule
+  makes up for that: doubling all buses, or slowing a circle around the centre,
+  each gets real trips wrong. It takes real times by stretch of road and hour:
+  `build-buses.js --rides` puts in the site's measured ones where there are
+  enough (decision 26), and the rest stay the feed's. A measured stretch is
+  timed end to end and spread evenly over the stops inside it, so a long one
+  (the 12 from Anapafseos to Omonia, 36 minutes) doesn't say where on it the
+  time goes.
 - **Walks.** The straight line times 1.4, as 200 walks came out at 1.38 against a
   street router. Typical errors are under a minute in the city, but some are
   much longer, and walks don't count stairs, ramps or the way to a platform.
