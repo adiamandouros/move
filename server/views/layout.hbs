@@ -3,6 +3,10 @@
 <html lang="{{lang}}" data-bs-theme="dark" data-icons="{{icons}}"{{#if other}} data-other-lang="{{other.lang}}" data-other-path="{{other.path}}"{{/if}}>
 <head>
 {{> head}}
+    {{!-- Moving between pages: the page takes part, in the page itself so
+    it's there as the <body> starts (/js/core/page-transition.js). The admin
+    pages have none. --}}
+    <style>{{{transitionStyle}}}</style>
 </head>
 <body>
 

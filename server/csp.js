@@ -13,7 +13,9 @@ import { createHash } from 'crypto';
 //   per-request nonces).
 // - Styles: our own files and inline style="" attributes. Our pages have
 //   none (csp.test.js), but AdSense needs them; without ads 'unsafe-inline'
-//   could go (item 8 on the roadmap).
+//   could go (item 8 on the roadmap), and the one inline <style>, that a
+//   page takes part in moving between pages (page-transition.js), would
+//   need its hash. Not before: a hash turns 'unsafe-inline' off.
 // - Images: our own and data: (Bootstrap's accordion arrows).
 // - Nothing in frames, no plugins, no <base>, forms only to us, and only we
 //   may show the site in a frame.

@@ -409,12 +409,10 @@ body {
 /* Moving between pages (decision 82): the page cross-fades, the current
    tab's highlight slides to the new one, the bars stay where they are and
    their icons turn as it passes. Only when the phone hasn't asked for less
-   motion; a browser without it just switches pages, as before */
+   motion; a browser without it just switches pages, as before. That a page
+   takes part (@view-transition) is in the page's <head>, not here
+   (/js/core/page-transition.js says why) */
 @media (prefers-reduced-motion: no-preference) {
-    @view-transition {
-        navigation: auto;
-    }
-
     #bottom-nav {
         view-transition-name: bottom-nav;
     }

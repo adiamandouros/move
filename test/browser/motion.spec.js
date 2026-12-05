@@ -30,6 +30,22 @@ test.describe('moving between pages', () => {
         expect(names.some(name => name === 'bottom-nav' || name === 'side-nav')).toBe(true);
     });
 
+    // Chrome decides whether the new page takes part as its <body> starts:
+    // with style.css still on its way it counted as none, the cross-fade was
+    // lost and the page threw "Transition was aborted" (about one move in
+    // eight on wayhop.gr, 4 December 2026)
+    test('the new page\'s stylesheet coming late: it still cross-fades, and nothing is thrown', async ({ page }) => {
+        await watch(page);
+        await page.goto('/subway');
+        await page.route(url => url.pathname === '/css/style.css', async route => {
+            await new Promise(resolve => setTimeout(resolve, 300));
+            await route.continue();
+        });
+        await page.locator('nav:visible a[data-tool="trip"]').click();
+        await expect(page).toHaveURL(/\/trip$/);
+        await expect.poll(() => played(page)).toBe(true);
+    });
+
     // The highlight is a layer of its own (the tab's ::before), so no icon or
     // label slides in it, and it only moves: a resize can't be played off the
     // page's main thread, so on a busy phone the highlight stood still while
