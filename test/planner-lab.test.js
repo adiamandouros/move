@@ -525,11 +525,14 @@ test('the rush-hour test stays inside what was agreed, on each whole minute, and
     assert.equal(waits.length, 3, 'no wait after the last round');
 });
 
-// Trips the user makes, with what they found out by making them. They're from
-// Korydallos station to public stops beside where they end: real addresses
-// don't belong in this public repository. Buses are the August feed's, cut
-// to the area (build-buses.js), on a Wednesday. A `todo` is something riders
-// know and the model doesn't yet: it says what it needs.
+// Trips the user makes, first written from what they found out by making
+// them, now from what was measured where the two differ: measured times win.
+// They're from Korydallos station to public stops beside where they end: real
+// addresses don't belong in this public repository. Buses are the August
+// feed's on the live routes, cut to the area, on a Wednesday, with the ride
+// times wayhop.gr had measured by 5 December 2026 (bus-rides.json of 3 Nov to
+// 5 Dec, build-buses.js --rides; README.md). A `todo` is something the model
+// doesn't do yet: it says what it needs.
 const rail = JSON.parse(readFileSync(new URL('browser/data/rail.json', import.meta.url), 'utf8'));
 const buses = JSON.parse(readFileSync(new URL('fixtures/planner-lab/wednesday.json', import.meta.url), 'utf8'));
 const network = joinNetwork(rail, buses, 3);
@@ -551,9 +554,34 @@ test('to Kallithea: M3, M2 to Syggrou-Fix, then a bus is offered', () => {
     assert.ok(has(waysAt(KALLITHEA, 8.5 * 3600), legs => lines(legs).slice(0, 2).join() === 'M3,M2' && at('rail:syggrou-fix') === lab.stops[legs[1].alight]));
 });
 
-test('to Kallithea: that way comes first, as a bus from Syntagma to Syggrou takes 10 to 30 minutes', { todo: 'needs real bus times by stretch and hour: the feed says 2.6' }, () => {
-    const [first] = waysAt(KALLITHEA, 8.5 * 3600);
-    assert.deepEqual(lines(first.legs).slice(0, 2), ['M3', 'M2']);
+// The Α2 from Pl. Syntagmatos (60002) to Efesou, measured 23 to 27 November
+// (the collector's week 4): 27 rides leaving 08:00 to 09:00, 11.5 minutes
+// usually, 13.5 at the slowest tenth; the feed says 9.3. Not the 10 to 30
+// minutes to Syggrou alone that the trip's first account said, so the M2 to
+// Syggrou-Fix saves nothing on most mornings: the two ways are about even.
+test('the test data carries the Α2\'s measured ride from Syntagma to Efesou', () => {
+    const route = buses.routes.find(r => r.code === '5567');
+    const [i, j] = [route.stops.indexOf('60002'), route.stops.indexOf('240003')];
+    const rides = route.trips.map(([start, profile]) => ({ at: start + route.profiles[profile][i], ride: route.profiles[profile][j] - route.profiles[profile][i] }))
+        .filter(trip => trip.at >= H8 && trip.at < H8 + 3600);
+    assert.ok(rides.length >= 3);
+    for (const { ride } of rides) assert.equal(ride, 690, 'the median of the rides leaving at 8');
+});
+
+test('to Kallithea: the Α2 from Syntagma comes first at 08:30, through Syggrou-Fix a few minutes behind', () => {
+    const ways = waysAt(KALLITHEA, 8.5 * 3600);
+    assert.deepEqual(lines(ways[0].legs), ['M3', 'Α2']);
+    assert.equal(lab.stops[ways[0].legs[0].alight], at('rail:syntagma'));
+    const byFix = ways.find(way => lines(way.legs).slice(0, 2).join() === 'M3,M2' && at('rail:syggrou-fix') === lab.stops[way.legs[1].alight]);
+    assert.ok(byFix.at - ways[0].at <= 300, `${(byFix.at - ways[0].at) / 60} minutes behind`);
+});
+
+test('to Kallithea: through Syntagma or through Syggrou-Fix, each the fastest on a good part of the morning', () => {
+    const spines = spineOf(KALLITHEA);
+    for (const way of ['M3 to Σύνταγμα', 'M3+M2 to Συγγρού Φιξ']) {
+        const n = spines.filter(spine => spine === way).length;
+        assert.ok(n >= spines.length / 3, `${way}: ${n} of ${spines.length}`);
+    }
 });
 
 test('to Kolonos: both of the ways a rider uses are offered', () => {
@@ -562,10 +590,18 @@ test('to Kolonos: both of the ways a rider uses are offered', () => {
     assert.ok(has(ways, legs => lines(legs).slice(0, 2).join() === 'M3,M2' && at('rail:metaxourghio') === lab.stops[legs[1].alight]), 'through the centre to Metaxourgio');
 });
 
-test('to Kolonos: which is fastest depends on the departure', () => {
+// By the feed, M3 to Aigaleo then the 420 was the fastest on 7 of the
+// morning's 31 departures; on measured times it's none. The 12 and Α13 take
+// 35 to 38 minutes from Anapafseos to Omonia at 8 (measured end to end and
+// spread evenly over their stops, as buses.json does, so the 12 passes Kadmou,
+// where the Aigaleo way boards it, about 4.5 minutes later than the feed
+// says), and on the rush-hour test of 2 November the 420 took 12 minutes from
+// Ag. Georgios to Kolokynthous, against the feed's 7 (not in this data).
+test('to Kolonos: through the centre on almost every departure, the station depending on the departure', () => {
     const spines = spineOf(KOLONOS);
     const byAigaleo = spines.filter(way => way === 'M3 to Αιγάλεω').length;
-    assert.ok(byAigaleo > 0 && byAigaleo < spines.length, `${byAigaleo} of ${spines.length}`);
+    assert.ok(byAigaleo <= spines.length / 5, `${byAigaleo} of ${spines.length} by Aigaleo`);
+    assert.ok(new Set(spines).size > 1, spines.join());
 });
 
 test('to Peristeri: M3 to Aigaleo, then a bus, gets there first on most departures', () => {
@@ -618,17 +654,17 @@ test('to Peristeri, leaving at 08:30: one clear way, M3 to Aigaleo, then any of 
     assert.ok(clear.every <= 360, `a bus every ${clear.every} s`);
 });
 
-test('to Kolonos, leaving at 08:30: stay on the M3, offered the 420 from Aigaleo if it comes in time', () => {
+test('to Kolonos, leaving at 08:30: stay on the M3, offered a bus off it if it comes in time, no longer the 420 from Aigaleo', () => {
     const { kind, decision } = answerAt(KOLONOS);
     assert.equal(kind, 'decision');
-    assert.deepEqual(decision.lines, ['420']);
+    assert.ok(!decision.lines.includes('420'), decision.lines.join());
     assert.equal(decision.getOff.way.legs[0].line, 'M3');
-    assert.equal(lab.stops[decision.getOff.way.legs[0].alight], at('rail:aigaleo'));
-    assert.ok(walkSeconds(at('rail:aigaleo'), lab.stops[decision.stop]) <= 600, 'the 420\'s stop is a walk from the station');
+    assert.equal(decision.stayOn.way.legs[0].line, 'M3');
+    assert.ok(walkSeconds(lab.stops[decision.getOff.way.legs[0].alight], lab.stops[decision.stop]) <= 600, 'the bus\'s stop is a walk from the station');
     assert.ok(decision.ready < decision.latest);
     assert.equal(lab.stops[decision.stayOn.way.legs[0].alight], at('rail:syntagma'), 'the directions stay on to Syntagma');
-    assert.equal(quickerWay(decision, [], decision.ready).offer, false, 'no 420 predicted: nothing offered');
-    assert.equal(quickerWay(decision, [{ line: '420', at: decision.ready }], decision.ready).offer, true);
+    assert.equal(quickerWay(decision, [], decision.ready).offer, false, 'no bus predicted: nothing offered');
+    assert.equal(quickerWay(decision, [{ line: decision.lines[0], at: decision.ready }], decision.ready).offer, true);
 });
 
 test('to Kallithea, leaving at 08:30: the way ends with any of several buses', () => {
@@ -636,10 +672,12 @@ test('to Kallithea, leaving at 08:30: the way ends with any of several buses', (
     assert.ok(first.bundle, first.lines.join());
 });
 
-test('to Kallithea, leaving at 08:30: clearly by M3 and M2 to Syggrou-Fix, then any bus', { todo: 'needs real bus times by stretch and hour: the feed says 2.6 from Syntagma' }, () => {
-    const { kind, clear } = answerAt(KALLITHEA);
+test('to Kallithea, leaving at 08:30: clearly by M3 to Syntagma, then any bus, through Syggrou-Fix still offered', () => {
+    const { kind, clear, rows } = answerAt(KALLITHEA);
     assert.equal(kind, 'clear');
-    assert.equal(clear.key, 'M3 Σύνταγμα M2 at Συγγρού Φιξ, a bus');
+    assert.equal(clear.key, 'M3 at Σύνταγμα, a bus');
+    assert.ok(clear.lines.includes('Α2'), clear.lines.join());
+    assert.ok(rows.some(row => row.key === 'M3 Σύνταγμα M2 at Συγγρού Φιξ, a bus'), rows.map(row => row.key).join(' | '));
 });
 
 test('the test data is on the live routes: short workings there, each trip keeping its order', () => {
