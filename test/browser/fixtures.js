@@ -68,17 +68,16 @@ function fakeLocation(settings) {
 
 // WebKit reports a fetch to the site that's cut off by leaving the page (like
 // the background /data/buses.json when a test goes to the next page) as
-// "Fetch API cannot load http://…/x due to access control checks.", which
-// Playwright hands on as a page error split at its first colon, the character
-// after it dropped ("http" and "/localhost…"). The page catches it; there's no
-// cross-origin request to fail for real.
-export function cancelledFetch(error, pageUrl) {
-    const scheme = /^Fetch API cannot load (https?)$/.exec(error.name)?.[1];
-    const rest = /^\/(\S+) due to access control checks\.$/.exec(error.message)?.[1];
-    if (!scheme || !rest) return false;
-    const url = `${scheme}://${rest}`;
-    return URL.canParse(url) && new URL(url).origin === new URL(pageUrl).origin;
+// "Fetch API cannot load http://…/x due to access control checks.", in the
+// console or as a page error. The page catches it; there's no cross-origin
+// request to fail for real.
+export function cancelledFetchMessage(text, pageUrl) {
+    const url = /^Fetch API cannot load (\S+) due to access control checks\.$/.exec(text)?.[1];
+    return Boolean(url) && URL.canParse(url) && new URL(url).origin === new URL(pageUrl).origin;
 }
+// As a page error, Playwright hands it on split at its first colon, the
+// character after it dropped ("…load http" and "/localhost…")
+export const cancelledFetch = (error, pageUrl) => cancelledFetchMessage(`${error.name}:/${error.message}`, pageUrl);
 
 export const test = base.extend({
     now: ['2026-10-21T12:00:00+03:00', { option: true }],
@@ -104,6 +103,7 @@ export const test = base.extend({
         });
         page.on('console', m => {
             if (m.type() !== 'error' || (notFoundPage && /^Failed to load resource: .*404/.test(m.text()))) return;
+            if (cancelledFetchMessage(m.text(), page.url())) return;
             if (allowErrors.some(pattern => pattern.test(m.text()))) return;
             errors.push(`${page.url()}: console: ${m.text()}`);
         });
