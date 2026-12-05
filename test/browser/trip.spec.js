@@ -1985,6 +1985,69 @@ test.describe('a link that names a place', () => {
     });
 });
 
+// Decision 89: a place shared from another app through Android's share
+// menu: the server finds it (server/places/shared.js, its cases in
+// places-shared.test.js) and opens the page with it after #
+test.describe('a place shared from another app', () => {
+    // As the installed app's share menu sends it: a form posted to its share address
+    const share = (page, fields, path = '/trip/shared') => Promise.all([
+        page.waitForURL(/\/trip(#|$)/),
+        page.evaluate(([path, fields]) => {
+            const form = Object.assign(document.createElement('form'), { method: 'post', action: path });
+            for (const [name, value] of Object.entries(fields)) form.append(Object.assign(document.createElement('input'), { type: 'hidden', name, value }));
+            document.body.append(form);
+            form.submit();
+        }, [path, fields]),
+    ]);
+
+    test('from Google Maps: To is the place its short link leads to, from My location, in place of the trip kept; the address clean, the trip kept', async ({ page }) => {
+        await pickBoth(page);
+        await expect(page.locator('.trip-card').first()).toBeVisible();
+        await share(page, { title: '', text: 'https://maps.app.goo.gl/park?g_st=am' });
+        await expect(to(page)).toHaveValue('Άλσος');
+        await expect(from(page)).toHaveValue('My location');
+        await expect(page.locator('.trip-card').first()).toBeVisible();
+        await expect(page).toHaveURL(/\/trip$/);
+        await page.reload();
+        await expect(to(page)).toHaveValue('Άλσος');
+    });
+
+    test('a station is that station, by the page\'s language; the Greek app\'s share opens the Greek page', async ({ page }) => {
+        await page.goto('/');
+        await share(page, { text: 'Συγγρού Φιξ' });
+        await expect(to(page)).toHaveValue('Syggrou Fix');
+        await expect(page.locator('#trip-to-status')).toHaveText('Metro station');
+        await share(page, { text: 'Συγγρού Φιξ' }, '/el/trip/shared');
+        await expect(page).toHaveURL(/\/el\/trip$/);
+        await expect(page.getByRole('combobox', { name: 'Προς' })).toHaveValue('Συγγρού Φιξ');
+    });
+
+    test('words search isn\'t sure of: in To\'s field, its list open to pick from', async ({ page }) => {
+        await page.goto('/');
+        await share(page, { text: 'Μενελάου' });
+        await expect(to(page)).toHaveValue('Μενελάου');
+        await expect(list(page, 'to').first()).toBeVisible();
+        await expect(to(page)).toHaveAttribute('aria-expanded', 'true');
+        await expect(page).toHaveURL(/\/trip$/);
+        expect(await axe(page)).toEqual([]);
+        await list(page, 'to').first().click();
+        await expect(page.locator('.trip-card').first()).toBeVisible();
+    });
+
+    test('a place outside Attica, or a share nothing can be read from, says so under To', async ({ page }) => {
+        await page.goto('/');
+        await share(page, { text: 'geo:40.6401,22.9444' });
+        await expect(page.locator('#trip-to-status')).toHaveText('The place shared can\'t be planned with: Wayhop plans trips in Attica');
+        await expect(to(page)).toHaveValue('');
+        await share(page, { text: 'https://example.com/nothing' });
+        await expect(page.locator('#trip-to-status')).toHaveText('The place shared couldn\'t be read. Type where you\'re going.');
+        await expect(page).toHaveURL(/\/trip$/);
+        await expect(from(page)).toHaveValue('My location');
+        await share(page, { text: 'https://example.com/nothing' }, '/el/trip/shared');
+        await expect(page.locator('#trip-to-status')).toHaveText('Το μέρος που μοιραστήκατε δεν διαβάστηκε. Γράψτε πού πηγαίνετε.');
+    });
+});
+
 async function pickBothFrom(page) {
     await list(page, 'from').first().click();
     await to(page).fill('Συγγρού-Φιξ');

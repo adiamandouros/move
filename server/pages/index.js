@@ -125,13 +125,15 @@ export function renderPages(tools = loadTools(), config = loadConfig({}), rail =
 
 // The app manifest in one language (public/icon/site.webmanifest is the
 // English one): an app installed from a Greek page opens at /el, with its
-// description in Greek. Both have the same id, so it's one app either way.
-/** @type {{ icons: object[] }} */
+// description in Greek, and a place shared to it opens the Greek Trip page
+// (decision 89). Both have the same id, so it's one app either way.
+/** @type {{ icons: object[], share_target: { action: string } }} */
 const BASE_MANIFEST = JSON.parse(readFileSync(new URL('../../public/icon/site.webmanifest', import.meta.url), 'utf8'));
 /** @param {import('../../types/pages.js').Lang} lang @param {string} description */
 function appManifest(lang, description) {
     const icons = BASE_MANIFEST.icons.map(icon => ({ ...icon }));
-    return { ...BASE_MANIFEST, lang, start_url: localPath('/', lang), description, icons };
+    const share = BASE_MANIFEST.share_target;
+    return { ...BASE_MANIFEST, lang, start_url: localPath('/', lang), description, icons, share_target: { ...share, action: localPath(share.action, lang) } };
 }
 
 // Pages, tool client files and the service worker. Everything is rendered once

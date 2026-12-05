@@ -9,7 +9,7 @@ import { watchLegStations } from '/tools/subway/render.js';
 import { drawStrips } from '/tools/subway/strip.js';
 import { suburbanHidden, tramHidden } from '/tools/subway/tram-switch.js';
 import { forgetTrip, keepPicked, keepRide, keepTrip, keptTrip } from './kept.js';
-import { linkedEnd } from '/js/core/trip-link.js';
+import { linkedEnd, sharedEnd } from '/js/core/trip-link.js';
 import { linkedPlace, withoutLink } from './link.js';
 import { arrivalsUrl, stopLive } from './live.js';
 import { doorToDoor, isLongWalk } from './plan.js';
@@ -526,16 +526,22 @@ function start(metro) {
     });
 
     // What a link says of each end (/trip?to=syntagma,
-    // ?from=37.94211,23.64674&from-name=…, link.js): taken out of the address
-    // at once, so a reload keeps the trip as any other. An end typed into
-    // before this script started keeps what was typed
+    // ?from=37.94211,23.64674&from-name=…, link.js), and a place shared from
+    // another app (#to=…, decision 89: To, as a link's, or the words to look
+    // for, or that nothing could be read): taken out of the address at once,
+    // so a reload keeps the trip as any other. An end typed into before this
+    // script started keeps what was typed
+    const shared = sharedEnd(location.hash);
     const said = { from: linkedEnd(location.search, 'from'), to: linkedEnd(location.search, 'to') };
-    if (said.from !== undefined || said.to !== undefined) history.replaceState(history.state, '', withoutLink(location.href));
+    if (said.from !== undefined || said.to !== undefined || shared !== undefined) history.replaceState(history.state, '', withoutLink(location.href));
+    const sharedPlace = shared === null ? null : shared && !('text' in shared) && !('unread' in shared) ? shared : undefined;
+    const toShared = said.to === undefined && sharedPlace !== undefined;
+    if (toShared) said.to = sharedPlace;
     const linked = { from: fromInput.value ? undefined : said.from, to: toInput.value ? undefined : said.to };
     // The trip kept from earlier in this session, unless something was typed
-    // first or a link says where to go or from. With no start kept, My
-    // location starts it as below
-    const kept = linked.from === undefined && linked.to === undefined && !fromInput.value && !toInput.value ? keptTrip(Date.now()) : null;
+    // first or a link or a share says where to go or from. With no start
+    // kept, My location starts it as below
+    const kept = linked.from === undefined && linked.to === undefined && shared === undefined && !fromInput.value && !toInput.value ? keptTrip(Date.now()) : null;
     const keptFrom = kept?.from ? placeFor(kept.from) : null;
     const keptTo = kept?.to ? placeFor(kept.to) : null;
     tell({ type: 'kept', from: keptFrom, to: keptTo, picked: kept?.picked ?? null });
@@ -558,9 +564,17 @@ function start(metro) {
             tell({ type: end, place, say: false });
             return true;
         };
-        const unknown = () => { if (!input.value) picker.say(t('trip.link-unknown')); };
+        const unknown = () => { if (!input.value) picker.say(t(end === 'to' && toShared ? 'trip.shared-outside' : 'trip.link-unknown')); };
         if (!link) unknown();
         else if (!put(null)) loadTrains().then(trains => { if (!trains || !put(trains)) unknown(); });
+    }
+    // Words a share's place couldn't be sure of go in To's field, looked for
+    // as if typed, so its list offers what they may mean
+    if (shared && !toInput.value) {
+        if ('text' in shared) {
+            toInput.value = shared.text;
+            toInput.dispatchEvent(new Event('input', { bubbles: true }));
+        } else if ('unread' in shared) toPicker.say(t('trip.shared-unread'));
     }
     // The ride followed from My location when the page was last open
     // (decision 58): taken up below, in place of a start from where the rider is

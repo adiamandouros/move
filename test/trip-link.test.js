@@ -9,7 +9,7 @@ import { browserModule } from './support/browser-modules.js';
 // from here"); tools/trip/client/link.js turns it into a place as address
 // search would have found it. The page's side: test/browser/trip.spec.js.
 
-const { AREA, NAME_MAX, linkedEnd, tripLink } = await browserModule('public/js/core/trip-link.js');
+const { AREA, NAME_MAX, linkedEnd, sharedEnd, sharedHash, tripLink } = await browserModule('public/js/core/trip-link.js');
 const { linkedPlace, withoutLink } = await browserModule('tools/trip/client/link.js');
 const rail = JSON.parse(readFileSync(new URL('browser/data/rail.json', import.meta.url), 'utf8'));
 const trains = JSON.parse(readFileSync(new URL('browser/data/trains.json', import.meta.url), 'utf8'));
@@ -58,10 +58,36 @@ test('a point outside Attica is no place to plan with; anything else not a point
     assert.deepEqual(linkedEnd('?to=Ermou 10', 'to'), { key: 'Ermou 10' });
 });
 
-test('the address without the link, the rest kept', () => {
+test('the address without the link or the place shared, the rest kept', () => {
     assert.equal(withoutLink('https://wayhop.gr/el/trip?to=syntagma'), '/el/trip');
     assert.equal(withoutLink('https://wayhop.gr/trip?trace&to=syntagma#x'), '/trip?trace=#x');
     assert.equal(withoutLink(`https://wayhop.gr${tripLink({ from: { lat: 37.9, lng: 23.7, name: 'A' }, to: { lat: 38, lng: 23.8, name: 'B' } })}&timing`), '/trip?timing=');
+    assert.equal(withoutLink(`https://wayhop.gr/el/trip?trace${sharedHash({ place: { lat: 37.9, lng: 23.7, name: 'A' } })}`), '/el/trip?trace=');
+    assert.equal(withoutLink('https://wayhop.gr/trip#to-text=Ermou'), '/trip');
+    assert.equal(withoutLink('https://wayhop.gr/trip#shared=unread'), '/trip');
+});
+
+// Decision 89: a place shared from another app, as the server hands it to
+// the page after # (server/places/shared.js, places-shared.test.js)
+test('a place shared: To\'s point with its name and what it is, read back as it was made', () => {
+    const hash = sharedHash({ place: { lat: 37.975104, lng: 23.735741, name: 'Σύνταγμα', kind: 'metro' } });
+    assert.equal(hash, '#to=37.97510,23.73574&to-name=%CE%A3%CF%8D%CE%BD%CF%84%CE%B1%CE%B3%CE%BC%CE%B1&to-kind=metro');
+    assert.deepEqual(sharedEnd(hash), { lat: 37.9751, lng: 23.73574, name: 'Σύνταγμα', kind: 'metro' });
+    // A pin has no name: called by its coordinates
+    assert.deepEqual(sharedEnd(sharedHash({ place: { lat: 37.8654757, lng: 23.9024436, name: '' } })), { lat: 37.86548, lng: 23.90244, name: '37.86548, 23.90244' });
+    // Only what a station can be is kept; outside Attica, nothing to plan with
+    assert.deepEqual(sharedEnd('#to=37.97,23.73&to-name=X&to-kind=airport'), { lat: 37.97, lng: 23.73, name: 'X' });
+    assert.equal(sharedEnd(sharedHash({ place: { lat: 40.6401, lng: 22.9444, name: 'Θεσσαλονίκη' } })), null);
+});
+
+test('a place shared: the words to look for, or that it couldn\'t be read; anything else after # is nothing shared', () => {
+    assert.equal(sharedHash({ text: 'Ερμού 10 & Κορνάρου, #2' }), '#to-text=%CE%95%CF%81%CE%BC%CE%BF%CF%8D%2010%20%26%20%CE%9A%CE%BF%CF%81%CE%BD%CE%AC%CF%81%CE%BF%CF%85%2C%20%232');
+    assert.deepEqual(sharedEnd(sharedHash({ text: 'Ερμού 10 & Κορνάρου, #2' })), { text: 'Ερμού 10 & Κορνάρου, #2' });
+    assert.deepEqual(sharedEnd('#to-text=%20%20Ermou%0A10%20'), { text: 'Ermou 10' });
+    assert.equal(sharedHash({ unread: true }), '#shared=unread');
+    assert.deepEqual(sharedEnd('#shared=unread'), { unread: true });
+    // A station's key is a link's, not a share's
+    for (const hash of ['', '#', '#x', '#to=syntagma', '#to-text=', '#shared=other']) assert.equal(sharedEnd(hash), undefined, hash);
 });
 
 test('a station as search finds a place: by the page\'s language, on its network', () => {
@@ -81,4 +107,9 @@ test('a point as search finds a place with no kind: by the link\'s name, in eith
     const found = { name: 'ΠΕΙΡΑΙΑΣ', town: '', type: 'place', lineNames: [], n: null, numbers: 0, lat: 37.94211, lng: 23.64674, kind: 'place' };
     assert.deepEqual(linkedPlace(rail, null, point, 'en'), found);
     assert.deepEqual(linkedPlace(rail, null, point, 'el'), found);
+});
+
+test('a shared station\'s point is a station, as search finds one: the page makes it that station', () => {
+    const [lat, lng] = rail.stations.syntagma.coords;
+    assert.equal(linkedPlace(rail, null, { lat, lng, name: 'Σύνταγμα', kind: 'metro' }, 'en').placeKind, 'metro');
 });

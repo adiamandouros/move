@@ -178,6 +178,17 @@ test('a bus line\'s today is by the site\'s clock', async () => {
     assert.equal(await today(await serve({ now: () => new Date('2026-10-24T12:00:00+03:00') })), 'saturday');
 });
 
+// Decision 89: what the installed app's share menu sends (the route itself
+// in places-shared.test.js), with Google's short link followed by the fake network
+test('a place shared to the installed app: the Trip page with it after #, in the app\'s language', async () => {
+    const shared = await get('/el/trip/shared', { method: 'POST', body: new URLSearchParams({ title: 'Άλσος', text: 'https://maps.app.goo.gl/park?g_st=am' }) });
+    assert.equal(shared.status, 303);
+    assert.equal(shared.headers.get('location'), `/el/trip#to=37.95450,23.73050&to-name=${encodeURIComponent('Άλσος')}`);
+    assert.equal(shared.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(securityProblems(shared), []);
+    assert.equal((await get('/trip/shared')).status, 404, 'only posted to');
+});
+
 test('the bus API: an answer for each stop asked for, once each', async () => {
     const res = await get('/api/arrivals?stops=10157,10157');
     assert.equal(res.status, 200);
