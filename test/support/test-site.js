@@ -25,6 +25,13 @@ export const TESTS_NOON = '2026-10-21T12:00:00+03:00';
 // enforced, so a page that breaks it fails its browser tests
 export const SETTINGS = { CONTACT_EMAIL: 'hello@wayhop.example', CSP_MODE: 'enforce' };
 
+// Google Maps' short links, as its app shares a place (server/places/shared.js):
+// each to where Google's redirect leads. The park (test/fixtures/places.js) by
+// its name alone, as Google writes a place it knows
+export const GOOGLE_SHORT_LINKS = {
+    'https://maps.app.goo.gl/park': `https://www.google.com/maps/place/${encodeURIComponent('Άλσος')}/data=!4m2!3m1!1s0x0:0x1!18m1!1e1?utm_source=mstt_1&entry=gps`,
+};
+
 // ── A fake OASA ─────────────────────────────────────────────────────────────
 // Every stop has three buses, the first 1–19 minutes away depending on its
 // code, so some stops are refreshed often and some rarely (see the bus page's
@@ -112,6 +119,7 @@ const apergia = calm => JSON.stringify({ listEvents: calm ? [] : [{
 // lift page doesn't answer.
 export const fakeNetwork = ({ calm = false, lifts = {} } = {}) => async url => {
     const href = String(url);
+    if (GOOGLE_SHORT_LINKS[href]) return new Response(null, { status: 302, headers: { location: GOOGLE_SHORT_LINKS[href] } });
     let body = SOURCES[href];
     if (href === 'https://api.apergia.gr/api/v1/events/summary') {
         body = apergia(calm);

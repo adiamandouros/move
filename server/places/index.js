@@ -19,7 +19,7 @@ import { load, search } from './search.js';
 // one replaces the old by dropping it: the two are never in memory together.
 
 const SEARCHES_PER_MINUTE = 120;
-const MAX_QUERY = 120;
+export const MAX_QUERY = 120;
 const REFRESH_AFTER_DAYS = 7;
 const DOWNLOAD_TIMEOUT_MS = 120_000;
 // A few missed weeks do no harm; more means the weekly build has stopped
@@ -89,6 +89,10 @@ export function createPlaces({ dir, fetch = globalThis.fetch, now = Date.now, li
     });
 
     return Object.assign(router, {
+        // A search on the server's side (a place shared, shared.js): null
+        // without an index
+        /** @param {string} q */
+        find: q => { const places = database(); return places ? search(places, q) : null; },
         refresh,
         refreshIfDue: async () => { if (!meta || ageDays(meta) >= REFRESH_AFTER_DAYS) await refresh(); },
         // Not tried yet counts as fine, as a fresh start hasn't had the chance

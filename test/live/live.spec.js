@@ -115,6 +115,29 @@ test('the Trip page plans a trip with the buses\' times', async ({ page }) => {
     await expect(page.getByText('Wayhop has been updated')).toHaveCount(0);
 });
 
+// Decision 89: Google Maps shares a place as nothing but a short link, which
+// the server follows to the place's name and address; Google can change
+// where its links lead without notice. Two public places, as Google Maps for
+// Android shared them on 5 December 2026: a station, by its name, and a
+// museum, by its name and address (where OpenStreetMap has the number)
+test('a place shared from Google Maps is found', async ({ page }) => {
+    /** @param {string} link */
+    const shared = async link => {
+        const res = await page.request.post('/trip/shared', { form: { title: '', text: `${link}?g_st=am` }, maxRedirects: 0 });
+        expect(res.status(), link).toBe(303);
+        const location = res.headers().location ?? '';
+        expect(location, link).toMatch(/^\/trip#to=/);
+        return new URLSearchParams(location.slice('/trip#'.length));
+    };
+    const station = await shared('https://maps.app.goo.gl/VuUxEtbzgpWSqSUs8');
+    expect(station.get('to-kind')).toBe('metro');
+    expect(station.get('to-name')).toMatch(/^(Σύνταγμα|Syntagma)$/);
+    const museum = await shared('https://maps.app.goo.gl/7pMaWTDbJujwS3Kk7');
+    expect(museum.get('to-name')).toMatch(/^(Μουσείο Ακρόπολης|Acropolis Museum)$/);
+    const [lat, lng] = (museum.get('to') ?? '').split(',').map(Number);
+    expect(Math.hypot((lat - 37.96852) * 111_320, (lng - 23.72849) * 87_870), 'metres from the museum').toBeLessThan(150);
+});
+
 test('the Content-Security-Policy is sent and allows the page\'s own inline scripts', async ({ page }) => {
     const response = await page.goto('/');
     const headers = response.headers();

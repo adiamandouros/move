@@ -22,6 +22,7 @@ import { createAnnouncements } from './info/announcements.js';
 import { createLifts } from './info/lifts.js';
 import { createHealth } from './health.js';
 import { createPlaces } from './places/index.js';
+import { createShared } from './places/shared.js';
 import { createRiderTimes } from './riders/index.js';
 import { createProcessGuard } from './processes.js';
 import { securityHeaders } from './security.js';
@@ -142,6 +143,9 @@ export function createApp({
     const places = createPlaces({ dir: cacheDir, fetch, limiter, log: logError });
     app.locals.places = places;
     app.use('/api/places', places);
+    // A place shared from another app, through the installed app in Android's
+    // share menu (decision 89): found, then the Trip page opened with it
+    app.use(createShared({ fetch, find: places.find, log: logError, ...limiter && { limiter } }));
     // The times riders measured on the metro and the tram, as totals (decision 84)
     const riderTimes = createRiderTimes({ file: riderTimesFile, railFile: path.join(buildDir, 'rail.json'), log: logError, ...limiter && { limiter } });
     app.use('/api/rider-times', riderTimes.router);

@@ -351,6 +351,11 @@ test('each language has its own app manifest, so the installed app opens in it',
         assert.equal(manifest.display, 'standalone');
         assert.ok(manifest.description.length > 20);
         assert.ok(manifest.icons.some(i => i.sizes === '512x512' && i.purpose === 'maskable'));
+        // In Android's share menu: a place shared opens the Trip page in the app's language (decision 89)
+        assert.deepEqual(manifest.share_target, {
+            action: `${start === '/' ? '' : start}/trip/shared`, method: 'POST', enctype: 'application/x-www-form-urlencoded',
+            params: { title: 'title', text: 'text', url: 'url' },
+        });
     }
 });
 

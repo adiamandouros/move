@@ -272,6 +272,10 @@ pages use.
   ([decision 88](docs/decisions/0088-a-place-in-a-link-to-the-trip-page.md)).
   `/js/core/trip-link.js` makes and reads these links, so every side
   agrees; `tools/trip/client/link.js` turns what one names into a place.
+  A place shared from another app comes the same way, after `#` rather
+  than `?`, so it reaches no server (`/trip#to=<lat>,<lng>&to-name=…`, or
+  `#to-text=…` for words to look for in To's field; see address search below,
+  [decision 89](docs/decisions/0089-a-place-shared-from-another-app.md)).
 - Scripts import each other by absolute URL (`/js/core/i18n.js`). An import
   map in every page points each of those URLs at its version (`?v=<hash>`;
   [decision 1](docs/decisions/0001-no-build-step.md)).
@@ -668,6 +672,19 @@ week old, and `POST /api/places` answers searches from it with
 in the body, so it stays out of the host's logs. The index is loaded for the
 first search and dropped for a new one, and `/api/health` warns when it's
 over three weeks old.
+
+A place shared to the installed app from another app (Android's share
+menu, `share_target` in each language's manifest) is found with the same
+index: `server/places/shared.js` takes `POST /trip/shared` (`/el/trip/shared`),
+what's shared in the body, and answers with the Trip page and the place
+after `#` (`sharedHash` in `/js/core/trip-link.js`). Google Maps shares only a
+short link (`maps.app.goo.gl`), so its one redirect is read (one request to
+Google, never the page it leads to): a pin's coordinates, or the place's name
+and address, which search finds. Only a house number found exactly, or the one
+place with that name, is set; other words go in To's field for the rider to
+pick from ([decision 89](docs/decisions/0089-a-place-shared-from-another-app.md)).
+`test/live/` follows two of Google's links each night, as Google can change
+where they lead.
 
 The trip page (`tools/trip/`, [decisions 47](docs/decisions/0047-trip-suburban-cards.md)
 and [73](docs/decisions/0073-trip-stations-of-two-buildings.md)) is what uses it. `client/picker.js` finds places as they're typed,

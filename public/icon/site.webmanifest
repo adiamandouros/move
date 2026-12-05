@@ -38,5 +38,15 @@
   ],
   "theme_color": "#161b27",
   "background_color": "#161b27",
-  "display": "standalone"
+  "display": "standalone",
+  "share_target": {
+    "action": "/trip/shared",
+    "method": "POST",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
 }

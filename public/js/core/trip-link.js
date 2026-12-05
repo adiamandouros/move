@@ -54,7 +54,7 @@ export function tripLink(ends) {
  * What a link says of one end: undefined when it says nothing, null when it
  * names a point outside Attica, else the station's key or the point with
  * its name (its coordinates when it has none)
- * @param {string} search the address's ?… @param {End} end
+ * @param {string} search the address's ?… (or, for a share, what's after #) @param {End} end
  * @returns {LinkedEnd | null | undefined}
  */
 export function linkedEnd(search, end) {
@@ -67,4 +67,44 @@ export function linkedEnd(search, end) {
     if (!inArea(lat, lng)) return null;
     const name = (params.get(`${end}-name`) ?? '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX).trim();
     return { lat, lng, name: name || pointText(lat, lng).replace(',', ', ') };
+}
+
+// A place shared to Wayhop from another app (Android's share menu, decision
+// 89), as the server hands it to the Trip page once it's found it
+// (server/places/shared.js): after # in the page's address, which is never
+// sent to a server, so no log has it. Where to go, as a link's To: a point
+// with its name, and what it is when it's a station (`kind`, as address
+// search says it, so it's that station as one picked would be); or the
+// words to look for, when it isn't sure which place they mean; or that
+// nothing could be read from what was shared
+/** @typedef {{ lat: number, lng: number, name: string, kind?: SharedKind }} SharedPlace */
+/** @typedef {'metro' | 'tram'} SharedKind */
+/** @typedef {{ place: SharedPlace } | { text: string } | { unread: true }} Shared */
+
+const KINDS = ['metro', 'tram'];
+
+/** @param {Shared} shared @returns {string} what goes after the page's address */
+export function sharedHash(shared) {
+    if ('unread' in shared) return '#shared=unread';
+    if ('text' in shared) return `#to-text=${encodeURIComponent(shared.text)}`;
+    const { lat, lng, name, kind } = shared.place;
+    const named = name ? `&to-name=${encodeURIComponent(name.slice(0, NAME_MAX))}` : '';
+    return `#to=${pointText(lat, lng)}${named}${kind ? `&to-kind=${kind}` : ''}`;
+}
+
+/**
+ * What the page's address says after # of a place shared: undefined when
+ * it says nothing of one; null for a point outside Attica; else the point
+ * (with what it is), the words to look for, or that nothing could be read
+ * @param {string} hash the address's #… @returns {(LinkedEnd & { kind?: SharedKind }) | { text: string } | { unread: true } | null | undefined}
+ */
+export function sharedEnd(hash) {
+    const params = new URLSearchParams(hash.replace(/^#/, ''));
+    if (params.get('shared') === 'unread') return { unread: true };
+    const text = (params.get('to-text') ?? '').replace(/\s+/g, ' ').trim();
+    if (text) return { text };
+    const point = POINT.test(params.get('to')?.trim() ?? '') ? linkedEnd(params.toString(), 'to') : undefined;
+    if (!point) return point;
+    const kind = params.get('to-kind') ?? '';
+    return KINDS.includes(kind) ? { ...point, kind: /** @type {SharedKind} */ (kind) } : point;
 }
