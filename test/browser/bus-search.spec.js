@@ -54,6 +54,17 @@ test.describe('searching', () => {
         await expect(page.locator('#search-status')).toHaveText(/Lines: 1/);
     });
 
+    // As the live site's nightly check typed, as the page opened (5 December 2026)
+    test('a line typed while the stop list loads is found once it\'s in', async ({ page }) => {
+        await page.route('**/data/bus-stops.json', async route => {
+            await new Promise(resolve => setTimeout(resolve, 500));
+            await route.continue();
+        });
+        await page.goto('/buses');
+        await search(page).fill('x95');
+        await expect(results(page).locator('a[href="/buses/x95"]')).toContainText('Χ95');
+    });
+
     test('nothing found says so; Enter follows the first result', async ({ page }) => {
         await page.goto('/buses');
         await search(page).fill('zzzz');

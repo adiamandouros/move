@@ -128,6 +128,13 @@ async function start() {
         }
     });
 
+    // The lines are loaded when someone starts searching, even while the stop
+    // list loads, or before this script ran (the field has the focus already):
+    // a line typed then was never found
+    const searchLines = () => loadLines().then(() => { if (input.value.trim()) search(); });
+    if (document.activeElement === input) searchLines();
+    else input.addEventListener('focus', searchLines, { once: true });
+
     try {
         const res = await fetch('/data/bus-stops.json');
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -173,8 +180,6 @@ async function start() {
         search();
         showView({ focus: true });
     });
-    // The lines are loaded when someone starts searching
-    input.addEventListener('focus', () => loadLines().then(() => { if (input.value.trim()) search(); }), { once: true });
     input.addEventListener('input', () => {
         state.shownResults = RESULTS_SIZE;
         search();
