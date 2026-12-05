@@ -10,8 +10,7 @@ import { createScheduled } from './oasa/scheduled.js';
 import { createOasaClient } from './oasa/client.js';
 import { createCollector } from './oasa/collector.js';
 import { createUsage } from './oasa/usage.js';
-import { lastFetchFile } from './data/oasa-network.js';
-import { lastSchedulesFile } from './data/oasa-schedules.js';
+import { requestsFile } from './data/oasa-network.js';
 import { boardsDir } from './data/railway.js';
 import { createTrainTimes } from './railway/index.js';
 import { VENDOR, staticFiles } from './pages/assets.js';
@@ -78,8 +77,8 @@ export function createApp({
     riderTimesFile = path.join(DATA_DIR, 'local', 'rider-times.json'),
     pageDatesFile = path.join(DATA_DIR, 'local', 'page-dates.json'),
     fetch = globalThis.fetch,
-    // With the nightly bus-network fetch's requests, from its record
-    usage = createUsage({ file: usageFile, networkFile: lastFetchFile(path.join(path.dirname(buildDir), 'raw')), schedulesFile: lastSchedulesFile(path.join(path.dirname(buildDir), 'raw')) }),
+    // With the nightly fetches' requests, as the data build counts them
+    usage = createUsage({ file: usageFile, requestsFile: requestsFile(path.join(path.dirname(buildDir), 'raw')) }),
     oasaClient = createOasaClient({ relays: config.relays, fetch, userAgent: config.userAgent, usage }),
     limiter = undefined,
     logError = console.error,

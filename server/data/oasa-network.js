@@ -2,6 +2,7 @@ import { appendFileSync, mkdirSync, readFileSync, rmSync } from 'fs';
 import { join } from 'path';
 import { messageOf } from '../errors.js';
 import { readJson, writeFileAtomic } from '../files.js';
+import { athensDate } from '../../tools/subway/client/network.js';
 
 // Today's bus network from OASA's live API, for bus-stops.json and
 // bus-lines.json (build-bus.js). OASA's open-data timetable falls behind
@@ -54,6 +55,35 @@ export const RETRY_WAITS_MS = [10_000, 30_000, 60_000];
 // (only the ones this fetch needed: new, over a week old, or still missing)
 /** @param {string} rawDir */
 export const lastFetchFile = rawDir => join(rawDir, 'oasa', 'last-fetch.json');
+
+// Every request the nightly fetches make, per day (Athens time), counted as
+// it's made, so /admin/usage (server/oasa/usage.js) counts a fetch stopped
+// part way too (until 6 December 2026 it took the day's last record, which a
+// stopped fetch never writes): { '2026-12-05': { network: 577, schedules: 238 } },
+// the last REQUEST_DAYS days
+/** @param {string} rawDir */
+export const requestsFile = rawDir => join(rawDir, 'oasa', 'requests.json');
+const REQUEST_DAYS = 14;
+
+/**
+ * `request`, each call counted under `kind` in requestsFile
+ * @param {Request} request @param {string} rawDir @param {'network' | 'schedules'} kind @param {() => number} now
+ * @returns {Request}
+ */
+export function counting(request, rawDir, kind, now) {
+    const file = requestsFile(rawDir);
+    return (act, p1) => {
+        try {
+            /** @type {Record<string, Record<string, number>>} */
+            const days = readJson(file) ?? {};
+            const day = days[athensDate(new Date(now()))] ??= {};
+            day[kind] = (day[kind] ?? 0) + 1;
+            const kept = Object.keys(days).sort().slice(-REQUEST_DAYS);
+            writeFileAtomic(file, JSON.stringify(Object.fromEntries(kept.map(date => [date, days[date]]))));
+        } catch { /* a count that can't be written never stops a fetch */ }
+        return request(act, p1);
+    };
+}
 
 /** @param {number} ms @returns {Promise<void>} */
 const realSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -216,7 +246,7 @@ export async function liveNetwork({ rawDir, request, offline = false, now = Date
     const record = (ok, error) => writeFileAtomic(lastFetchFile(rawDir), JSON.stringify({ at: new Date(started).toISOString(), ok, seconds: seconds(), ...(error ? { error } : {}), ...progress }));
     try {
         const { network, requests } = await fetchNetwork({
-            request, previous: kept, now, sleep, log, progress,
+            request: counting(request, rawDir, 'network', now), previous: kept, now, sleep, log, progress,
             saved: (code, entry) => appendFileSync(progressFile, `${JSON.stringify({ code, ...entry })}\n`),
         });
         writeFileAtomic(file, JSON.stringify(network));

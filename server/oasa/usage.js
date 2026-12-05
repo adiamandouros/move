@@ -21,9 +21,9 @@ import { REQUESTS_PER_SECOND } from './client.js';
 //             to hold against STOPS_KEPT_FRESH
 //   waits     the longest wait for a slot; minutes waiting over BUSY_WAITS_MS
 //   network   the nightly bus-network fetch's requests (it runs in the data
-//             build's own process, which records them in `networkFile`)
-//   schedules the nightly bus-schedule fetch's, the same way (`schedulesFile`,
-//             decision 86)
+//             build's own process, which counts them in `requestsFile` as
+//             it makes them, a fetch stopped part way too)
+//   schedules the nightly bus-schedule fetch's, the same way (decision 86)
 //   horizon   per line, the most minutes ahead OASA predicted a bus, from
 //             fresh answers: how far ahead its predictions reach (for retries
 //             and scheduled times, items 37 and 13)
@@ -212,11 +212,10 @@ export function answerTime(ms, p) {
 
 /**
  * file: where the days are kept (none: in memory only, as in tests);
- * networkFile, schedulesFile: the nightly fetches' records (server/data/oasa-network.js
- * lastFetchFile, oasa-schedules.js lastSchedulesFile)
- * @param {{ file?: string | null, networkFile?: string | null, schedulesFile?: string | null, now?: () => number, keepDays?: number, log?: (message: string) => void }} [options]
+ * requestsFile: the nightly fetches' requests per day (server/data/oasa-network.js)
+ * @param {{ file?: string | null, requestsFile?: string | null, now?: () => number, keepDays?: number, log?: (message: string) => void }} [options]
  */
-export function createUsage({ file = null, networkFile = null, schedulesFile = null, now = Date.now, keepDays = KEEP_DAYS, log = console.warn } = {}) {
+export function createUsage({ file = null, requestsFile = null, now = Date.now, keepDays = KEEP_DAYS, log = console.warn } = {}) {
     const saved = load(file, log);
     /** @type {Record<string, Summary>} */
     const days = saved.days ?? {};
@@ -269,14 +268,15 @@ export function createUsage({ file = null, networkFile = null, schedulesFile = n
     }
 
     // Keep the days in `file`: once a minute (server/oasa/index.js), and the
-    // nightly fetches' requests under the day they ran
+    // nightly fetches' requests under the day each was made
     function save() {
         roll();
-        for (const [record, count] of /** @type {const} */ ([[networkFile, 'network'], [schedulesFile, 'schedules']])) {
-            const fetch = record && existsSync(record) ? load(record, log) : null;
-            if (!fetch?.at || !Number.isInteger(fetch.requests)) continue;
-            const day = days[athensDate(new Date(fetch.at))];
-            if (day) day[count] = fetch.requests;
+        for (const [date, counts] of Object.entries(load(requestsFile, log))) {
+            const day = days[date];
+            if (!day) continue;
+            for (const kind of /** @type {const} */ (['network', 'schedules'])) {
+                if (Number.isInteger(counts?.[kind])) day[kind] = counts[kind];
+            }
         }
         // Today and the keepDays - 1 before it
         const oldest = athensDate(new Date(now() - (keepDays - 1) * 86_400_000));

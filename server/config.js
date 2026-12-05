@@ -120,3 +120,15 @@ export function loadConfig(env = process.env) {
         problems,
     });
 }
+
+/**
+ * Keeps LiteSpeed's lsnode.js from stopping the app when no request comes
+ * (decision 90, server/processes.js): it reads the limit from the
+ * environment when the app listens, LSAPI_PGRP_MAX_IDLE before
+ * LSAPI_MAX_IDLE, and 0 means never. server.js calls it before listen().
+ * @param {Record<string, string | undefined>} [env]
+ */
+export function stayAwake(env = process.env) {
+    env.LSAPI_PGRP_MAX_IDLE = '0';
+    env.LSAPI_MAX_IDLE = '0';
+}

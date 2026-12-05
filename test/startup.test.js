@@ -27,3 +27,8 @@ test('server.js itself has no top-level await', () => {
     assert.doesNotMatch(SERVER, /^(?:[\w{}\s,]*=\s*)?await\b/m);
     assert.doesNotMatch(SERVER, /^\S.*\bawait\b/m);
 });
+
+test('server.js keeps the app up with no visitors before it listens, when lsnode reads the limit', () => {
+    const awake = SERVER.indexOf('stayAwake();');
+    assert.ok(awake > 0 && awake < SERVER.search(/app\.listen\b/), 'stayAwake() before the app listens');
+});

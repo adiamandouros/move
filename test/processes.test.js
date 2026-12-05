@@ -87,7 +87,7 @@ test('groups the account\'s apps by folder, and marks copies well older than the
     assert.deepEqual(other.builds, []);
 });
 
-test('marks data builds running for over an hour as stuck, whoever started them', () => {
+test('marks data builds running for over 25 minutes as stuck, whoever started them', () => {
     const now = BOOT + 3 * BUILD_MAX_MS;
     const proc = fakeProc([
         lsnode(100, 0),
@@ -138,7 +138,7 @@ test('the newest copy stops this app\'s stuck data builds, and leaves running on
     const now = () => BOOT + 2 * BUILD_MAX_MS + MINUTE;
     assert.deepEqual(await createProcessGuard({ procDir: proc, uid: UID, pid: 100, kill, wait: 1, log: m => logged.push(m), now }).tidy(), [101]);
     assert.deepEqual(sent, [[101, 'SIGTERM']]);
-    assert.deepEqual(logged, ['[processes] Stopping 1 data build running for over 60 minutes: 101 (started 2026-10-27T00:01:00.000Z)']);
+    assert.deepEqual(logged, ['[processes] Stopping 1 data build running for over 25 minutes: 101 (started 2026-10-27T00:01:00.000Z)']);
 });
 
 test('a process given a stopped copy\'s pid is not killed', async () => {
@@ -224,7 +224,7 @@ test('the health page warns near the thread limit and about old copies, naming n
     const server = busy.problems.filter(p => p.startsWith('Server'));
     assert.match(server[0], /runs 74 of its 100 threads/);
     assert.match(server[1], /1 app has old copies still running/);
-    assert.match(server[2], /2 data builds have been running for over 60 minutes/);
+    assert.match(server[2], /2 data builds have been running for over 25 minutes/);
     assert.doesNotMatch(server.join(), /example/);
 });
 
@@ -242,8 +242,14 @@ test('the diagnostics show the threads and each app, with the pids to stop', () 
     assert.match(other.detail, /2 copies, 22 threads; 1 left over from before a restart: 5 \(since 2026-10-27 00:00 UTC\)/);
     assert.match(other.hint, /kill 5$/);
     assert.equal(stuck.status, 'warn');
-    assert.equal(stuck.detail, '1 copy, 11 threads; 1 data build running for over 60 minutes: 8 (since 2026-10-27 00:00 UTC)');
+    assert.equal(stuck.detail, '1 copy, 11 threads; 1 data build running for over 25 minutes: 8 (since 2026-10-27 00:00 UTC)');
     assert.match(stuck.hint, /kill 8$/);
     assert.equal(accountChecks(account(90, []))[0].status, 'fail');
     assert.equal(accountChecks(account(40, []))[0].status, 'ok');
+});
+
+test('a stuck build is stopped within 30 minutes, more than twice the longest measured (661 s)', () => {
+    // The guard looks every 5 minutes
+    assert.ok(BUILD_MAX_MS + 5 * 60_000 <= 30 * 60_000);
+    assert.ok(BUILD_MAX_MS >= 2 * 661_000);
 });

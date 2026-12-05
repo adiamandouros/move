@@ -19,12 +19,23 @@ import { setTimeout as sleep } from 'timers/promises';
 // Wayhop's data builds (server/data/index.js, a process of their own) take
 // minutes; one still running after BUILD_MAX_MS never ended (on 2026-10-28,
 // two had run for hours) and is stopped the same way.
+//
+// Since LiteSpeed's release of 26 November 2026, lsnode.js stops an app that
+// has had no request for LSAPI_PGRP_MAX_IDLE seconds (300 on the host), and
+// every process the app started with it. By 6 December it had stopped Wayhop
+// 782 times, 12 of 27 long data builds part way, and the bus-pass collector
+// got 53 to 79% of its weekday turns. Wayhop works without visitors too (the
+// collector, the nightly build, this guard), so it stays up, as it did until
+// then (decision 90): stayAwake() in config.js, where the environment is.
 
 export const THREAD_LIMIT = 100;
 export const THREADS_WARN = 70;
 export const STALE_MS = 10 * 60_000;
-// Well past the half hour after which a build's lock counts as left behind
-export const BUILD_MAX_MS = 60 * 60_000;
+// A build takes 4 to 11 minutes (data/local/build.log, 25 November to
+// 5 December 2026). The guard looks every 5 minutes, so a stuck one is
+// stopped 25 to 30 minutes in, by when its lock counts as left behind (30
+// minutes, server/data/index.js) and another may start.
+export const BUILD_MAX_MS = 25 * 60_000;
 const GUARD_EVERY_MS = 5 * 60_000;
 // SIGTERM, then SIGKILL for a copy still running this much later
 const STOP_WAIT_MS = 10_000;

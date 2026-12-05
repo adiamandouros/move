@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
-import { PACE_MS, RETRY_WAITS_MS } from '../server/data/oasa-network.js';
+import { PACE_MS, RETRY_WAITS_MS, requestsFile } from '../server/data/oasa-network.js';
 import {
     DAILY_LINE, NIGHTS, SCHEDULES_MAX_AGE_MS, SCHEDULE_MAX_AGE_MS,
     dayOf, dueTonight, fetchSchedules, lastSchedulesFile, liveSchedules, minutes, noteOf, tripsOf,
@@ -219,6 +219,8 @@ test('kept for a day, fetched again after; a fetch that stops keeps the last and
     assert.deepEqual(readJson(join(rawDir, 'oasa', 'schedules.json')), first.schedules);
     assert.deepEqual(readJson(lastSchedulesFile(rawDir)), { at: new Date(T0).toISOString(), ok: true, seconds: 0, requests: 6, codes: { done: 1, total: 1 } });
     assert.match(logged.at(-1), /Fetched bus schedules from OASA: 1 line code\(s\), 6 requests/);
+    // Counted for /admin/usage as they're made
+    assert.deepEqual(readJson(requestsFile(rawDir)), { '2026-12-03': { schedules: 6 } });
 
     // A restart the same day reuses it, and so does an offline build or one with no network
     oasa.calls.length = 0;
@@ -239,6 +241,7 @@ test('kept for a day, fetched again after; a fetch that stops keeps the last and
     assert.match(record.error, /line code 1020's schedule for day type 60: HTTP 502/);
     assert.deepEqual(record.codes, { done: 0, total: 2 });
     assert.match(logged.at(-1), /Couldn't fetch bus schedules from OASA .* 0 line code\(s\) saved for the next try — using the schedules from/);
+    assert.equal(readJson(requestsFile(rawDir))['2026-12-04'].schedules, record.requests);
 
     // The night after: the same two, and not the 040 again
     oasa.fail('getSchedLines', { p1: '5', p2: '60', p3: '1020' }, { times: 0 });

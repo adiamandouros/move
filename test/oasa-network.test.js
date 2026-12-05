@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { appendFileSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { join } from 'path';
-import { NETWORK_MAX_AGE_MS, PACE_MS, RETRY_WAITS_MS, ROUTE_STOPS_MAX_AGE_MS, fetchNetwork, lastFetchFile, liveNetwork } from '../server/data/oasa-network.js';
+import { NETWORK_MAX_AGE_MS, PACE_MS, RETRY_WAITS_MS, ROUTE_STOPS_MAX_AGE_MS, counting, fetchNetwork, lastFetchFile, liveNetwork, requestsFile } from '../server/data/oasa-network.js';
 import { readJson } from '../server/files.js';
 import { fakeOasa } from './fixtures/network.js';
 import { tempDir } from './fixtures/gtfs.js';
@@ -178,4 +178,42 @@ test('each route\'s stops are saved as they arrive: after a failed fetch, the ne
         lines: { done: 5, total: 5 }, stops: { done: 5, total: 5 },
         requests: 11,
     });
+});
+
+test('every request is counted under the Athens day it was made, a fetch stopped part way too', async () => {
+    const rawDir = tempDir();
+    const oasa = fakeOasa({ stops: 10 });
+    // The build is stopped while waiting for OASA's 6th answer (the host
+    // stopping the app took its builds with it): no record of how far it got
+    let calls = 0;
+    /** @type {() => void} */
+    let reached = () => {};
+    const sixth = new Promise(resolve => { reached = resolve; });
+    const stopped = (act, p1) => ++calls < 6 ? oasa.request(act, p1) : (reached(), new Promise(() => {}));
+    liveNetwork({ rawDir, request: stopped, now: () => T0, sleep: noWait, log: () => {} });
+    await sixth;
+    assert.ok(!existsSync(lastFetchFile(rawDir)));
+    // 04:30 in Athens
+    assert.deepEqual(readJson(requestsFile(rawDir)), { '2026-10-20': { network: 6 } });
+
+    // The next try that day asks for all 13, and the next day's for the lines and their routes
+    await liveNetwork({ rawDir, request: oasa.request, now: () => T0 + 3_600_000, sleep: noWait, log: () => {} });
+    await liveNetwork({ rawDir, request: oasa.request, now: () => T0 + 3_600_000 + NETWORK_MAX_AGE_MS, sleep: noWait, log: () => {} });
+    assert.deepEqual(readJson(requestsFile(rawDir)), { '2026-10-20': { network: 6 + 13 }, '2026-10-21': { network: 6 } });
+});
+
+test('the request counts keep the last 14 days, and one that can\'t be written never stops a fetch', async () => {
+    const rawDir = tempDir();
+    mkdirSync(join(rawDir, 'oasa'), { recursive: true });
+    const days = Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`2026-10-${String(i + 1).padStart(2, '0')}`, { network: 570 }]));
+    writeFileSync(requestsFile(rawDir), JSON.stringify(days));
+    assert.equal(await counting(async () => 'answer', rawDir, 'schedules', () => T0)('webGetLines', ''), 'answer');
+    const kept = readJson(requestsFile(rawDir));
+    assert.deepEqual(Object.keys(kept), [...Object.keys(days).slice(1), '2026-10-20']);
+    assert.deepEqual(kept['2026-10-20'], { schedules: 1 });
+
+    const unwritable = tempDir();
+    mkdirSync(requestsFile(unwritable), { recursive: true });
+    const { network } = await liveNetwork({ rawDir: unwritable, request: fakeOasa({ stops: 10 }).request, now: () => T0, sleep: noWait, log: () => {} });
+    assert.equal(network.lines.length, 5);
 });
