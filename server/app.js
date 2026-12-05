@@ -57,13 +57,15 @@ const DATA_DIR = path.join(ROOT, 'data');
 //             server.js starts it
 //   curated:  the station data the editor edits, with its overlays
 //             (loadCurated in server/data/index.js); tests give their own
+//   now:      the clock the pages work out the day by (a bus line's
+//             today); tests give the browsers' fixed one
 /**
  * @param {{
  *   config?: import('../types/config.js').Config, buildDir?: string, cacheDir?: string, usageFile?: string | null, passesDir?: string | null, riderTimesFile?: string | null, pageDatesFile?: string | null,
  *   fetch?: typeof globalThis.fetch, usage?: ReturnType<typeof createUsage>, oasaClient?: ReturnType<typeof createOasaClient>,
  *   limiter?: { take(key: string, stops: number): number }, logError?: (message: string) => void,
  *   processGuard?: ReturnType<typeof createProcessGuard>, curated?: typeof loadCurated,
- *   scheduled?: ReturnType<typeof createScheduled>,
+ *   scheduled?: ReturnType<typeof createScheduled>, now?: () => Date,
  * }} [options]
  */
 export function createApp({
@@ -84,6 +86,7 @@ export function createApp({
     curated = loadCurated,
     // A stop's buses not on their way yet, by the timetable (decision 87)
     scheduled = createScheduled({ schedulesFile: path.join(buildDir, 'bus-schedules.json'), linesFile: path.join(buildDir, 'bus-lines.json') }),
+    now = undefined,
 } = {}) {
     const { relays, cspMode } = config;
     // Pages first: the Content-Security-Policy is built from their inline scripts
@@ -91,7 +94,7 @@ export function createApp({
         railFile: path.join(buildDir, 'rail.json'),
         trainsFile: path.join(buildDir, 'trains.json'),
         busFiles: { linesFile: path.join(buildDir, 'bus-lines.json'), stopsFile: path.join(buildDir, 'bus-stops.json'), schedulesFile: path.join(buildDir, 'bus-schedules.json') },
-        config, usage, pageDatesFile,
+        config, usage, pageDatesFile, ...now && { now },
     });
     const csp = contentSecurityPolicy({ scripts: pages.inlineScripts, ads: Boolean(config.adsense.client) });
     const cspReports = createCspReports();

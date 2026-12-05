@@ -189,8 +189,11 @@ export const site = ({ env = {}, ...overrides } = {}) => createApp({
     oasaClient,
     // Every test comes from 127.0.0.1, so the per-visitor limit would be shared
     limiter: { take: () => 0 },
-    // The buses not on their way yet (decision 87) by the tests' clock, as
-    // the browsers have it: Wednesday 21 October 2026, 12:00 (fixtures.js)
+    // The tests' clock, as the browsers have it: Wednesday 21 October 2026,
+    // 12:00 (fixtures.js), for a bus line's today (not the real day: a
+    // weekend's failed the line pages' tests) and the buses not on their
+    // way yet (decision 87)
+    now: () => new Date(TESTS_NOON),
     scheduled: createScheduled({ schedulesFile: join(DATA, 'bus-schedules.json'), linesFile: join(DATA, 'bus-lines.json'), now: () => new Date(TESTS_NOON) }),
     ...overrides,
 });
