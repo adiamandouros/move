@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, rmSync } from 'fs';
 import { join } from 'path';
 import { messageOf } from '../errors.js';
 import { readJson, writeFileAtomic } from '../files.js';
-import { PACE_MS, asker, list, readProgress } from './oasa-network.js';
+import { PACE_MS, asker, counting, list, readProgress } from './oasa-network.js';
 
 // OASA's bus schedules, for the line pages (decision 86): each of its line
 // codes' day types (a winter weekday, Saturday, Sunday…) and, for each, every
@@ -237,7 +237,7 @@ export async function liveSchedules({ rawDir, network, today, request, offline =
     const record = (ok, error) => writeFileAtomic(lastSchedulesFile(rawDir), JSON.stringify({ at: new Date(started).toISOString(), ok, seconds: seconds(), ...(error ? { error } : {}), ...progress }));
     try {
         const { schedules, requests } = await fetchSchedules({
-            request, previous: kept, now, sleep, log, progress, today,
+            request: counting(request, rawDir, 'schedules', now), previous: kept, now, sleep, log, progress, today,
             codes: network.lines.map(l => l.code),
             dailyCode: network.lines.find(l => l.line === DAILY_LINE)?.code ?? null,
             saved: (code, entry) => appendFileSync(progressFile, `${JSON.stringify({ code, ...entry })}\n`),

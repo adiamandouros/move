@@ -23,7 +23,7 @@ decisions, or makes one of the same weight, comes with its page.
 | 9 | [Bus lines and stops from OASA's live service](0009-bus-network-from-live-api.md) | In force |
 | 10 | [The metro timetable: the open data, held to STASY's](0010-metro-timetable.md) | In force |
 | 11 | [Real data first; timetable times marked](0011-real-data-first.md) | In force |
-| 12 | [Shared hosting, and what it rules out](0012-shared-hosting.md) | In force |
+| 12 | [Shared hosting, and what it rules out](0012-shared-hosting.md) | Replaced by 90 |
 | 13 | [Accessibility is a requirement](0013-accessibility.md) | In force |
 | 14 | [Tests with every change, and no flaky tests](0014-tests.md) | Replaced by 20 |
 | 15 | [A Content-Security-Policy by hashes](0015-content-security-policy.md) | In force |
@@ -101,3 +101,4 @@ decisions, or makes one of the same weight, comes with its page.
 | 87 | [Buses not on their way yet, by the timetable](0087-buses-not-yet-on-their-way.md) | In force |
 | 88 | [A place in a link to the Trip page](0088-a-place-in-a-link-to-the-trip-page.md) | In force |
 | 89 | [A place shared from another app](0089-a-place-shared-from-another-app.md) | In force |
+| 90 | [Shared hosting, with the app kept awake](0090-shared-hosting-awake.md) | In force |

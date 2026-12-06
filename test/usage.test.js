@@ -180,31 +180,20 @@ test('an unreadable file is said once and replaced, not fatal', () => {
     assert.equal(JSON.parse(readFileSync(file, 'utf8')).days['2026-10-29'].requests['route-test'], 1);
 });
 
-test('the nightly bus-network fetch\'s requests go under the day it ran', () => {
-    const c = clock(Date.parse('2026-10-30T10:00:00Z'));
-    const networkFile = tempFile();
-    // 04:30 in Athens
-    writeFileSync(networkFile, JSON.stringify({ at: '2026-10-30T02:30:00.000Z', ok: true, seconds: 600, requests: 572 }));
-    const usage = createUsage({ networkFile, now: c.now, log: quiet });
-    usage.request('arrivals-new');
-    c.advance(MIN);
-    usage.save();
-    assert.equal(usage.days()['2026-10-30'].network, 572);
-    assert.equal(usage.status().today.network, 572);
-});
-
-test('the nightly bus-schedule fetch\'s requests go under the day it ran, apart from the network\'s', () => {
+test('the nightly fetches\' requests go under their day, as the data build counted them, the network\'s apart from the schedules\'', () => {
     const c = clock(Date.parse('2026-12-03T10:00:00Z'));
-    const networkFile = tempFile();
-    const schedulesFile = tempFile();
-    writeFileSync(networkFile, JSON.stringify({ at: '2026-12-03T02:30:00.000Z', ok: true, seconds: 590, requests: 577 }));
-    writeFileSync(schedulesFile, JSON.stringify({ at: '2026-12-03T02:40:00.000Z', ok: true, seconds: 280, requests: 271, codes: { done: 68, total: 68 } }));
-    const usage = createUsage({ networkFile, schedulesFile, now: c.now, log: quiet });
+    const requestsFile = tempFile();
+    // server/data/oasa-network.js counting(): the 2nd, a fetch stopped part way and its next try
+    writeFileSync(requestsFile, JSON.stringify({ '2026-12-02': { network: 570 }, '2026-12-03': { network: 312 + 577, schedules: 271 } }));
+    const usage = createUsage({ requestsFile, now: c.now, log: quiet });
     usage.request('arrivals-new');
     c.advance(MIN);
     usage.save();
-    assert.equal(usage.days()['2026-12-03'].network, 577);
+    assert.equal(usage.days()['2026-12-03'].network, 889);
     assert.equal(usage.days()['2026-12-03'].schedules, 271);
+    assert.equal(usage.status().today.network, 889);
+    // A day the app counted nothing isn't made up for the build's requests
+    assert.equal(usage.days()['2026-12-02'], undefined);
 });
 
 // ── /admin/usage ────────────────────────────────────────────────────────────

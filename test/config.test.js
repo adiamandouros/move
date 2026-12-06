@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'fs';
 import { builtinModules } from 'module';
 import { dirname, join, relative, resolve } from 'path';
 import { fileURLToPath } from 'url';
-import { loadConfig } from '../server/config.js';
+import { loadConfig, stayAwake } from '../server/config.js';
 
 // The settings (server/config.js): read from the environment in one place,
 // tidied, and the ones that can't be used left off and listed as problems
@@ -114,6 +114,28 @@ test('a relay with only its address or key, or an address that isn\'t one, is of
     const wrong = loadConfig({ OASA_RELAY_URL: 'relay.example', OASA_RELAY_KEY: 'a' });
     assert.deepEqual(wrong.relays, []);
     assert.match(texts(wrong)[0], /^OASA_RELAY_URL should be an https:\/\/ address/);
+});
+
+// How lsnode.js reads its idle limit when the app listens (LiteSpeed 1.9.5,
+// getMaxIdleSecs): seconds with no request before it stops the app, 0 never
+const lsnodeIdleSeconds = env => {
+    for (const name of ['LSAPI_PGRP_MAX_IDLE', 'LSAPI_MAX_IDLE']) {
+        const value = env[name];
+        if (value === undefined || value === '') continue;
+        const secs = parseInt(value, 10);
+        return secs > 0 && secs < 2147483647 ? secs : 0;
+    }
+    return 0;
+};
+
+test('the app stays up with no request: lsnode reads its idle limit as never, whichever the host sets', () => {
+    for (const host of [{ LSAPI_PGRP_MAX_IDLE: '300' }, { LSAPI_MAX_IDLE: '300' }, { LSAPI_PGRP_MAX_IDLE: '', LSAPI_MAX_IDLE: '60' }]) {
+        const env = { ...host, PATH: '/usr/bin' };
+        assert.equal(lsnodeIdleSeconds(env), Number(host.LSAPI_PGRP_MAX_IDLE || host.LSAPI_MAX_IDLE));
+        stayAwake(env);
+        assert.equal(lsnodeIdleSeconds(env), 0);
+        assert.equal(env.PATH, '/usr/bin');
+    }
 });
 
 // ── Guards ──────────────────────────────────────────────────────────────────

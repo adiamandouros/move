@@ -14,7 +14,7 @@ each page then loads a few plain JavaScript modules for its live parts
 (routes, bus arrivals, announcements, the map). It's one process with no
 database ([decision 4](docs/decisions/0004-one-process-no-database.md)), on
 shared hosting that shapes a few things below
-([decision 12](docs/decisions/0012-shared-hosting.md)).
+([decision 90](docs/decisions/0090-shared-hosting-awake.md)).
 
 ```
 browser ─► Express (server/app.js, started by server.js)
@@ -810,7 +810,7 @@ and parts, the timetable's end, STASY's copy, the airport check) is judged
 once, in `server/data/status.js`, so the two always agree.
 
 The hosting account may run 100 threads at once, all its apps together
-([decision 12](docs/decisions/0012-shared-hosting.md)).
+([decision 90](docs/decisions/0090-shared-hosting-awake.md)).
 `server/processes.js` reads `/proc` (which starts no process, so it works
 even at the limit): LiteSpeed runs each app as `lsnode:<app folder>`, and a
 copy 10 minutes older than the newest copy of its app is left over. The
@@ -819,7 +819,14 @@ copy from before the restart (`scripts/stop-old-copies.js`), and the health
 page and `/admin/diagnostics` (with the pids) report other apps' leftovers.
 A data build runs as a process of its own and ends with `process.exit()`.
 The guard also stops any build in Wayhop's folder
-still running after an hour, and the health page reports them.
+still running after 25 minutes (builds take 4 to 11), and the health page reports them.
+Since LiteSpeed's release of 26 November 2026, its `lsnode.js` stops an app
+after 5 minutes with no request, and everything the app started with it;
+Wayhop sets that limit to never before it listens (`stayAwake()` in `config.js`,
+[decision 90](docs/decisions/0090-shared-hosting-awake.md)), as the
+collector, the nightly build and the guard work with no visitors. The
+nightly fetches count each request to OASA as they make it
+(`data/raw/oasa/requests.json`), for `/admin/usage`.
 Each build writes its own log, `data/local/build.log` (`server/data/build-log.js`),
 as the host sends its progress lines nowhere: each step as it starts, a line
 a minute while it runs and how it ended, each line with the time, the pid

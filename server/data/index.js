@@ -462,7 +462,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const file = createBuildLog({ file: logFile, args: argv.filter(a => !a.startsWith('--log=')) });
     /** @param {string} message */
     const log = message => { console.log(message); file.write(message); };
-    // The server's guard stops a build running for over an hour (processes.js)
+    // SIGTERM: from the server's guard, for a build running over 25 minutes
+    // (processes.js), or from lsnode.js when the app stops (a restart)
     process.once('SIGTERM', () => { file.end('stopped by SIGTERM'); process.exit(143); });
     process.once('uncaughtException', err => {
         console.error(err);

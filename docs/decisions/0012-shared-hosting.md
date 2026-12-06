@@ -1,6 +1,6 @@
 # 12. Shared hosting, and what it rules out
 
-Decided 2026-10-03 · In force
+Decided 2026-10-03 · Replaced by [90](0090-shared-hosting-awake.md)
 
 ## Situation
 
