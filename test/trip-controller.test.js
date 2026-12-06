@@ -828,6 +828,37 @@ test('boarding the bus: the rider\'s own is the one of its lines OASA had due ne
     assert.deepEqual(tell({ type: 'hidden' })[0].ride.own, { leg: 0, vehicle: '2041' });
 });
 
+// A last bus that can be any of several (decision 67): the 040 from the
+// way's own stop, or the 550 from another stop 200 m south of it, east
+// along its own road, 400 m a stop
+const OTHER_STOPS = [0, 1, 2].map(i => east(i * 400, north(-200, BOARD)));
+const any = (board, line, stops, route) => ({ board, line, along: stops.map(({ lat, lng }) => [lat, lng]), past: [], route, from: 0, to: 2 });
+const ANY_BUS = { ...BUS, rides: [{ ...BUS.rides[0], lines: ['040', '550'], any: [any('bus:60002', '040', STOPS, 0), any('bus:60020', '550', OTHER_STOPS, 1)] }] };
+
+test('any of these buses, after the answer for leaving now with the same rides: followed with every bus it can be, onto the one boarded (4 Dec 2026)', () => {
+    const p = page();
+    p.tell({ type: 'to', place: DOOR });
+    const search = asked(p.tell({ type: 'use-location', position: fix(START), say: true }));
+    // The answer for leaving now comes first, drawn and followed: its way
+    // rides between the same stops as the half hour's, without its buses
+    p.tell({ type: 'answer', id: search.id, options: [BUS], trains: true, timing, held: false });
+    const now = { answer: { options: [BUS], walkFirst: false } };
+    drawing(p.tell, now);
+    assert.equal(p.trip.followed()?.steps.some(step => 'any' in step), false);
+    // The half hour's way in: the same rides, with every bus its last can be
+    p.tell({ type: 'half', id: search.id, view: view(AT, [{ ...row('bus', ANY_BUS), bundle: true, lines: ['040', '550'] }]), held: false });
+    drawing(p.tell, now);
+    const ride = p.trip.followed()?.steps.find(step => step.kind === 'ride');
+    assert.deepEqual(ride && 'any' in ride ? ride.any?.map(r => `${r.line} ${r.board}`) : null, ['040 bus:60002', '550 bus:60020']);
+    // Waiting at the 550's stop, not the way's own, then on the 550: followed
+    // onto it, and the way timed as it
+    p.tell(located(LEFT, AT + 10), clock(AT + 10));
+    p.tell(located(OTHER_STOPS[0], AT + 60), clock(AT + 60));
+    assert.equal(p.trip.onStep()?.kind, 'wait');
+    const jobs = p.tell(located(OTHER_STOPS[1], AT + 200), clock(AT + 200));
+    assert.deepEqual(timedAsk(jobs).live.step.any, { route: 1, from: 0, to: 2 });
+});
+
 test('off the way for a minute: planned again from where the rider is, no sooner than 2 minutes after the last plan', () => {
     const { trip, tell } = followed();
     const off = north(500, START);
