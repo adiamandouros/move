@@ -364,7 +364,9 @@ function checkSuburban(suburban, stationIds, street, errors, warnings) {
             const to = walk.metro ?? walk.station;
             const known = walk.metro ? stationIds.has(walk.metro) : Object.hasOwn(stations, walk.station ?? '');
             if (!known) errors.push(`suburban.json: ${id} walks to an unknown station "${to}"`);
-            if (!Number.isInteger(walk.minutes) || walk.minutes < 1) errors.push(`suburban.json: ${id}'s walk to ${to} needs whole minutes`);
+            if (!Number.isInteger(walk.minutes) || walk.minutes < 0) errors.push(`suburban.json: ${id}'s walk to ${to} needs whole minutes`);
+            // 0: to the metro station it shares the platforms with, a change as within one station
+            else if (walk.minutes === 0 && (walk.metro === undefined || walk.metro !== s.metro)) errors.push(`suburban.json: ${id}'s walk to ${to} can be 0 minutes only to the metro station it shares, on the same platforms`);
             if (walk.note !== undefined && !isNote(walk.note)) errors.push(`suburban.json: ${id}'s walk to ${to} needs its note in both languages`);
             if (walk.exit !== undefined && (!walk.metro || typeof walk.exit !== 'string' || !walk.exit.trim())) errors.push(`suburban.json: ${id}'s walk to ${to}: "exit" is the Greek name of the metro station's exit it uses, as in street.json`);
             else if (walk.exit !== undefined && walk.metro && street && !street[walk.metro]?.exits?.some(exit => exit.name?.el === walk.exit && exit.coords)) {

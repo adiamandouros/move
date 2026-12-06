@@ -43,6 +43,14 @@ test('Megara to Syntagma: the A4 toward where it ends, with no train diagram and
     expect(walk.problems, `keyboard walk: ${walk.stops.join(' → ')}`).toEqual([]);
 });
 
+// The metro's and the railway's Airport share the platforms (a walk of 0,
+// suburban.json; the rider, 6 December 2026): one station, as far as a trip goes
+test('the Airport to the Airport\'s suburban station: two different stations to pick, no route', async ({ page }) => {
+    await page.goto('/subway?from=airport&to=airport-suburban');
+    await expect(page.locator('#subway-result')).toContainText('Pick two different stations.');
+    await expect(page.locator('.result-card')).toHaveCount(0);
+});
+
 test('from Piraeus\'s suburban station, the walk to the metro says the way isn\'t signed', async ({ page }) => {
     await page.goto('/subway?from=piraeus-suburban&to=monastiraki');
     await expect(page.locator('.walk-note').first()).toHaveText('The suburban railway’s station isn’t in the metro’s building: about 2 minutes on foot, across a busy road, with no signs.');

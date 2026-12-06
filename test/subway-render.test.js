@@ -50,6 +50,7 @@ const SUBURBAN_TRIPS = [
     ['megara', 'syntagma', 'a change to the metro on foot, from a station OASA\'s ticket doesn\'t cover'],
     ['piraeus-suburban', 'monastiraki', 'a walk first, with its note'],
     ['ano-liosia', 'chalkida', 'a change across SKA\'s footbridge'],
+    ['agia-marina', 'kifisias', 'a change on the same platforms, at Paiania-Kantza'],
 ];
 const drawTram = (render, from, to, now = NOON) => {
     const trip = planTrip(network, from, to, now);
@@ -576,6 +577,27 @@ test('a tram leg with nothing more today says trams', async () => {
     const { plans, now } = planTrip(network, 'zappeio', 'fix', NOON);
     const stopped = { ...plans[0], arrives: null, legs: plans[0].legs.map(leg => ({ ...leg, departures: [] })) };
     assert.match(String(render.renderResult(network, [stopped], now, { expired: false, to: 'fix' })), /No more trams today/);
+});
+
+// The metro's and the suburban railway's stations on the same platforms (a walk of 0, suburban.json)
+test('a change on the same platforms: no walk, "Change to [A2] · Same platform", which screen readers hear after the card\'s "Transfer at"', async () => {
+    for (const lang of ['en', 'el']) {
+        const render = await browserModule('tools/subway/client/render.js', lang);
+        const s = strings(lang);
+        const { plans, now, tomorrow } = planTrip(suburban, 'agia-marina', 'kifisias', NOON);
+        const plan = plans.find(p => p.legs.map(leg => leg.to).join() === 'paiania-kantza,kifisias');
+        assert.ok(plan, lang);
+        const html = String(render.renderResult(suburban, [plan], now, { expired: false, tomorrow, from: 'agia-marina', to: 'kifisias' }));
+        assert.ok(!html.includes(s['subway.walk-to'].split(' {station}')[0]), 'no walk');
+        assert.doesNotMatch(html, />\s*0\s*</, 'nor its 0 minutes');
+        assert.match(html, new RegExp(`<span aria-hidden="true">${s['subway.change-to']} <span class="line-pill pill-m line-a2">A2</span></span><span aria-hidden="true"> · </span>${s['subway.same-platform']}</span>`));
+        const name = lang === 'el' ? suburban.stations['paiania-kantza'].name.el : 'Paiania-Kantza';
+        assert.match(spoken(html).replace(/\s+/g, ' '), new RegExp(`${s['subway.transfer-at']} ${name},[^]*?${s['subway.same-platform']}`));
+    }
+    // A change within one station says nothing more
+    const render = await browserModule('tools/subway/client/render.js', 'en');
+    const { html } = draw(render, TRIPS['a change of line']);
+    assert.ok(!html.includes('Same platform'));
 });
 
 test('two stops a short walk apart are one message, not a route', async () => {

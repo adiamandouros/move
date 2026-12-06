@@ -47,6 +47,28 @@ const changing = createPlanner({
     ],
     knownWalks: [[1, 2, 240, { el: 'Απέναντι, χωρίς σήμανση', en: 'Across the road, with no signs' }]],
 });
+// The M3 from Pallini to Koropi, then an A1 from Koropi's suburban station,
+// on the same platforms (a known walk of 0, suburban.json): a network of its own
+const toAirport = Object.entries(rail.lines.M3.directions).find(([, d]) => d.stops.at(-1).station === 'airport')[0];
+const named = (el, en) => ({ name: el, names: { el, en } });
+const at = id => ({ lat: rail.stations[id].coords[0], lng: rail.stations[id].coords[1] });
+const sharing = createPlanner({
+    stops: [
+        { id: 'rail:pallini', ...at('pallini'), station: 'pallini', ...named('Παλλήνη', 'Pallini') },
+        { id: 'rail:koropi', ...at('koropi'), station: 'koropi', ...named('Κορωπί', 'Koropi') },
+        { id: 'train:koropi', lat: 37.91301, lng: 23.89581, ...named('Κορωπί', 'Koropi') },
+        { id: 'train:airport', lat: 37.93698, lng: 23.94481, ...named('Αεροδρόμιο', 'Airport'), oasaTicket: false },
+    ],
+    routes: [
+        { line: 'M3', dir: toAirport, mode: 'metro', stops: [0, 1], trips: [[36_000, 36_600]], toward: { el: 'Αεροδρόμιο', en: 'Airport' } },
+        // A minute after the metro gets in, and 3 minutes and more after
+        { line: 'A1', mode: 'suburban', stops: [2, 3], trips: [[36_660, 37_200], [36_840, 37_380]], toward: { el: 'Αεροδρόμιο', en: 'Airport' } },
+    ],
+    knownWalks: [[1, 2, 0]],
+});
+// The suburban railway of the browser tests' week, joined, for the metro's ways (plan.js)
+const { planTrip, withSuburban } = await browserModule('tools/subway/client/network.js');
+const railway = withSuburban(network, JSON.parse(readFileSync(new URL('browser/data/trains.json', import.meta.url), 'utf8')), NOW.date);
 const { latinName: latin } = await browserModule('public/js/core/text.js');
 const { format, localName } = await browserModule('public/js/core/html.js');
 
@@ -403,6 +425,30 @@ for (const lang of ['en', 'el']) {
         const inside = structuredClone(way);
         delete inside.rides[1].alight.oasaTicket;
         assert.equal(String(drawTrip(network, { options: [inside], walk: { meters: 9000, minutes: 112 }, walkFirst: false, longWalk: false }, megara)).includes(s['subway.train-ticket'].split('{station}')[0].replace(/'/g, '&#39;')), false);
+    });
+
+    test(`${lang}: a change between stations on the same platforms is a step that says so, on a walk's rail, with no walk, timed as a change at one station`, () => {
+        const pallini = { ...at('pallini'), title: 'Παλλήνη', exact: null };
+        const [way] = busOptions(sharing, pallini, airportStation, { weekday: 3, seconds: 35_900 });
+        // Off the M3 at 10:10: the 10:11 is missed, the 10:14 caught
+        assert.deepEqual(way.rides.map(ride => [ride.line, ride.boards, ride.walkBefore]), [['M3', 36_000, null], ['A1', 36_840, null]]);
+        const view = String(drawTrip(network, { options: [way], walk: { meters: 9000, minutes: 112 }, walkFirst: false, longWalk: false }, airportStation));
+        check(view);
+        const same = `<li class="trip-step trip-walk"><span class="trip-step-when"></span><div class="trip-step-what"><div>${s['subway.same-platform']}</div></div></li>`;
+        assert.equal(view.split(same).length - 1, 1, 'one step');
+        assert.ok(view.indexOf('line-m3') < view.indexOf(same) && view.indexOf(same) < view.indexOf('line-a1'), 'between the rides');
+        assert.ok(!view.includes(format(s['trip.walk-to'], { place: lang === 'el' ? 'Κορωπί' : 'Koropi' })), 'no walk');
+        // A way of the metro's (plan.js): the M3 to Paiania-Kantza, then the A2 back, as the Subway page's
+        const station = id => ({ ...at(id), station: id, title: id, exact: null });
+        const kifisias = { lat: 38.03822, lng: 23.80271, station: 'kifisias', title: 'Κηφισίας', exact: null };
+        const trip = doorToDoor(railway, station('agia-marina'), kifisias, NOW);
+        const plan = planTrip(railway, 'agia-marina', 'kifisias', { ...NOW, seconds: 12 * 3600 }).plans.find(p => p.legs.map(leg => leg.to).join() === 'paiania-kantza,kifisias');
+        assert.ok(plan);
+        const metro = String(drawTrip(railway, { ...trip, options: [{ ...trip.options[0], plan }] }, kifisias));
+        check(metro);
+        assert.equal(metro.split(same).length - 1, 1);
+        assert.ok(metro.indexOf('line-m3') < metro.indexOf(same) && metro.indexOf(same) < metro.indexOf('line-a2'));
+        assert.doesNotMatch(metro, />\s*0\s*</);
     });
 
     test(`${lang}: when the suburban railway has no times for today, an error above the answer says it's left out`, () => {

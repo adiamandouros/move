@@ -130,13 +130,14 @@ test('trains.json\'s checks catch a broken file', () => {
     broken.dates['2026-11-08'][1].profiles = [[0, 600, 300]];
     broken.dates['2026-11-08'][1].trips = [[100, 3, '1201']];
     broken.dates.tomorrow = [];
-    broken.walks.push(['train:nowhere', 'rail:b', 60], ['train:athens', 'rail:b', 0], ['train:athens', 'train:ska2', 60, { el: 'Μόνο ελληνικά' }]);
+    // 0 seconds is a change on the same platforms (Koropi's): fine; less isn't
+    broken.walks.push(['train:nowhere', 'rail:b', 60], ['train:athens', 'rail:b', -60], ['train:athens', 'rail:b', 0], ['train:athens', 'train:ska2', 60, { el: 'Μόνο ελληνικά' }]);
     broken.outside.push('nowhere');
     assert.deepEqual(checkOutput('trains.json', broken), [
         'trains.json: line A2 must have its name and a #rrggbb colour',
         'trains.json: station athens must be [lat, lng, Greek name, English name]',
         'trains.json: walk ["train:nowhere","rail:b",60] must be [a station, a station or the metro\'s, seconds, a note in both languages or none, the metro\'s exit by its Greek name or none]',
-        'trains.json: walk ["train:athens","rail:b",0] must be [a station, a station or the metro\'s, seconds, a note in both languages or none, the metro\'s exit by its Greek name or none]',
+        'trains.json: walk ["train:athens","rail:b",-60] must be [a station, a station or the metro\'s, seconds, a note in both languages or none, the metro\'s exit by its Greek name or none]',
         'trains.json: walk ["train:athens","train:ska2",60,{"el":"Μόνο ελληνικά"}] must be [a station, a station or the metro\'s, seconds, a note in both languages or none, the metro\'s exit by its Greek name or none]',
         'trains.json: outside must list stations',
         'trains.json: 2026-11-08 line A1: needs its line and two of the stations or more',

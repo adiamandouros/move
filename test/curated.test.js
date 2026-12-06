@@ -271,6 +271,10 @@ test('suburban.json: lines with a colour, each corridor with one line for its ot
     c.suburban.stations.ska.walks = [{ station: 'nowhere', minutes: 2.5, note: { el: 'Μόνο ελληνικά' } }];
     c.suburban.stations['ska-a3'].lines = ['A2'];
     c.suburban.stations.megara.oasaTicket = true;
+    // 0 minutes: only to the metro station it shares, on the same platforms
+    c.suburban.stations.nerantziotissa.walks = [{ metro: 'nerantziotissa', minutes: 0 }];
+    c.suburban.stations.kifisias.walks = [{ metro: 'kifisia', minutes: 0 }];
+    c.suburban.stations.athens.walks.push({ metro: 'omonia', minutes: -1 });
     const { errors } = validateCurated(c);
     assert.deepEqual(errors.sort(), [
         'suburban.json: A1 needs a name and a #rrggbb color',
@@ -278,6 +282,8 @@ test('suburban.json: lines with a colour, each corridor with one line for its ot
         'suburban.json: OSE id 6928c3c150ab5bc72b39d077 is used by both ska and ska-a3, with no lines to tell them apart',
         `suburban.json: OSE id ${c.suburban.stations.tavros.ose[0]} is used by both rouf and tavros, with no lines to tell them apart`,
         'suburban.json: athens needs name.el and name.en',
+        'suburban.json: athens\'s walk to omonia needs whole minutes',
+        'suburban.json: kifisias\'s walk to kifisia can be 0 minutes only to the metro station it shares, on the same platforms',
         'suburban.json: corridor KIATO is taken by both A4 and A5',
         'suburban.json: corridor THESLAR needs a line without stopsAt for its other trains, beside A6',
         'suburban.json: kiato.coords must be [latitude, longitude] between Kiato and Chalkida, like [37.99284, 23.72015]',
@@ -310,6 +316,9 @@ test('suburban.json as it stands: lines A1–A4 on the Athens corridors, SKA as 
         assert.ok(stations.stations[s.metro], s.metro);
     }
     assert.ok(suburban.stations.piraeus.walks[0].note.en.includes('no signs'));
+    // Four share the metro's platforms, a change there 0 minutes (the rider, 6 December 2026)
+    const samePlatforms = shared.filter(([, s]) => s.walks.find(walk => walk.metro === s.metro).minutes === 0).map(([id]) => id);
+    assert.deepEqual(samePlatforms.sort(), ['airport', 'koropi', 'paiania-kantza', 'pallini']);
     // OASA's ticket: Magoula to Koropi and Piraeus to SKA; the airport, A3 past SKA and A4 past Magoula outside. Pentelis inside (the rider, 8 November)
     const outside = Object.keys(suburban.stations).filter(id => suburban.stations[id].oasaTicket === false);
     assert.equal(outside.length, 22);

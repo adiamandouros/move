@@ -434,10 +434,14 @@ export function departures(rail, leg, { weekday, after, count = 2, ownDay = fals
     return found.sort((a, b) => a.departs - b.departs).slice(0, count);
 }
 
-// How long a change takes after leg, to the next one: within a station, or on
-// foot to another (rail.walks)
+// How long a change takes after leg, to the next one: within a station (or
+// to another on the same platforms, a walk of 0), or on foot to another
+// (rail.walks)
 /** @param {Rail} rail @param {Leg} leg @param {Leg} [next] */
-const changeSeconds = (rail, leg, next) => next && leg.to !== next.from ? (rail.walks ?? {})[leg.to][next.from] * 60 : TRANSFER_SECONDS;
+const changeSeconds = (rail, leg, next) => {
+    const walk = next && leg.to !== next.from ? (rail.walks ?? {})[leg.to][next.from] : 0;
+    return walk ? walk * 60 : TRANSFER_SECONDS;
+};
 
 // Departures for every leg of a route, with each later leg timed from the
 // arrival of the first upcoming train on the previous leg plus a change, and

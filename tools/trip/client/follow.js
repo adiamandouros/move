@@ -158,7 +158,8 @@ export function waySteps(o, from, to, rail) {
         if (o.plan.walkFirst) between(0, o.start.station, o.plan.legs[0].from, { leaving: false });
         o.plan.legs.forEach((leg, i) => {
             const before = o.plan.legs[i - 1];
-            if (before && before.to !== leg.from) between(i, before.to, leg.from);
+            // None between stations on the same platforms (a walk of 0), as on the city's ways
+            if (before && before.to !== leg.from && rail.walks?.[before.to]?.[leg.from] !== 0) between(i, before.to, leg.from);
             const { stops } = rail.lines[leg.line].directions[leg.dir];
             const at = stops.slice(leg.fromIndex, leg.toIndex + 1).map(stop => station(stop.station));
             board(i, at, stops.slice(leg.toIndex + 1, leg.toIndex + 3).map(stop => station(stop.station)), Boolean(rail.lines[leg.line].tram));

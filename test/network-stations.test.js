@@ -87,6 +87,24 @@ test('a metro station\'s page lists the walks to the tram and the suburban railw
     assert.deepEqual(stationView(rail, 'syntagma', 'en', en).changes.length, 1, 'without trains.json, the tram\'s walks still');
 });
 
+// The rider, 6 December 2026: at the Airport, Koropi, Paiania-Kantza and
+// Pallini the metro and the suburban railway share the platforms
+test('a station on the same platforms as the other network\'s says so in its changes, with the change\'s symbol, not the walk\'s', () => {
+    const koropi = suburbanStationView(rail, trains, 'koropi', 'en', en, TODAY);
+    assert.equal(text(koropi.changes[0].text), 'M3 Koropi · Same platform');
+    assert.match(String(koropi.changes[0].text), /<a href="\/subway\/stations\/koropi">Koropi<\/a>/);
+    assert.equal(koropi.changes[0].symbol, 'change-trains');
+    const { renderPage } = renderPages(tools, loadConfig({}));
+    const page = renderPage(suburbanStationPage(rail, trains, 'koropi', { tools, today: TODAY }), 'en');
+    assert.match(page, /<ul class="list-unstyled station-changes mb-4">\s*<li><svg class="icon me-1" aria-hidden="true"><use href="[^"]*#change-trains"><\/use><\/svg>/);
+    const airport = stationView(rail, 'airport', 'el', s('el'), trains);
+    assert.deepEqual(airport.changes.map(change => [text(change.text), change.symbol]), [['A1 , A2 Αεροδρόμιο · Ίδια αποβάθρα', 'change-trains']]);
+    // Doukissis Plakentias is two stations, a walk apart
+    const doukissis = stationView(rail, 'doukissis-plakentias', 'en', en, trains);
+    assert.match(text(doukissis.changes[0].text), /· ~4' about 4 minutes on foot$/);
+    assert.equal(doukissis.changes[0].symbol, 'walk');
+});
+
 test('a suburban station\'s page: by its own id, its trains by date from today, toward where each ends', () => {
     const view = suburbanStationView(rail, trains, 'piraeus', 'en', en, TODAY);
     assert.equal(view.plannerId, 'piraeus-suburban');
