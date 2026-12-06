@@ -440,8 +440,18 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
     const riding = () => Boolean(following && to && ride.left && ride.steps);
     /** @param {import('./buses.js').Point} position @returns {Place} */
     const here = position => ({ lat: position.lat, lng: position.lng, title: hereTitle });
+    // A way's rides, by the stops each boards and gets off at
     /** @param {import('./plan.js').TripOption} o */
-    const keyOf = o => o.city ? o.rides.map(r => `${r.board.id}>${r.alight.id}`).join() : o.plan.legs.map(leg => `${leg.from}>${leg.to}`).join();
+    const ridesOf = o => o.city ? o.rides.map(r => `${r.board.id}>${r.alight.id}`).join() : o.plan.legs.map(leg => `${leg.from}>${leg.to}`).join();
+    // The way followed, told apart by its rides and, when its last bus can
+    // be any of several, by every ride that can be (decision 67): the answer
+    // for leaving now's way can ride between the same stops as the half
+    // hour's, only the half hour's with the buses it can be (4 Dec 2026)
+    /** @param {import('./plan.js').TripOption} o */
+    const keyOf = o => {
+        const any = o.city ? o.rides[o.rides.length - 1]?.any : undefined;
+        return any?.length ? `${ridesOf(o)} any ${any.map(r => `${r.line}@${r.board}`).join()}` : ridesOf(o);
+    };
 
     /**
      * @template {{ from: Place | null, to: Place | null }} T
@@ -613,8 +623,9 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
         return [{ do: 'following', on }, ...on ? [] : resetRide()];
     };
     // The steps are made again only for another way: a trip planned again,
-    // or the quicker way taken; the rider's place on them starts over, where
-    // the last fix had them, but for a way switched to on the way or back,
+    // the quicker way taken, or the same rides now with every bus a last one
+    // can be; the rider's place on them starts over, where the last fix had
+    // them, but for a way switched to on the way or back, the same rides,
     // and for the ride kept: where they were on its own way, carried over
     // to another (a way switched to isn't searched again)
     /** @param {import('./plan.js').TripOption | null | undefined} o a way of the answer for leaving now, or of the half hour @param {string} date @returns {TripJob[]} */
@@ -629,9 +640,11 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
             return [];
         }
         const steps = o && from && to ? waySteps(o, from, to, railOn(date)) : null;
+        // The same way: on one of a last bus's several, the way timed as it
+        // (decision 67), or the same rides with the buses its last can be
+        const same = ride.carrying || ride.state.any !== null || Boolean(o && ride.way && ridesOf(o) === ridesOf(ride.way));
         const state = restore && steps ? key === restore.key ? restore.state : carry(restore.steps, restore.state, steps)
-            // On one of a last bus's several, the way timed as it is the same way (decision 67)
-            : (ride.carrying || ride.state.any !== null) && ride.steps && steps ? carry(ride.steps, ride.state, steps) : startOver(ride.state);
+            : same && ride.steps && steps ? carry(ride.steps, ride.state, steps) : startOver(ride.state);
         if (final) ride.restore = null;
         Object.assign(ride, { key, way: o, steps, state, carrying: false, targets: o ? targetsOf(o, railOn(date)) : null });
         return keepFollowed();
