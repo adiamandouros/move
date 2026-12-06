@@ -1,6 +1,6 @@
 {{!-- One direction of a line at a station (stations/station.hbs, a direction
 of stationView): its neighbours, where to ride when arriving here and the
-first and last trains from here --}}
+first and last trains (trams) from here --}}
 <div class="card result-card station-direction" role="group" aria-labelledby="{{headingId}}"><div class="card-body">
     <h2 class="leg-title" id="{{headingId}}">{{lineBadge}} <span class="direction-text"><span aria-hidden="true">→ </span>{{endSign}}</span></h2>
     <ul class="list-unstyled small station-neighbours">
@@ -32,11 +32,11 @@ first and last trains from here --}}
 {{/if}}
 {{#if times.length}}
     {{!-- Leaving from here: first and last trains --}}
-    <h3 class="station-subheading">{{t "stations.times-heading"}}</h3>
+    <h3 class="station-subheading">{{t timesHeading}}</h3>
     {{!-- Scrolls sideways when it doesn't fit (large text) --}}
-    <div class="table-responsive station-times-wrap" tabindex="0" role="region" aria-label="{{t "stations.times-caption" name=@root.name toward=timesToward}}">
+    <div class="table-responsive station-times-wrap" tabindex="0" role="region" aria-label="{{t timesCaption name=@root.name toward=timesToward}}">
         <table class="table table-sm station-times mb-0">
-            <caption class="sr-only">{{t "stations.times-caption" name=@root.name toward=timesToward}}</caption>
+            <caption class="sr-only">{{t timesCaption name=@root.name toward=timesToward}}</caption>
             <thead><tr><th scope="col">{{t "stations.days"}}</th><th scope="col">{{t "stations.first"}}</th><th scope="col">{{t "stations.last"}}</th></tr></thead>
             <tbody>
 {{#each times}}
