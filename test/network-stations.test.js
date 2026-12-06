@@ -103,11 +103,14 @@ test('a suburban station\'s page: by its own id, its trains by date from today, 
     assert.ok(!view.lifts);
 });
 
-test('a suburban station outside OASA\'s ticket says so; a date with no trains says "No trains"', () => {
+test('a suburban station outside OASA\'s ticket says the ticket it needs, the Airport the airport ticket with its prices; a date with no trains says "No trains"', () => {
     const quiet = structuredClone(trains);
     quiet.dates['2026-10-22'] = [];
     const view = suburbanStationView(rail, quiet, 'airport', 'en', en, TODAY);
-    assert.equal(view.ticket, 'Needs a Hellenic Train ticket, as OASA\'s ticket doesn\'t cover Airport.');
+    assert.equal(view.ticket, en('stations.airport-ticket'));
+    assert.match(view.ticket, /^Needs the airport ticket: €\d+, or €\d+ return \(valid \d+ days\), the same on the metro and the suburban railway\. Ordinary tickets and passes don't cover the airport\.$/);
+    assert.match(suburbanStationView(rail, trains, 'airport', 'el', s('el'), TODAY).ticket, /^Χρειάζεται το εισιτήριο του αεροδρομίου: €\d+, ή €\d+ μετ' επιστροφής \(ισχύει \d+ ημέρες\)/);
+    assert.equal(suburbanStationView(rail, trains, 'megara', 'en', en, TODAY).ticket, 'Needs a Hellenic Train ticket, as OASA\'s ticket doesn\'t cover Megara.');
     assert.equal(view.plannerId, 'airport-suburban');
     const rows = cards(view)[0].times;
     assert.deepEqual(rows[1], { days: 'Thu 22/10', first: '', last: '', none: 'No trains' });

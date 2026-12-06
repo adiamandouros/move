@@ -263,6 +263,8 @@ export function stationView(rail, id, lang, s, trains = null, busStops = null) {
         // Its star, shown and set by the page's script
         favourite: favouriteButton({ kind: 'station', key: id, text: s('favourites.star'), cls: 'btn btn-sm btn-outline-secondary rounded-pill', hidden: true }),
         legend: symbols.length ? diagramLegend(symbols, s) : null,
+        // At the Airport, the ticket it needs: OASA's doesn't cover it (Airport · ticket)
+        ticket: id === 'airport' ? s('stations.airport-ticket') : null,
         // The Info page's sections: getting to the airport at the Airport, the closing times at every station
         airportInfo: id === 'airport' ? infoLinks(['airport'], s) : [],
         moreInfo: infoLinks(['hours'], s),

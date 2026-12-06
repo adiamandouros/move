@@ -32,18 +32,18 @@ const trains = buildTrains({ [NOW.date]: { schedules: ['10:05', '10:20', '10:35'
 const withTrains = cityPlanner(rail, buses, 3, trainDay(trains, NOW.date));
 const athensStation = { lat: 37.99284, lng: 23.72015, title: 'Αθήνα', exact: null };
 const airportStation = { lat: 37.93698, lng: 23.94481, title: 'Αεροδρόμιο', exact: null };
-// A bus, then the known walk to a station, with its note, then an A1 train
+// A bus, then the known walk to a station, with its note, then an A4 train
 // to a station outside OASA's ticket: a network of its own, so it's the way
 const changing = createPlanner({
     stops: [
         { id: 'bus:1', lat: 37.97, lng: 23.70, name: 'Στάση 1', names: { el: 'Στάση 1', en: '' } },
         { id: 'bus:2', lat: 37.98, lng: 23.70, name: 'Στάση 2', names: { el: 'Στάση 2', en: '' } },
         { id: 'train:athens', lat: 38.00, lng: 23.70, name: 'Αθήνα', names: { el: 'Αθήνα', en: 'Athens' } },
-        { id: 'train:airport', lat: 38.05, lng: 23.70, name: 'Αεροδρόμιο', names: { el: 'Αεροδρόμιο', en: 'Airport' }, oasaTicket: false },
+        { id: 'train:megara', lat: 38.05, lng: 23.70, name: 'Μέγαρα', names: { el: 'Μέγαρα', en: 'Megara' }, oasaTicket: false },
     ],
     routes: [
         { line: '040', mode: 'bus', stops: [0, 1], trips: [[36_000, 36_300]], toward: { el: 'Στάση 2', en: '' } },
-        { line: 'A1', mode: 'suburban', stops: [2, 3], trips: [[36_900, 38_700]], toward: { el: 'Αεροδρόμιο', en: 'Airport' } },
+        { line: 'A4', mode: 'suburban', stops: [2, 3], trips: [[36_900, 38_700]], toward: { el: 'Μέγαρα', en: 'Megara' } },
     ],
     knownWalks: [[1, 2, 240, { el: 'Απέναντι, χωρίς σήμανση', en: 'Across the road, with no signs' }]],
 });
@@ -382,22 +382,27 @@ for (const lang of ['en', 'el']) {
         assert.ok(view.includes(s['trip.towards'].replace('{end}', lang === 'el' ? 'Αεροδρόμιο' : 'Airport')));
         assert.equal(view.includes('railway.gov.gr'), false, 'credited on the About page, not under the answer');
         assert.ok(nothingUnder(view), 'nothing under the answer');
-        // The airport is outside OASA's ticket
-        assert.ok(view.includes(s['trip.train-ticket'].replace('{station}', lang === 'el' ? 'Αεροδρόμιο' : 'Airport').replace(/'/g, '&#39;')));
+        // The Airport is outside OASA's ticket: it needs the airport ticket, with its prices, not Hellenic Train's
+        assert.ok(view.includes(s['subway.airport-ticket'].replace(/'/g, '&#39;')));
+        assert.match(s['subway.airport-ticket'], /€\d.+€\d/, 'its prices filled in');
+        assert.ok(!view.includes(s['subway.train-ticket'].split('{station}')[0].replace(/'/g, '&#39;')));
     });
 
     test(`${lang}: a change on foot to the suburban railway says what the way needs, and a train only within OASA's ticket says nothing of tickets`, () => {
-        const [way] = busOptions(changing, { lat: 37.9701, lng: 23.70 }, { lat: 38.0501, lng: 23.70 }, { weekday: 3, seconds: 35_900 });
-        assert.deepEqual(way.rides.map(ride => [ride.line, ride.walkNote]), [['040', null], ['A1', { el: 'Απέναντι, χωρίς σήμανση', en: 'Across the road, with no signs' }]]);
-        const view = String(drawTrip(network, { options: [way], walk: { meters: 9000, minutes: 112 }, walkFirst: false, longWalk: false }, airportStation));
+        const megara = { lat: 38.0501, lng: 23.70, title: 'Μέγαρα', exact: null };
+        const [way] = busOptions(changing, { lat: 37.9701, lng: 23.70 }, megara, { weekday: 3, seconds: 35_900 });
+        assert.deepEqual(way.rides.map(ride => [ride.line, ride.walkNote]), [['040', null], ['A4', { el: 'Απέναντι, χωρίς σήμανση', en: 'Across the road, with no signs' }]]);
+        const view = String(drawTrip(network, { options: [way], walk: { meters: 9000, minutes: 112 }, walkFirst: false, longWalk: false }, megara));
         check(view);
         const walk = view.slice(view.indexOf(s['trip.walk-to'].replace('{place}', lang === 'el' ? 'Αθήνα' : 'Athens')));
-        assert.ok(walk.indexOf(lang === 'el' ? 'Απέναντι, χωρίς σήμανση' : 'Across the road, with no signs') < walk.indexOf('line-a1'), 'on the walk, before the train');
-        assert.ok(view.includes(s['trip.train-ticket'].split('{station}')[0].replace(/'/g, '&#39;')));
+        assert.ok(walk.indexOf(lang === 'el' ? 'Απέναντι, χωρίς σήμανση' : 'Across the road, with no signs') < walk.indexOf('line-a4'), 'on the walk, before the train');
+        const hellenic = format(s['subway.train-ticket'], { station: lang === 'el' ? 'Μέγαρα' : 'Megara' }).replace(/'/g, '&#39;');
+        assert.ok(view.includes(hellenic));
+        assert.ok(!view.includes(s['subway.airport-ticket'].replace(/'/g, '&#39;')), 'Megara isn\'t the Airport');
         // Within the ticket, nothing
         const inside = structuredClone(way);
         delete inside.rides[1].alight.oasaTicket;
-        assert.equal(String(drawTrip(network, { options: [inside], walk: { meters: 9000, minutes: 112 }, walkFirst: false, longWalk: false }, airportStation)).includes(s['trip.train-ticket'].split('{station}')[0].replace(/'/g, '&#39;')), false);
+        assert.equal(String(drawTrip(network, { options: [inside], walk: { meters: 9000, minutes: 112 }, walkFirst: false, longWalk: false }, megara)).includes(s['subway.train-ticket'].split('{station}')[0].replace(/'/g, '&#39;')), false);
     });
 
     test(`${lang}: when the suburban railway has no times for today, an error above the answer says it's left out`, () => {

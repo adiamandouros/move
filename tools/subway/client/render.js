@@ -4,7 +4,7 @@ import { liftNotice, liftSummary, metroStations, ridePlatforms, stationPlatforms
 import { linePill, pillList, stationSign } from '/js/core/lines.js';
 import { epochAt, minutesBadge, minutesLeft, minutesMark, minutesWords, timeBadge } from '/js/core/times.js';
 import { centralPlatformBadge, clockTime, diagramLegend, diagramSymbols, exitDiagram, lineEnd, stationPath, stopNote } from '/js/core/metro.js';
-import { legPositions, tripTime } from './network.js';
+import { legPositions, suburbanId, tripTime } from './network.js';
 import { stripParts, wayStrip } from './strip.js';
 
 // What the subway page draws, with html`` (every value escaped)
@@ -148,6 +148,22 @@ function legStations(rail, leg, id, open) {
     </ol>`;
 }
 
+/**
+ * What a ride says of its ticket, by its two `ends` (`name`, as the page
+ * says it; `outside`: OASA's ticket doesn't cover it; `airport`: the
+ * Airport, the metro's or the suburban railway's): a Hellenic Train ticket to
+ * or from a station outside OASA's (decision 41), else the airport ticket
+ * to or from the Airport, whose prices the strings have (Airport · ticket);
+ * null within OASA's ticket. The Trip page's ride rows say it too
+ * @param {{ name: string, outside: boolean, airport: boolean }[]} ends
+ * @returns {string | null}
+ */
+export function ticketNote(ends) {
+    const beyond = ends.find(end => end.outside && !end.airport);
+    if (beyond) return format(t('subway.train-ticket'), { station: beyond.name });
+    return ends.some(end => end.airport) ? t('subway.airport-ticket') : null;
+}
+
 // timed: whether the card says how long its ride is: here only on a route
 // with more than one leg (a direct trip's is the total on the route's line),
 // on the Trip page always (decision 46). The stops it always says, on the
@@ -155,9 +171,9 @@ function legStations(rail, leg, id, open) {
 // (legStations). key: names the leg among the page's; open: whether its
 // stations are open. A tram has no train diagram: its platforms are in the
 // street, open along their length, so you get off anywhere; nor has a
-// suburban train, whose stations aren't recorded. A suburban train to or from
-// a station OASA's ticket doesn't cover says it needs Hellenic Train's
-// (decision 41). The Trip page draws its metro and tram rides with it too
+// suburban train, whose stations aren't recorded. A ride to or from a
+// station OASA's ticket doesn't cover says the ticket it needs (ticketNote).
+// The Trip page draws its metro and tram rides with it too
 // (decision 46), with no times (`now` null) on a ride the rider is on or has
 // done (decision 61).
 /**
@@ -179,7 +195,10 @@ export function legCard(rail, leg, next, now, level, tomorrow, timed, key, open)
     // h2 or h3: a number, never data
     const heading = `h${Number(level)}`;
     const id = `stations-${key.replace(/[^a-z0-9]+/gi, '-')}`;
-    const beyond = [leg.from, leg.to].find(station => rail.stations[station].oasaTicket === false);
+    const ticket = ticketNote([leg.from, leg.to].map(station => ({
+        name: stationName(rail, station), outside: rail.stations[station].oasaTicket === false,
+        airport: station === 'airport' || station === suburbanId(rail, 'airport'),
+    })));
 
     // Where to ride first, then where to get off at the bottom, the doors
     // there under it
@@ -196,7 +215,7 @@ export function legCard(rail, leg, next, now, level, tomorrow, timed, key, open)
             ${now && lastTrainWords(leg.departures, words)}
             ${!line.tram && !line.suburban && exitDiagram(rail.positions, where, t)}
             ${stopNote(stop.note)}
-            ${beyond && stopNote(format(t('subway.train-ticket'), { station: stationName(rail, beyond) }))}
+            ${ticket && stopNote(ticket)}
             <div class="leg-action mt-3">
                 <span>${action}</span><span class="sr-only">, </span>
                 <span class="leg-ride">${ride}<button type="button" class="leg-stops-toggle" data-leg="${key}" aria-expanded="${String(open)}" aria-controls="${id}">${stopCount(leg, words)}${icon('more', 'leg-stops-chevron')}</button></span>

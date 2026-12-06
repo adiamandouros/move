@@ -9,7 +9,7 @@ import { aboutTime, epochAt, minutesBadge, minutesLeft, minutesMark, minutesWord
 import { changeExit } from '/tools/subway/city.js';
 import { legPositions } from '/tools/subway/network.js';
 import { arrivalRows, headerBadge, nextBus, stopRow, viewHref } from '/tools/buses/render.js';
-import { legCard } from '/tools/subway/render.js';
+import { legCard, ticketNote } from '/tools/subway/render.js';
 import { stripParts, wayStrip } from '/tools/subway/strip.js';
 import { asLate, wayLegs } from './legs.js';
 import { takenOption } from './half.js';
@@ -323,7 +323,7 @@ function busAction(rail, ride, stations) {
 // where to get off, its minutes and its stops (busAction). A train's is
 // when it actually leaves, as late as it runs, `trains` by number (decision
 // 47), with how many stops to where it gets off; one to or from a station
-// OASA's ticket doesn't cover says it needs Hellenic Train's (decision 41).
+// OASA's ticket doesn't cover says the ticket it needs, as a card does (ticketNote).
 // `now`: seconds from midnight, for the minutes, `epoch` the same moment
 // since 1970; none on a ride done or being ridden. A train's row has its
 // time by the timetable (buses.js cityOption)
@@ -332,12 +332,14 @@ function rideStep(rail, ride, { now, epoch, trains, stations }, mark = NONE) {
     const bus = ON_THE_ROAD.has(ride.mode);
     const place = stopName(rail, ride.alight);
     const live = ride.live && 'at' in ride.live;
-    const beyond = [ride.board, ride.alight].find(stop => stop.oasaTicket === false);
+    const ticket = ticketNote([ride.board, ride.alight].map(stop => ({
+        name: stopName(rail, stop), outside: stop.oasaTicket === false, airport: stop.id === 'rail:airport' || stop.id === 'train:airport',
+    })));
     return step(!bus ? clockTime(asLate(trains, ride.train, /** @type {number} */ (ride.timetable))) : live ? clockTime(ride.boards) : aboutTime(clockTime(ride.boards), t), html`
         ${rideHead(pill(rail, ride), ride.lines.length === 1 && cityName(ride.toward), bus && !noTimes(mark) && busBadges(ride, { seconds: now, epoch }))}
         ${ride.live && 'none' in ride.live && html`<div class="trip-step-note">${t('trip.live-none')}</div>`}
         ${bus ? busAction(rail, ride, stations ?? {}) : html`<div class="trip-step-note">${ride.stops === 1 ? format(t('trip.stop'), { place }) : format(t('trip.stops'), { count: ride.stops, place })}</div>`}
-        ${beyond && html`<div class="trip-step-note">${format(t('trip.train-ticket'), { station: stopName(rail, beyond) })}</div>`}`, { leaves: true, mark, rail: bus ? '' : railOf(ride.line) });
+        ${ticket && html`<div class="trip-step-note">${ticket}</div>`}`, { leaves: true, mark, rail: bus ? '' : railOf(ride.line) });
 }
 // A rail line's pill: the metro's and the tram's are in rail.json; the
 // suburban railway's are named as their ids, A1 to A4 (decision 41). Medium,
