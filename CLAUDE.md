@@ -56,7 +56,11 @@ everything down" or the like, that means: update the roadmap page (Claude's
 roadmap artifact), the one place the plan lives. Read it first and build on
 what's there.
 
+- The status line at the top says where things stand now, in a sentence or
+  two. Each save replaces it; it keeps no history of earlier saves (that's
+  what Done and the pull requests are for).
 - Each open item says what it needs first.
 - Each finished item is one line; the details stay in its pull requests.
 - Claude's `roadmap` memory only points at the page and says, in a few
-  lines, where things stand now. It holds no copy of the plan.
+  lines, where things stand now. It holds no copy of the plan and no
+  history of earlier saves.
