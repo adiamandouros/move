@@ -46,7 +46,7 @@ test('the about, privacy, terms and contact pages are written in each language a
     assert.match(pages['/el/privacy'], /Οι διευθύνσεις και τα μέρη που αναζητάτε/);
     // A place in a link to the Trip page reaches the server with the page (decision 88)
     assert.match(pages['/privacy'], /<strong>A place in a link to the Trip page\.<\/strong>[^<]*so it reaches our server, and the web server's logs, with the page/);
-    assert.match(pages['/el/privacy'], /<strong>Ένα μέρος σε σύνδεσμο προς τη σελίδα Διαδρομή\.<\/strong>[^<]*φτάνει στον διακομιστή μας, και στα αρχεία καταγραφής, μαζί με τη σελίδα/);
+    assert.match(pages['/el/privacy'], /<strong>Ένα μέρος σε σύνδεσμο προς τη σελίδα Σχεδιασμός διαδρομής\.<\/strong>[^<]*φτάνει στον διακομιστή μας, και στα αρχεία καταγραφής, μαζί με τη σελίδα/);
     assert.match(pages['/privacy'], /The last three metro stations you picked/);
     assert.match(pages['/privacy'], /The metro stations, bus stops and bus lines you starred as favourites/);
     assert.match(pages['/privacy'], /nearby stops, and the stops you starred, by their number/);
@@ -60,7 +60,7 @@ test('the about, privacy, terms and contact pages are written in each language a
     assert.match(pages['/privacy'], /<strong>Where you left each tool<\/strong> \(the stations or the bus stop you were looking at\), while the tab or app stays open/);
     assert.match(pages['/privacy'], /<strong>The trip you set on the Trip page<\/strong> \(the places you picked for its start and end\), for 3 hours after you last changed it or it last followed your ride, even if the tab or app is closed/);
     assert.match(pages['/privacy'], /it also keeps the lines and stops you're taking, where they were planned from and where you last were on them/);
-    assert.match(pages['/el/privacy'], /<strong>Η διαδρομή που ορίσατε στη σελίδα Διαδρομή<\/strong>[^<]*για 3 ώρες από την τελευταία φορά που την αλλάξατε ή που ακολούθησε τη διαδρομή σας, ακόμη κι αν κλείσει η καρτέλα ή η εφαρμογή/);
+    assert.match(pages['/el/privacy'], /<strong>Η διαδρομή που ορίσατε στη σελίδα Σχεδιασμός διαδρομής<\/strong>[^<]*για 3 ώρες από την τελευταία φορά που την αλλάξατε ή που ακολούθησε τη διαδρομή σας, ακόμη κι αν κλείσει η καρτέλα ή η εφαρμογή/);
     assert.match(pages['/el/privacy'], /κρατά επίσης τις γραμμές και τις στάσεις που παίρνετε/);
     assert.match(pages['/privacy'], /<strong>Whether you closed the offer to install the app<\/strong> with "Not now"/);
     assert.match(pages['/privacy'], /Wayhop also notes that you allowed it, so the next page doesn't have to ask first\./);
@@ -114,6 +114,17 @@ test('the about, privacy, terms and contact pages are written in each language a
     assert.doesNotMatch(pages['/'] + pages['/subway'], /<footer/);
     // The about page doesn't repeat them
     assert.doesNotMatch(pages['/about'] + pages['/el/about'], /prose-links/);
+});
+
+test('Greek text names a tool\'s page by its title, never its tab\'s short name, so a rename reaches every mention', () => {
+    // The rider's call, 6 Dec 2026: «σελίδα Σχεδιασμός διαδρομής», not «σελίδα Διαδρομή»
+    const greek = Object.entries(pages).filter(([path]) => path === '/el' || path.startsWith('/el/'));
+    assert.ok(greek.length > 0);
+    for (const tool of tools.filter(t => t.shortTitle && t.shortTitle.el !== t.title.el)) {
+        const byShortName = new RegExp(`σελίδας? «?${tool.shortTitle.el}(?!\\p{L})`, 'u');
+        for (const [path, html] of greek) assert.doesNotMatch(html, byShortName, `${path} names the ${tool.id} page «${tool.shortTitle.el}»: use «${tool.title.el}»`);
+    }
+    assert.match(pages['/el/privacy'], /στη σελίδα Σχεδιασμός διαδρομής/);
 });
 
 test('the about pages credit the author with a link to their GitHub profile', () => {
