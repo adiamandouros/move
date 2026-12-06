@@ -48,7 +48,7 @@ test('asked once, at the tram\'s stop, without taking the keyboard; "No thanks":
     const sent = await watchSent(page);
     const tram = await atTheTram(page);
     await expect(question(page).getByRole('heading', { name: 'Help make metro and tram times better?' })).toBeVisible();
-    await expect(question(page)).toContainText('with no name or number attached and no place but the stops');
+    await expect(question(page)).toContainText('No other information is sent, and certainly nothing that can be used to identify you.');
     await expect(question(page).getByRole('link', { name: 'What\'s sent, on the privacy page' })).toHaveAttribute('href', '/privacy#rider-times');
     await expect(page.locator('#sr-announcer')).toHaveText('Help make metro and tram times better?');
     await expect(page.getByRole('combobox', { name: 'To' })).not.toBeFocused();
