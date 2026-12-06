@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
+import { withFares } from '../server/pages/i18n.js';
 import { BROWSER_SHARED } from '../server/pages/layout.js';
 import { renderPages } from '../server/pages/index.js';
 import { loadTools, stringTables } from '../server/pages/registry.js';
@@ -56,7 +57,8 @@ test('a page sends the strings of the tools it borrows from: the Trip page the S
     for (const lang of ['en', 'el']) {
         const trip = sent(pages[lang === 'en' ? '/trip' : '/el/trip']);
         for (const id of ['subway', 'buses']) {
-            for (const [key, text] of Object.entries(tools.find(t => t.id === id).strings[lang])) assert.equal(trip[key], text, key);
+            // As written, with the prices they name filled in (withFares)
+            for (const [key, text] of Object.entries(withFares(tools.find(t => t.id === id).strings[lang], tools, lang))) assert.equal(trip[key], text, key);
         }
         assert.equal(trip['trip.from'], tools.find(t => t.id === 'trip').strings[lang]['trip.from'], 'and its own');
     }

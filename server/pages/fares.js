@@ -2,19 +2,28 @@
 // tool's data.json "fares", so each price is typed once: the tables, the text
 // and how many trips make a pass pay off all come from there.
 //   single, day, fiveDays, tourist   { price, reduced? }   one ticket
+//   airport   { price, return, days }                     the airport ticket: one way, return, its days
 //   packs     [{ trips, price, reduced }]                  packs of 90-minute tickets
 //   passes    [{ days, price, reduced, withAirport }]      the same pass including the airport
 // becomes, for the page in `lang`:
 //   single, day, fiveDays, tourist   { price: '€1.20', reduced: '€0.50' | '-' }
+//   airport   { price: '€9', return: '€16', days: 30 }
 //   packs     { price: '€2.30 / €5.70 / €12.00', reduced: '€1.00 / …' }
 //   passes    [{ days, price, reduced, trips, reducedTrips }]
 //   withAirport  '€45 / €129 / …'
 // trips: how many 90-minute tickets (or bank card taps) cost at least as much
 // as the pass, at the full and the reduced fare: from there, the pass pays off.
+//
+// The airport ticket is also said where the Airport is, the station pages
+// and the planners' rides to or from it (Airport · ticket): a string names
+// its prices as {airportFare}, {airportReturn} and {airportDays}, filled in
+// wherever a page's strings are put together (i18n.js pageStrings), so
+// they're typed only here too.
 
 /**
  * @typedef {{ price: number, reduced?: number }} Ticket
  * @typedef {{ single: { price: number, reduced: number }, day: Ticket, fiveDays: Ticket, tourist: Ticket,
+ *   airport: { price: number, return: number, days: number },
  *   packs: { trips: number, price: number, reduced: number }[],
  *   passes: { days: number, price: number, reduced: number, withAirport: number }[] }} Fares
  */
@@ -46,6 +55,7 @@ export function fares(fares, lang) {
         day: one(fares.day),
         fiveDays: one(fares.fiveDays),
         tourist: one(fares.tourist),
+        airport: airportTicket(fares, lang),
         packs: { price: list(fares.packs, 'price'), reduced: list(fares.packs, 'reduced') },
         passes: fares.passes.map(pass => ({
             days: pass.days,
@@ -56,4 +66,16 @@ export function fares(fares, lang) {
         })),
         withAirport: list(fares.passes, 'withAirport', false),
     };
+}
+
+/** @param {Fares} fares @param {string} lang */
+const airportTicket = ({ airport }, lang) => ({ price: euro(airport.price, lang, false), return: euro(airport.return, lang, false), days: airport.days });
+
+/**
+ * The prices a string may name, in `lang`: { airportFare: '€9', airportReturn: '€16', airportDays: 30 }
+ * @param {Fares} fares @param {string} lang
+ */
+export function fareValues(fares, lang) {
+    const airport = airportTicket(fares, lang);
+    return { airportFare: airport.price, airportReturn: airport.return, airportDays: airport.days };
 }

@@ -612,6 +612,35 @@ test('a trip by suburban train: its line toward where the train ends, as signed,
     assert.doesNotMatch(walk, /railway\.gov\.gr/);
 });
 
+test('a ride to or from the Airport, by metro or by suburban train, needs the airport ticket, with its prices; a ride within OASA\'s ticket says nothing of tickets', async () => {
+    for (const lang of ['en', 'el']) {
+        const render = await browserModule('tools/subway/client/render.js', lang);
+        const s = strings(lang);
+        const airport = s['subway.airport-ticket'];
+        const hellenic = s['subway.train-ticket'].split('{station}')[0];
+        assert.match(airport, /€\d.+€\d/, 'its prices filled in');
+        /** The first way from `from` to `to` on `net`, as spoken, and its lines */
+        const first = (from, to, net = suburban) => {
+            const { plans, now, tomorrow } = planTrip(net, from, to, NOON);
+            const text = spoken(String(render.renderResult(net, plans.slice(0, 1), now, { expired: false, tomorrow, from, to }))).replace(/\s+/g, ' ');
+            return { text, lines: plans[0].legs.map(leg => leg.line) };
+        };
+        // By metro (the railway hidden), and by suburban train
+        for (const [from, to, lines, net] of [['syntagma', 'airport', ['M3'], network], ['airport', 'syntagma', ['M3'], network], ['athens', 'airport-suburban', ['A1'], suburban]]) {
+            const { text, lines: rode } = first(from, to, net);
+            assert.deepEqual(rode, lines, `${from} → ${to}`);
+            assert.ok(text.includes(airport), `${from} → ${to}`);
+            assert.ok(!text.includes(hellenic), `${from} → ${to}: not Hellenic Train's`);
+        }
+        const inside = first('syntagma', 'monastiraki').text;
+        assert.ok(!inside.includes(airport) && !inside.includes(hellenic));
+        // A ride from the Airport to a station beyond OASA's ticket elsewhere needs Hellenic Train's for that station
+        assert.equal(render.ticketNote([{ name: 'Airport', outside: true, airport: true }, { name: 'Kiato', outside: true, airport: false }]), s['subway.train-ticket'].replace('{station}', 'Kiato'));
+        assert.equal(render.ticketNote([{ name: 'Syntagma', outside: false, airport: false }, { name: 'Airport', outside: false, airport: true }]), airport);
+        assert.equal(render.ticketNote([{ name: 'Syntagma', outside: false, airport: false }, { name: 'Monastiraki', outside: false, airport: false }]), null);
+    }
+});
+
 test('in Greek, the footbridge at SKA and the ticket beyond it', async () => {
     const render = await browserModule('tools/subway/client/render.js', 'el');
     const { plans, now } = planTrip(suburban, 'ano-liosia', 'chalkida', NOON);

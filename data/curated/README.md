@@ -202,7 +202,8 @@ with `metro` needs a walk to it. The minutes are first guesses until checked
 on the spot: the straight line × 1.3 at 80 m a minute, plus 2 to reach the
 platform. `oasaTicket: false` marks a station OASA's ticket doesn't cover
 (the airport, A3 past SKA, A4 past Magoula): a ride to or from it says it
-needs a Hellenic Train ticket.
+needs a Hellenic Train ticket, and one to or from the airport the airport
+ticket, with its prices from the Info page's `data.json`.
 
 A train calling at an id that isn't here for its line is left out, with a
 warning on `/admin/diagnostics`: add the station, its place from

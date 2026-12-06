@@ -178,20 +178,20 @@
 
         {{#> section id="airport" iconName="airport" title="info.airport"}}
             {{#ifLang "en"}}
-            <p>To Athens airport from the centre: metro line 3 (blue) from Syntagma every {{minutes 36}}, about {{minutes 40}}, €9;{{#with railway.athens}} the suburban railway from Larissa station about every hour, {{minutes ride}}, on the same ticket;{{/with}} or the {{plate "X95"}} bus from Syntagma, around the clock, €5.50.</p>
+            <p>To Athens airport from the centre: metro line 3 (blue) from Syntagma every {{minutes 36}}, about {{minutes 40}}, {{prices.airport.price}};{{#with railway.athens}} the suburban railway from Larissa station about every hour, {{minutes ride}}, on the same ticket;{{/with}} or the {{plate "X95"}} bus from Syntagma, around the clock, €5.50.</p>
             <ul>
-                <li><strong>Metro {{pill "M3"}}:</strong> every {{minutes 36}}, about {{minutes 40}} from Syntagma. €9, or €16 return (valid 30 days). First train from the airport {{metro.facts.firstFromAirport}}, last {{metro.facts.fromAirport}}; last to the airport from Dimotiko Theatro {{metro.facts.toAirport}}. The same ticket works on the suburban railway.</li>
+                <li><strong>Metro {{pill "M3"}}:</strong> every {{minutes 36}}, about {{minutes 40}} from Syntagma. {{prices.airport.price}}, or {{prices.airport.return}} return (valid {{prices.airport.days}} days). First train from the airport {{metro.facts.firstFromAirport}}, last {{metro.facts.fromAirport}}; last to the airport from Dimotiko Theatro {{metro.facts.toAirport}}. The same ticket works on the suburban railway.</li>
 {{#with railway.athens}}
-                <li><strong>Suburban railway:</strong> from Athens (Larissa) station about every hour, {{minutes ride}}, first {{first}}, last {{last}}{{#with ../railway.piraeus}}; from Piraeus {{minutes ride}}{{/with}}. €9, the same ticket as the metro's.</li>
+                <li><strong>Suburban railway:</strong> from Athens (Larissa) station about every hour, {{minutes ride}}, first {{first}}, last {{last}}{{#with ../railway.piraeus}}; from Piraeus {{minutes ride}}{{/with}}. {{../prices.airport.price}}, the same ticket as the metro's.</li>
 {{/with}}
                 <li><strong>Express buses:</strong> €5.50, every day around the clock. {{plate "X95"}} Syntagma, {{plate "X96"}} Piraeus, {{plate "X97"}} Elliniko metro, {{plate "X93"}} Kifisos intercity bus station.</li>
             </ul>
             {{else}}
-            <p>Στο αεροδρόμιο της Αθήνας από το κέντρο: μετρό γραμμή 3 (μπλε) από το Σύνταγμα κάθε {{minutes 36}}, περίπου {{minutes 40}}, €9·{{#with railway.athens}} ο Προαστιακός από τον Σταθμό Λαρίσης κάθε μία ώρα περίπου, {{minutes ride}}, με το ίδιο εισιτήριο·{{/with}} ή το λεωφορείο {{plate "X95"}} από το Σύνταγμα, όλο το 24ωρο, €5,50.</p>
+            <p>Στο αεροδρόμιο της Αθήνας από το κέντρο: μετρό γραμμή 3 (μπλε) από το Σύνταγμα κάθε {{minutes 36}}, περίπου {{minutes 40}}, {{prices.airport.price}}·{{#with railway.athens}} ο Προαστιακός από τον Σταθμό Λαρίσης κάθε μία ώρα περίπου, {{minutes ride}}, με το ίδιο εισιτήριο·{{/with}} ή το λεωφορείο {{plate "X95"}} από το Σύνταγμα, όλο το 24ωρο, €5,50.</p>
             <ul>
-                <li><strong>Μετρό {{pill "M3"}}:</strong> κάθε {{minutes 36}}, περίπου {{minutes 40}} από το Σύνταγμα. €9, ή €16 μετ' επιστροφής (ισχύει 30 ημέρες). Πρώτος συρμός από το αεροδρόμιο {{metro.facts.firstFromAirport}}, τελευταίος {{metro.facts.fromAirport}}· τελευταίος προς το αεροδρόμιο από το Δημοτικό Θέατρο {{metro.facts.toAirport}}. Το ίδιο εισιτήριο ισχύει και στον προαστιακό.</li>
+                <li><strong>Μετρό {{pill "M3"}}:</strong> κάθε {{minutes 36}}, περίπου {{minutes 40}} από το Σύνταγμα. {{prices.airport.price}}, ή {{prices.airport.return}} μετ' επιστροφής (ισχύει {{prices.airport.days}} ημέρες). Πρώτος συρμός από το αεροδρόμιο {{metro.facts.firstFromAirport}}, τελευταίος {{metro.facts.fromAirport}}· τελευταίος προς το αεροδρόμιο από το Δημοτικό Θέατρο {{metro.facts.toAirport}}. Το ίδιο εισιτήριο ισχύει και στον προαστιακό.</li>
 {{#with railway.athens}}
-                <li><strong>Προαστιακός:</strong> από τον Σταθμό Λαρίσης κάθε μία ώρα περίπου, {{minutes ride}}, πρώτος {{first}}, τελευταίος {{last}}{{#with ../railway.piraeus}}· από τον Πειραιά {{minutes ride}}{{/with}}. €9, το ίδιο εισιτήριο με του μετρό.</li>
+                <li><strong>Προαστιακός:</strong> από τον Σταθμό Λαρίσης κάθε μία ώρα περίπου, {{minutes ride}}, πρώτος {{first}}, τελευταίος {{last}}{{#with ../railway.piraeus}}· από τον Πειραιά {{minutes ride}}{{/with}}. {{../prices.airport.price}}, το ίδιο εισιτήριο με του μετρό.</li>
 {{/with}}
                 <li><strong>Λεωφορεία express:</strong> €5,50, κάθε μέρα όλο το 24ωρο. {{plate "X95"}} Σύνταγμα, {{plate "X96"}} Πειραιάς, {{plate "X97"}} Στ. Ελληνικό, {{plate "X93"}} ΚΤΕΛ Κηφισού.</li>
             </ul>

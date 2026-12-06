@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'fs';
-import { euro, fares, tripsFor } from '../server/pages/fares.js';
+import { euro, fareValues, fares, tripsFor } from '../server/pages/fares.js';
+import { withFares } from '../server/pages/i18n.js';
 import { renderPages } from '../server/pages/index.js';
 import { loadTools } from '../server/pages/registry.js';
 
@@ -44,6 +45,7 @@ test('the page\'s prices, from data.json', () => {
         day: { price: 4.1 },
         fiveDays: { price: 8.2 },
         tourist: { price: 20 },
+        airport: { price: 9, return: 16, days: 30 },
         packs: [{ trips: 2, price: 2.3, reduced: 1 }, { trips: 11, price: 12, reduced: 5 }],
         passes: [{ days: 30, price: 27, reduced: 13.5, withAirport: 45 }, { days: 365, price: 300, reduced: 150, withAirport: 446 }],
     };
@@ -52,6 +54,7 @@ test('the page\'s prices, from data.json', () => {
         day: { price: '€4,10', reduced: '-' },
         fiveDays: { price: '€8,20', reduced: '-' },
         tourist: { price: '€20,00', reduced: '-' },
+        airport: { price: '€9', return: '€16', days: 30 },
         packs: { price: '€2,30 / €12,00', reduced: '€1,00 / €5,00' },
         passes: [
             { days: 30, price: '€27,00', reduced: '€13,50', trips: 23, reducedTrips: 27 },
@@ -59,6 +62,33 @@ test('the page\'s prices, from data.json', () => {
         ],
         withAirport: '€45 / €446',
     });
+});
+
+test('the airport ticket\'s prices, for the strings that name them, filled in where a page\'s strings are put together', () => {
+    const data = { ...info.data.fares, airport: { price: 9.5, return: 16, days: 30 } };
+    assert.deepEqual(fareValues(data, 'el'), { airportFare: '€9,50', airportReturn: '€16', airportDays: 30 });
+    const tools = [{ id: 'info', data: { fares: data } }];
+    assert.deepEqual(withFares({ a: '{airportFare}, or {airportReturn} return ({airportDays} days)', b: 'to {station}' }, tools, 'en'),
+        { a: '€9.50, or €16 return (30 days)', b: 'to {station}' }, 'only the names it has');
+    // With no Info page, nothing to fill
+    assert.deepEqual(withFares({ a: '{airportFare}' }, [], 'en'), { a: '{airportFare}' });
+});
+
+test('no page leaves a price it names unfilled', () => {
+    const left = Object.entries(pages).filter(([, html]) => /\{airport(Fare|Return|Days)\}/.test(html)).map(([path]) => path);
+    assert.deepEqual(left, []);
+    assert.ok(pages['/subway'].includes(`${euro(info.data.fares.airport.price, 'en', false)}, or`), 'the Subway page\'s ticket note, for its script');
+});
+
+test('the Airport section types no price of its own but the express buses\': the airport ticket\'s come from data.json', () => {
+    const hbs = readFileSync('tools/info/page.hbs', 'utf8');
+    const airport = hbs.slice(hbs.indexOf('id="airport"'), hbs.indexOf('{{/section}}', hbs.indexOf('id="airport"')));
+    assert.deepEqual(airport.match(/€\d+(?:[.,]\d+)?/g), ['€5.50', '€5.50', '€5,50', '€5,50']);
+    for (const [path, lang, words] of [['/info', 'en', ['or', 'return (valid', 'days)']], ['/el/info', 'el', ['ή', 'μετ\' επιστροφής (ισχύει', 'ημέρες)']]]) {
+        const html = pages[path].slice(pages[path].indexOf('id="sec-airport"'));
+        const { price, return: back, days } = info.data.fares.airport;
+        assert.ok(html.includes(`${euro(price, lang, false)}, ${words[0]} ${euro(back, lang, false)} ${words[1]} ${days} ${words[2]}`), path);
+    }
 });
 
 test('the Tickets section types no price of its own: they all come from data.json', () => {
