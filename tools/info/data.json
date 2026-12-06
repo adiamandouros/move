@@ -25,6 +25,7 @@
     "day": { "price": 4.1 },
     "fiveDays": { "price": 8.2 },
     "tourist": { "price": 20 },
+    "airport": { "price": 9, "return": 16, "days": 30 },
     "packs": [
       { "trips": 2, "price": 2.3, "reduced": 1 },
       { "trips": 5, "price": 5.7, "reduced": 2.5 },

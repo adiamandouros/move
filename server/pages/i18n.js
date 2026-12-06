@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { fareValues } from './fares.js';
 
 // Languages: every page exists in English at its plain path and in Greek
 // under /el, and is rendered on the server in its language (browsers get it
@@ -35,7 +36,8 @@ export function askedLanguage(header) {
 
 // → (lang, own) => the strings of a page in one language: the shell's
 // (server/views/strings.json), every tool's name (for the navigation) and the
-// page's own ({ en: {…}, el: {…} }), with English for any that aren't translated
+// page's own ({ en: {…}, el: {…} }), with English for any that aren't translated,
+// and the prices they name from the Info page's fares filled in (withFares)
 /**
  * @param {import('../../types/pages.js').Tool[]} tools
  * @returns {(lang: import('../../types/pages.js').Lang, own?: import('../../types/pages.js').Strings) => Record<string, string>}
@@ -46,8 +48,25 @@ export function pageStrings(tools) {
     const table = (lang, own) => ({ ...SHELL_STRINGS[lang], ...own[lang], ...names[lang] });
     return (lang, own = {}) => {
         const translated = Object.entries(table(lang, own)).filter(([, text]) => text !== undefined);
-        return { ...table('en', own), ...Object.fromEntries(translated) };
+        return withFares({ ...table('en', own), ...Object.fromEntries(translated) }, tools, lang);
     };
+}
+
+/**
+ * `strings` (in `lang`) with the prices they name ({airportFare}, fares.js
+ * fareValues) filled in from the info tool's data.json "fares", so a price
+ * said on another page is still typed once
+ * @param {Record<string, string>} strings @param {import('../../types/pages.js').Tool[]} tools @param {string} lang
+ * @returns {Record<string, string>}
+ */
+export function withFares(strings, tools, lang) {
+    const fares = tools.find(tool => tool.id === 'info')?.data.fares;
+    if (!fares) return strings;
+    /** @type {Record<string, string | number>} */
+    const values = fareValues(fares, lang);
+    /** @param {string} text */
+    const fill = text => text.replace(/\{(\w+)\}/g, (match, name) => Object.hasOwn(values, name) ? String(values[name]) : match);
+    return Object.fromEntries(Object.entries(strings).map(([key, text]) => [key, fill(text)]));
 }
 
 // Every tool's name, short name and description, as strings ({ en, el }):

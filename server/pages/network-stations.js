@@ -269,8 +269,9 @@ export function suburbanStationView(rail, trains, id, lang, s, today = athensDat
         crumbs: suburbanBreadcrumb(trains, id, lang, s),
         changes: stationChanges(rail, trains, `suburban:${id}`, lang, s),
         buses: busesHere([station.coords], busStops),
-        // Beyond OASA's ticket: a Hellenic Train ticket, as the planner says
-        ticket: station.oasaTicket === false ? format(s('subway.train-ticket'), { station: name }) : null,
+        // Beyond OASA's ticket, as the planners say: a Hellenic Train ticket,
+        // or at the Airport the airport ticket, the metro's too (Airport · ticket)
+        ticket: id === 'airport' ? s('stations.airport-ticket') : station.oasaTicket === false ? format(s('subway.train-ticket'), { station: name }) : null,
         // Info's closing times are the metro's and the tram's: only the airport here
         airportInfo: id === 'airport' ? infoLinks(['airport'], s) : [],
         lines,

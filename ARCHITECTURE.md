@@ -195,6 +195,12 @@ pages use.
   announcements), `tools/<id>/strings.json` (a tool's) and
   `server/views/stations.json` (station pages), each with `en` and `el`; a
   string missing in Greek shows in English.
+- **Prices**: typed once, in the Info page's `data.json` `"fares"`
+  (`server/pages/fares.js` formats them for Info). A string elsewhere names
+  the airport ticket's as `{airportFare}`, `{airportReturn}` and
+  `{airportDays}`, filled in wherever a page's strings are put together
+  (`withFares` in `server/pages/i18n.js`), so a station page and the
+  browser's copy of the strings have them too.
 - **Longer text** (paragraphs with links, lists): written twice, side by
   side, in `{{#ifLang "en"}}…{{else}}…{{/ifLang}}`.
 - **Pages of prose** (about, privacy, terms, contact): one file per language.
@@ -318,7 +324,9 @@ pages use.
   station's), a line's trains in a direction for each station they end at
   (each train's stops a profile of its direction's), the walks in `walks`
   and their notes in `walkNotes`, and `oasaTicket: false` on the stations
-  OASA's ticket doesn't cover. The subway page loads `trains.json` beside
+  OASA's ticket doesn't cover: a ride to or from one says it needs a Hellenic
+  Train ticket, or at the Airport (the metro's too) the airport ticket
+  (`ticketNote` in `render.js`, the Trip page's rows too). The subway page loads `trains.json` beside
   `rail.json` without waiting for it, and a second switch hides the railway
   (`suburban-hidden`, read by `tram-switch.js`); the Trip page follows it too.
   A field's stations to start from (`startingStations` in `search.js`) stay

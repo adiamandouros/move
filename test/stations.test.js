@@ -6,6 +6,7 @@ import { join } from 'path';
 import express from 'express';
 import { loadConfig } from '../server/config.js';
 import { createPages } from '../server/pages/index.js';
+import { euro } from '../server/pages/fares.js';
 import { loadTools } from '../server/pages/registry.js';
 import { renderPages } from '../server/pages/index.js';
 import { breadcrumb, firstAndLast, indexView, mainDestination, stationPage, stationView } from '../server/pages/stations.js';
@@ -445,4 +446,23 @@ test('a station page links to Info\'s closing times by the section\'s name, the 
     assert.ok(renderPage(stationPage(airport, 'airport', { tools }), 'el').includes(`<a href="/el/info#airport">${info.el['info.airport']}</a>: μετρό, Προαστιακός και λεωφορεία express, με τις τιμές.`));
     // Only those two names, of Info's strings
     assert.deepEqual(Object.keys(stationPage(rail, 'x', { tools }).strings.en).filter(key => key.startsWith('info.')), ['info.hours', 'info.airport']);
+});
+
+test('the Airport\'s page says it needs the airport ticket, with Info\'s prices; another station says nothing of tickets', () => {
+    const { renderPage } = renderPages(tools);
+    const { fares } = tools.find(t => t.id === 'info').data;
+    const airport = structuredClone(rail);
+    airport.stations.airport = airport.stations.x;
+    for (const line of Object.values(airport.lines)) for (const direction of Object.values(line.directions)) {
+        direction.stops = direction.stops.map(stop => stop.station === 'x' ? { ...stop, station: 'airport' } : stop);
+    }
+    const en = renderPage(stationPage(airport, 'airport', { tools }), 'en');
+    assert.ok(en.includes(`Needs the airport ticket: ${euro(fares.airport.price, 'en', false)}, or ${euro(fares.airport.return, 'en', false)} return (valid ${fares.airport.days} days), the same on the metro and the suburban railway.`));
+    const el = renderPage(stationPage(airport, 'airport', { tools }), 'el');
+    assert.ok(el.includes(`Χρειάζεται το εισιτήριο του αεροδρομίου: ${euro(fares.airport.price, 'el', false)}, ή ${euro(fares.airport.return, 'el', false)} μετ`));
+    assert.ok(el.includes(`(ισχύει ${fares.airport.days} ημέρες), το ίδιο στο μετρό και στον Προαστιακό.`));
+    // The page itself, not the strings it sends its scripts
+    const content = html => html.slice(0, html.indexOf('id="strings"'));
+    assert.match(content(en), /Needs the airport ticket/);
+    assert.doesNotMatch(content(renderPage(stationPage(rail, 'x', { tools }), 'en')), /Needs (the airport|a Hellenic Train) ticket/);
 });

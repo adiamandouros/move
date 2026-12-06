@@ -72,7 +72,8 @@
     "stations.no-trains": "No trains",
     "stations.timetable-suburban": "From railway.gov.gr's timetable for the next few days. Trains often run a few minutes late.",
     "stations.info-hours": " of the metro and the tram, with the exceptions.",
-    "stations.info-airport": ": the metro, the suburban railway and the express buses, with their fares."
+    "stations.info-airport": ": the metro, the suburban railway and the express buses, with their fares.",
+    "stations.airport-ticket": "Needs the airport ticket: {airportFare}, or {airportReturn} return (valid {airportDays} days), the same on the metro and the suburban railway. Ordinary tickets and passes don't cover the airport."
   },
   "el": {
     "stations.title": "Σταθμοί μετρό",
@@ -147,6 +148,7 @@
     "stations.no-trains": "Κανένα δρομολόγιο",
     "stations.timetable-suburban": "Από το πρόγραμμα του railway.gov.gr για τις επόμενες ημέρες. Τα τρένα συχνά καθυστερούν λίγα λεπτά.",
     "stations.info-hours": " μετρό και τραμ, με τις εξαιρέσεις.",
-    "stations.info-airport": ": μετρό, Προαστιακός και λεωφορεία express, με τις τιμές."
+    "stations.info-airport": ": μετρό, Προαστιακός και λεωφορεία express, με τις τιμές.",
+    "stations.airport-ticket": "Χρειάζεται το εισιτήριο του αεροδρομίου: {airportFare}, ή {airportReturn} μετ' επιστροφής (ισχύει {airportDays} ημέρες), το ίδιο στο μετρό και στον Προαστιακό. Τα απλά εισιτήρια και οι κάρτες απεριορίστων διαδρομών δεν καλύπτουν το αεροδρόμιο."
   }
 }

@@ -240,7 +240,7 @@ for (const lang of ['en', 'el']) {
         const html = drawn(timed(late), late, at(17).seconds, network);
         check(html);
         assert.ok(html.includes(leaves(clock(A4 + 5 * MIN))), 'without "~"');
-        assert.ok(html.includes(ticket('trip.train-ticket')));
+        assert.ok(html.includes(ticket('subway.train-ticket')));
         assert.ok(!html.includes('trip-train-late'));
         assert.equal(html.split(/<li class="trip-leg strip-[a-z0-9]+">/).length, 2, 'the M2 still a card');
         assert.ok(drawn(timed(null), null, at(17).seconds, network).includes(leaves(clock(A4))), 'on time by the timetable');
