@@ -78,7 +78,7 @@ decisions, or makes one of the same weight, comes with its page.
 | 64 | [The trip page: the other ways can be taken](0064-other-ways-can-be-taken.md) | In force |
 | 65 | [One rule for answers that come too late](0065-one-rule-for-late-answers.md) | In force |
 | 66 | [Stricter type checks, file by file, the count only going down](0066-strict-null-checks-step-by-step.md) | In force |
-| 67 | [The trip page: followed onto whichever of "Any of these buses" is boarded](0067-trip-follows-any-of-these-buses.md) | In force |
+| 67 | [The trip page: followed onto whichever of "Any of these buses" is boarded](0067-trip-follows-any-of-these-buses.md) | Replaced by 91 |
 | 68 | [The trip page: exits and metro stations as the signs riders follow](0068-trip-exits-and-stations-as-signs.md) | Replaced by 73 |
 | 69 | [Following underground: a trace first, then rough fixes on rail, provisionally](0069-following-underground-rough-fixes.md) | In force |
 | 70 | [The rest of the strict type check, file by file, written `any` counted](0070-strict-types-step-by-step.md) | In force |
@@ -94,7 +94,7 @@ decisions, or makes one of the same weight, comes with its page.
 | 80 | [Bus plates a step darker](0080-bus-plates-a-step-darker.md) | In force |
 | 81 | [Home is "Near you"](0081-home-is-near-you.md) | In force |
 | 82 | [Motion shows what changed](0082-motion-shows-what-changed.md) | In force |
-| 83 | [The trip page: on a ride, the other ways only when sooner, and where they leave it](0083-other-ways-on-a-ride-only-sooner.md) | In force |
+| 83 | [The trip page: on a ride, the other ways only when sooner, and where they leave it](0083-other-ways-on-a-ride-only-sooner.md) | Replaced by 91 |
 | 84 | [Times measured by riders on the metro and the tram, in phases](0084-times-measured-by-riders.md) | In force |
 | 85 | [The sitemap says the day each page last changed](0085-the-sitemap-says-when-pages-changed.md) | In force |
 | 86 | [Bus line pages, timed by OASA's schedules](0086-bus-line-pages-from-oasa-schedules.md) | In force |
@@ -102,3 +102,4 @@ decisions, or makes one of the same weight, comes with its page.
 | 88 | [A place in a link to the Trip page](0088-a-place-in-a-link-to-the-trip-page.md) | In force |
 | 89 | [A place shared from another app](0089-a-place-shared-from-another-app.md) | In force |
 | 90 | [Shared hosting, with the app kept awake](0090-shared-hosting-awake.md) | In force |
+| 91 | [The trip page knows the bus the rider is on, by the bus they move with](0091-the-bus-the-rider-moves-with.md) | In force |

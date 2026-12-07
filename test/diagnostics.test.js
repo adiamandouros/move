@@ -186,6 +186,17 @@ test('the collector\'s skipped turns aren\'t requests someone lost: no budget wa
     assert.match(line, /^1 requests \(.*0 route tests, 1 for the collector\);/);
     assert.match(line, /the collector skipped 2 turns while others waited; 3 buses seen passing a stop/);
     assert.doesNotMatch(line, /dropped/);
+    assert.doesNotMatch(line, /bus positions/, 'none asked: not said');
+});
+
+test('the Trip page\'s bus positions (decision 91) said in the usage line, as requests of their own', async () => {
+    const usage = createUsage({ now: () => NOW });
+    usage.request('arrivals-refresh');
+    usage.request('bus-positions');
+    usage.request('bus-positions');
+    const r = await run(world(), { appStatus: { at: NOW, routes: [], usage: usage.status() } });
+    const line = r.checks.find(c => c.group === 'Use of OASA' && c.title === 'Today so far').detail;
+    assert.match(line, /^3 requests \(0 first looks at a stop, 1 refreshes, 0 route names, 0 route tests, 2 for bus positions\);/);
 });
 
 test('what the running app asked of OASA, and how it answered: the past hour and today so far', async () => {

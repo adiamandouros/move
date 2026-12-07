@@ -1,6 +1,6 @@
 # 83. The trip page: on a ride, the other ways only when sooner, and where they leave it
 
-Decided 2026-11-28 · In force
+Decided 2026-11-28 · Replaced by [91](0091-the-bus-the-rider-moves-with.md)
 
 ## Situation
 

@@ -3,6 +3,9 @@
 // aren't already cached count, as only those cost a request to OASA. A normal
 // visitor needs at most about 12 a minute (6 stops, refreshed every ~30 s).
 export const NEW_STOPS_PER_MINUTE = 30;
+// The Trip page asks for at most 4 routes' bus positions every 30 s while a
+// rider boards (decision 91): 8 a minute, routes kept already not counted
+export const BUS_ROUTES_PER_MINUTE = 8;
 const WINDOW_MS = 60_000;
 // A client's address is forgotten within a tenth of its span after the
 // span is over: the privacy page says how long it's kept

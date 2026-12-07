@@ -1108,6 +1108,70 @@ test.describe('the trip page', () => {
             expect(await axe(page), 'axe-core violations').toEqual([]);
         });
 
+        // Decision 91, as on the road on 4 Dec 2026 (the 057 and the 12 from
+        // ΟΜΟΝΟΙΑ): two of "Any of these buses" leave one stop along the same
+        // road, so distance takes the rider for the first; the second's bus
+        // moved with them, by its positions, which this spec answers itself
+        // on the page's clock. With OASA's buses named by the ways' lines,
+        // each riding its route ('trip-ride')
+        test.describe('the bus moved with (decision 91)', () => {
+            test.use({ scenario: 'trip-ride' });
+
+            test('on one of "Any of these buses" sharing the road with another: taken for the other by distance, then on the one whose bus moved with them', async ({ page }) => {
+                const { run } = await watchRequests(page);
+                const liveWay = await watchLive(page);
+                /** @type {{ routes: string[], fulfil: (answer: object) => Promise<void> }[]} */
+                const held = [];
+                await page.route('**/api/bus-positions?*', route => {
+                    held.push({ routes: new URL(route.request().url()).searchParams.get('routes').split(','), fulfil: json => route.fulfill({ json }) });
+                });
+                await page.goto('/trip');
+                await expect(page.getByRole('button', { name: 'My location' })).toHaveAttribute('aria-pressed', 'true');
+                await to(page).fill('Συγγρού-Φιξ');
+                await list(page, 'to').first().click();
+                await expect(card(page)).toContainText('Any of these buses');
+                await page.waitForFunction(() => window.__pending === 0);
+                await expect.poll(liveWay).not.toBeNull();
+                await run(1);
+                // Two of its lines from one stop to the same next one, not one of
+                // its stops (where the rider would still be waiting): distance's
+                // pick the first of them, as follow.js takes the first as near
+                // (from 340082, the 126 and the 550)
+                const { any } = (await liveWay()).rides.at(-1);
+                const boards = new Set(any.map(r => String(r.along[0])));
+                const same = (a, b) => a.board === b.board && a.line !== b.line && String(a.along[1]) === String(b.along[1]) && !boards.has(String(a.along[1]));
+                const first = any.find(a => any.some(b => b !== a && same(a, b)));
+                expect(first, 'two of its lines sharing the road from a stop, in the test data').toBeDefined();
+                const second = any.find(b => b !== first && same(first, b));
+                const [stop, next] = first.along.slice(0, 2).map(([lat, lng]) => ({ lat, lng }));
+                const routes = (await (await page.request.get(`/api/arrivals?stops=${first.board.slice('bus:'.length)}`)).json()).stops[first.board.slice('bus:'.length)].arrivals;
+                const theirs = routes.find(a => a.line === second.line).route;
+
+                // At the stop, then on the road to the next one, 35 s on
+                await moveTo(page, stop);
+                await run(1);
+                const atStop = await page.evaluate(() => Date.now());
+                await run(35);
+                await moveTo(page, next);
+                const atNext = await page.evaluate(() => Date.now());
+                await run(1);
+                await expect(current(page)).toContainText(first.line);
+                await expect.poll(() => held.length).toBe(1);
+                expect(held[0].routes).toContain(theirs);
+                expect(held[0].routes.length).toBeLessThanOrEqual(4);
+                // The second's bus at the stop with them, then at the next with them
+                const heading = Math.atan2((next.lng - stop.lng) * Math.cos(stop.lat * Math.PI / 180), next.lat - stop.lat) * 180 / Math.PI;
+                const bus = [[stop, atStop], [next, atNext]].map(([{ lat, lng }, at]) => ({ vehicle: '777', lat, lng, heading: (heading + 360) % 360, at }));
+                await held[0].fulfil({ routes: Object.fromEntries(held[0].routes.map(route => [route, { buses: route === theirs ? bus : [], updated: 0, stale: false }])) });
+                await run(1);
+                await expect(current(page)).toContainText(second.line);
+                await expect.poll(async () => (await liveWay()).rides.at(-1)).toMatchObject({ line: second.line, boarded: true, board: { id: second.board } });
+                // Known: nothing more asked as the ride goes on
+                await run(65);
+                expect(held).toHaveLength(1);
+            });
+        });
+
         // Road · 10, decision 63
         test('on foot, the other ways are worked out from where the rider is, and timed: those drawn, the soonest there first', async ({ page }) => {
             const { asks, run } = await watchRequests(page);

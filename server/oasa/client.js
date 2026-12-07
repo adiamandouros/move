@@ -78,10 +78,11 @@ async function reason(res) {
     }
 }
 
-// What a request is, for the usage: a stop's route names, or its arrivals
-// (someone's first look, or a refresh)
+// What a request is, for the usage: a stop's route names, a route's bus
+// positions (decision 91), or its arrivals (someone's first look, or a refresh)
 /** @param {string} act @param {Lane} lane */
-const kindOf = (act, lane) => act === 'webRoutesForStop' ? 'route-names' : lane === 'high' ? 'arrivals-new' : lane === 'low' ? 'collector' : 'arrivals-refresh';
+const kindOf = (act, lane) => act === 'webRoutesForStop' ? 'route-names' : act === 'getBusLocation' ? 'bus-positions'
+    : lane === 'high' ? 'arrivals-new' : lane === 'low' ? 'collector' : 'arrivals-refresh';
 
 // No counting (the default, and scripts that ask OASA for themselves)
 /** @type {Pick<import('./usage.js').Usage, 'request' | 'call' | 'waited' | 'dropped' | 'paused'>} */

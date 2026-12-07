@@ -42,6 +42,9 @@ import { REQUESTS_PER_SECOND } from './client.js';
 //   line      a bus line's page: its stop's answers by where they came from (decision 86)
 //             (also counted in `answers`; decision 81). Days from before it
 //             have none
+//   busPositions the Trip page's bus positions (decision 91): each route's
+//             answer by where it came from; OASA's requests for them are
+//             the kind 'bus-positions'. Days from before it have none
 //   passes    buses seen passing a stop (passes.js); the collector's requests
 //             are the kind 'collector', and its skipped turns are dropped
 //             requests of that kind (decision 26)
@@ -52,7 +55,7 @@ import { REQUESTS_PER_SECOND } from './client.js';
 // The file: { days: { "2026-10-30": summary, … }, today: { date, stops: [codes] } }.
 // Today's stop codes are kept so a restart doesn't count a stop twice.
 
-export const KINDS = ['arrivals-new', 'arrivals-refresh', 'route-names', 'route-test', 'collector'];
+export const KINDS = ['arrivals-new', 'arrivals-refresh', 'route-names', 'route-test', 'collector', 'bus-positions'];
 // oasa: a request was made for it; cache: none was needed (cached, or already
 // being asked); old: OASA failed and an older answer was served; none: nothing
 export const SOURCES = ['oasa', 'cache', 'old', 'none'];
@@ -79,6 +82,7 @@ const HOUR_MS = 3_600_000;
  *   paused: number, limited: number, answers: Record<string, number>, stops: number,
  *   peaks: { requests: number, stops: number, waitMs: number }, busyMinutes: Record<string, number>, dropMinutes: number,
  *   network: number | null, schedules?: number | null, horizon: Record<string, number>, plans: SearchCounts, home: { answers: Record<string, number> }, line?: { answers: Record<string, number> },
+ *   busPositions?: { answers: Record<string, number> },
  *   pages: { asked: Record<string, number>, served: Record<string, number> }, passes: number, trains: TrainCounts }} Summary
  * @typedef {Summary & { at: number, stopCodes: Set<string> }} Minute one minute's counts, and the stops asked for in it
  */
@@ -110,6 +114,7 @@ const emptySummary = () => ({
     .../** @type {Record<Search, SearchCounts>} */ (Object.fromEntries(SEARCHES.map(kind => [kind, { searches: 0, moved: 0, ride: 0, other: 0, take: 0, answers: counts(SOURCES) }]))),
     home: { answers: counts(SOURCES) },
     line: { answers: counts(SOURCES) },
+    busPositions: { answers: counts(SOURCES) },
     pages: { asked: {}, served: {} },
     passes: 0,
     trains: emptyTrains(),
@@ -165,6 +170,11 @@ function addMinute(summary, minute) {
     if (minute.line) {
         summary.line ??= { answers: counts(SOURCES) };
         for (const s of SOURCES) summary.line.answers[s] += minute.line.answers[s];
+    }
+    // (nor the Trip page's bus positions, before decision 91)
+    if (minute.busPositions) {
+        summary.busPositions ??= { answers: counts(SOURCES) };
+        for (const s of SOURCES) summary.busPositions.answers[s] += minute.busPositions.answers[s];
     }
     // (nor the pages, before they were counted)
     summary.pages ??= { asked: {}, served: {} };
@@ -335,6 +345,9 @@ export function createUsage({ file = null, requestsFile = null, now = Date.now, 
         // A stop's answer to a bus line's page (decision 86), by where it came from
         /** @param {string} source */
         lineAnswer(source) { (current().line ??= { answers: counts(SOURCES) }).answers[source]++; },
+        // A route's bus positions for the Trip page (decision 91), by where they came from
+        /** @param {string} source */
+        busPositions(source) { (current().busPositions ??= { answers: counts(SOURCES) }).answers[source]++; },
         // Buses seen passing a stop (passes.js)
         /** @param {number} n */
         passes(n) { current().passes += n; },

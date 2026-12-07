@@ -40,8 +40,8 @@ test('each minute is added to its day: sums, the busiest minute, minutes waiting
     c.advance(MIN);
 
     const day = usage.days()['2026-10-29'];
-    assert.deepEqual(day.requests, { 'arrivals-new': 1, 'arrivals-refresh': 1, 'route-names': 1, 'route-test': 1, collector: 0 });
-    assert.deepEqual(day.dropped, { 'arrivals-new': 0, 'arrivals-refresh': 1, 'route-names': 0, 'route-test': 0, collector: 0 });
+    assert.deepEqual(day.requests, { 'arrivals-new': 1, 'arrivals-refresh': 1, 'route-names': 1, 'route-test': 1, collector: 0, 'bus-positions': 0 });
+    assert.deepEqual(day.dropped, { 'arrivals-new': 0, 'arrivals-refresh': 1, 'route-names': 0, 'route-test': 0, collector: 0, 'bus-positions': 0 });
     assert.deepEqual([day.limited, day.paused], [1, 1]);
     assert.deepEqual(day.peaks, { requests: 3, stops: 0, waitMs: 2_500 });
     assert.deepEqual(day.busyMinutes, { 2000: 1, 5000: 0 });
@@ -126,7 +126,7 @@ test('the past hour forgets what is older than an hour', () => {
     usage.request('arrivals-refresh');
     assert.equal(usage.status().hour.requests['arrivals-new'], 1);
     c.advance(31 * MIN);
-    assert.deepEqual(usage.status().hour.requests, { 'arrivals-new': 0, 'arrivals-refresh': 1, 'route-names': 0, 'route-test': 0, collector: 0 });
+    assert.deepEqual(usage.status().hour.requests, { 'arrivals-new': 0, 'arrivals-refresh': 1, 'route-names': 0, 'route-test': 0, collector: 0, 'bus-positions': 0 });
 });
 
 test('the days are kept in the file: a restart carries on with today, and counts no stop twice', () => {
@@ -217,7 +217,8 @@ test('the usage page: a day per row, newest first, and each route\'s answers per
     assert.deepEqual(view.asked[1], {
         date: '2026-10-30', requests: 2, firstLooks: 1, refreshes: 1, routeNames: 0, routeTests: 0, network: '–', schedules: '–',
         fromCache: '67%', stops: 2, mostAtOnce: 2, longestWait: '2.4 s', busyMinutes: '1 / 0', dropped: '1 (in 1 min)', paused: 0, limited: 0,
-        planSearches: 0, planAsked: 0, planPerSearch: '–', planMoved: 0, planRide: 0, planOther: 0, planTake: 0, homeAsked: 0, homeCached: '–', lineAsked: 0, lineCached: '–', collector: 0, collectorSkipped: 0, passes: 0,
+        planSearches: 0, planAsked: 0, planPerSearch: '–', planMoved: 0, planRide: 0, planOther: 0, planTake: 0, positionsAsked: 0, positionsCached: '–',
+        homeAsked: 0, homeCached: '–', lineAsked: 0, lineCached: '–', collector: 0, collectorSkipped: 0, passes: 0,
     });
     assert.deepEqual(view.answered, [
         { date: '2026-10-31', route: 'home relay', ok: 0, failed: 1, half: 'over 8 s', most: 'over 8 s', downMinutes: 1 },
@@ -424,4 +425,20 @@ test('a bus line\'s page\'s stop answers are counted apart, by where they came f
     const view = usageView(usage.days());
     assert.deepEqual(view.asked.map(d => [d.lineAsked, d.lineCached]), [[1, '60%'], ['–', '–']]);
     assert.match(view_(view), /<th scope="col">Line page stops asked of OASA<\/th>/);
+});
+
+test('the Trip page\'s bus positions (decision 91): OASA\'s requests for them, and their answers kept for everyone, per day; days from before them show none', () => {
+    const c = clock(Date.parse('2026-12-07T06:00:00Z'));
+    const file = tempFile();
+    const today = createUsage({ now: c.now }).status().today;
+    writeFileSync(file, JSON.stringify({ days: { '2026-12-06': { ...today, busPositions: undefined } } }));
+    const usage = createUsage({ file, now: c.now });
+    usage.request('bus-positions');
+    usage.busPositions('oasa');
+    for (const source of ['cache', 'cache', 'cache']) usage.busPositions(source);
+    assert.deepEqual(usage.status().hour.busPositions.answers, { oasa: 1, cache: 3, old: 0, none: 0 });
+    const view = usageView(usage.days());
+    assert.deepEqual(view.asked.map(d => [d.date, d.positionsAsked, d.positionsCached]), [['2026-12-07', 1, '75%'], ['2026-12-06', '–', '–']]);
+    const html = view_(view);
+    assert.match(html, /<th scope="col">Trip page bus positions asked of OASA<\/th>\s*<th scope="col">Trip page bus positions from the cache<\/th>/);
 });
