@@ -65,11 +65,12 @@ function dateText(date, today, s) {
 // and the first and last trains from here (times(direction, index), table
 // rows). None for a direction that ends here: with no exits recorded, its
 // card would only say the stop before, which the other direction's names.
-// network: the tram's, or the suburban railway's (suburbanNetwork), typed by
-// the tram's lines, which have the least of rail.json's shape.
+// network: the tram's (trams: its cards say trams), or the suburban
+// railway's (suburbanNetwork), typed by the tram's lines, which have the
+// least of rail.json's shape.
 /**
  * @template R
- * @param {{ stations: Record<string, import('../../types/data.js').Station>, lines: Record<string, TramLine> }} network
+ * @param {{ stations: Record<string, import('../../types/data.js').Station>, lines: Record<string, TramLine>, trams?: boolean }} network
  * @param {string} id @param {Lang} lang @param {(key: string) => string} s
  * @param {(id: string | undefined) => { href: string, name: string } | null} link
  * @param {(direction: TramLine['directions'][string], index: number) => R[]} times
@@ -89,7 +90,7 @@ function directionCards(network, id, lang, s, link, times) {
                     return {
                         ...directionCard({
                             n: n++, lineId, lineName: line.name, dirId, end: localName(direction.toward, lang),
-                            previous: link(direction.stops[index - 1]?.station), next: link(next), s,
+                            previous: link(direction.stops[index - 1]?.station), next: link(next), trams: network.trams, s,
                         }),
                         arriving: null,
                         times: times(direction, index),
@@ -137,7 +138,7 @@ export function tramStopView(rail, id, lang, s, trains = null, busStops = null) 
     const time = seconds => seconds === null ? s('stations.all-night') : clockTime(seconds);
     /** @param {{ days: number[], first: number | null, last: number | null }} t */
     const row = t => ({ days: daysText(t.days, s), first: time(t.first), last: time(t.last) });
-    const lines = directionCards({ stations: tram.stations, lines: tram.lines }, id, lang, s, link, (direction, index) => firstAndLast(direction.timetable, index).map(row));
+    const lines = directionCards({ stations: tram.stations, lines: tram.lines, trams: true }, id, lang, s, link, (direction, index) => firstAndLast(direction.timetable, index).map(row));
     const plannerId = tramPlannerId(rail, id);
     const [lat, lng] = stop.coords;
     return {

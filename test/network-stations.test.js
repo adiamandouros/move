@@ -227,6 +227,26 @@ test('the pages in both languages, a 404 for a stop that isn\'t one, and the sit
     }
 });
 
+// The station pages share one card per direction (station-direction.hbs)
+test('a tram stop\'s first and last times say trams, the metro\'s and the railway\'s trains; Greek says «δρομολόγια» for both', async () => {
+    const tram = (await get('/tram/stops/syntagma')).html;
+    assert.match(tram, />First and last trams<\/h3>/);
+    assert.match(tram, /aria-label="First and last trams from Syntagma toward Pikrodafni"/, 'the table, for screen readers');
+    assert.match(tram, /<caption class="sr-only">First and last trams from Syntagma toward Pikrodafni<\/caption>/);
+    assert.doesNotMatch(tram, /First and last trains/);
+    // The railway's rows are by date: drawn on a day of the test data's trains
+    const { renderPage } = renderPages(tools, loadConfig({}));
+    const suburban = renderPage(suburbanStationPage(rail, trains, 'piraeus', { tools, today: TODAY }), 'en');
+    for (const [name, page] of [['metro', (await get('/subway/stations/syntagma')).html], ['suburban', suburban]]) {
+        assert.match(page, />First and last trains<\/h3>/, name);
+        assert.match(page, /<caption class="sr-only">First and last trains from /, name);
+        assert.doesNotMatch(page, /First and last trams/, name);
+    }
+    const greek = (await get('/el/tram/stops/syntagma')).html;
+    assert.match(greek, />Πρώτα και τελευταία δρομολόγια<\/h3>/);
+    assert.match(greek, /<caption class="sr-only">Πρώτα και τελευταία δρομολόγια από Σύνταγμα προς /);
+});
+
 // Greek puts a name after προς or από in the accusative (public/js/core/greek.js):
 // Google and screen readers read "M1 → προς Πειραιάς" on every M1 station page
 test('a Greek station page says where its trains go as Greek does: “προς Πειραιά”, “από Πειραιά”, its sign still “Πειραιάς”', async () => {

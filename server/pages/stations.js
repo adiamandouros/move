@@ -157,13 +157,15 @@ export function breadcrumb(rail, id, lang, s) {
 // (station-direction.hbs): its heading, the line and the sign of where it
 // goes; the stops on either side, as { href, name } (null: none); and this
 // direction's platform from the street: how without steps, steps only, or
-// not known yet (stepFree undefined). n numbers the page's cards.
+// not known yet (stepFree undefined). n numbers the page's cards. The
+// first and last trains' heading and caption, as string keys: trams on a
+// tram stop's page (trams).
 /**
  * @param {{ n: number, lineId: string, lineName: string, dirId: string, end: string,
  *   previous: { href: string, name: string } | null, next: { href: string, name: string } | null,
- *   stepFree?: import('../../types/data.js').StepFree, s: (key: string) => string }} card
+ *   stepFree?: import('../../types/data.js').StepFree, trams?: boolean, s: (key: string) => string }} card
  */
-export function directionCard({ n, lineId, lineName, dirId, end, previous, next, stepFree, s }) {
+export function directionCard({ n, lineId, lineName, dirId, end, previous, next, stepFree, trams = false, s }) {
     return {
         headingId: `${lineId}-${dirId}-${n}`.toLowerCase(),
         lineBadge: linePill(lineId, lineName, 'l'),
@@ -171,6 +173,8 @@ export function directionCard({ n, lineId, lineName, dirId, end, previous, next,
         previous,
         next,
         stepFree: { text: s(`stations.step-free.${stepFree ?? 'unknown'}`), none: stepFree === 'no' },
+        timesHeading: trams ? 'stations.tram-times-heading' : 'stations.times-heading',
+        timesCaption: trams ? 'stations.tram-times-caption' : 'stations.times-caption',
     };
 }
 
