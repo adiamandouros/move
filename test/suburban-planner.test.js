@@ -127,6 +127,26 @@ test('a change across SKA\'s footbridge: Ano Liosia to Chalkida, by A2 and A3', 
     assert.deepEqual(legs(plans[0]), ['A2 ano-liosia>ska', 'A3 ska-a3>chalkida']);
 });
 
+// The rider, 6 December 2026: at the Airport, Koropi, Paiania-Kantza and
+// Pallini the metro and the suburban railway share the platforms
+test('a change on the same platforms, a walk of 0, is timed as one within a station: 3 minutes from getting off', () => {
+    assert.deepEqual(['airport', 'koropi', 'paiania-kantza', 'pallini'].map(id => [network.walks[id][`${id}-suburban`], network.walks[`${id}-suburban`][id]]), [[0, 0], [0, 0], [0, 0], [0, 0]]);
+    assert.equal(network.walks['doukissis-plakentias']['doukissis-plakentias-suburban'], 4, 'two stations apart');
+    // Made up: the M3 from Agia Paraskevi gets to Koropi at `off`; an A1
+    // back to Kifisias leaves a minute after, and another 5 minutes after
+    const off = planTrip(tram, 'agia-paraskevi', 'koropi', at(9)).plans[0].legs[0].departures[0].arrives;
+    const sharing = withSuburban(tram, {
+        schema: 1,
+        stations: { koropi: [37.91301, 23.89581, 'Κορωπί', 'Koropi'], kifisias: [38.03822, 23.80271, 'Κηφισίας', 'Kifisias'] },
+        walks: [['train:koropi', 'rail:koropi', 0]],
+        outside: [],
+        dates: { [DATE]: [{ line: 'A1', stops: ['koropi', 'kifisias'], profiles: [[0, 1200]], trips: [[off + 60, 0], [off + 300, 0]] }] },
+    }, DATE);
+    const { plans } = planTrip(sharing, 'agia-paraskevi', 'kifisias', at(9));
+    assert.deepEqual(legs(plans[0]), ['M3 agia-paraskevi>koropi', 'A1 koropi-suburban>kifisias']);
+    assert.equal(plans[0].legs[1].departures[0].departs, off + 300, 'the one a minute after is missed');
+});
+
 test('a change between suburban trains at one station is the search\'s: the Airport to Kiato by A2 and A4 at Ano Liosia', () => {
     const atOneStation = route => route.legs.some((leg, i) => i && leg.from === route.legs[i - 1].to
         && network.lines[leg.line].suburban && network.lines[route.legs[i - 1].line].suburban);

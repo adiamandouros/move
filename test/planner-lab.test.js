@@ -209,6 +209,30 @@ test('a line is offered with its earliest arrival, then the least walking', () =
     assert.equal(only.at, minutes(20));
 });
 
+// The metro's and the suburban railway's stations on the same platforms
+// (Koropi's, suburban.json): a known walk of 0 between them
+test('a change between two stops on the same platforms takes a change\'s 3 minutes, as at one stop: in the search, the lines on from there and a way timed again', () => {
+    const planner = createPlanner({ stops, routes: [
+        ride('M3', [A, C], [minutes(0), minutes(5)]),
+        ride('A1', [C2, D], [minutes(7), minutes(12)], [minutes(9), minutes(14)]),
+    ], knownWalks: [[C, C2, 0]] });
+    assert.equal(CHANGE_SECONDS, 180);
+    // Off at 08:05, ready at 08:08: the 08:07 is missed (a walk's minute after it would have caught it), the 08:09 caught
+    planner.search(from(A), H8);
+    assert.equal(planner.arrival(to(D)).at, minutes(14));
+    const { legs } = planner.journey(D, 2);
+    assert.deepEqual(legs.map(leg => [leg.line, leg.board, leg.boards, leg.walkBefore]), [['M3', A, minutes(0), 0], ['A1', C2, minutes(9), 0]]);
+    assert.deepEqual(planner.onwardRides(C, minutes(5), to(D)).map(({ leg, at }) => [leg.line, leg.board, at]), [['A1', C2, minutes(14)]]);
+    assert.deepEqual(planner.ride(legs, H8)?.map(leg => leg.boards), [minutes(0), minutes(9)]);
+});
+
+test('two stops at the same place are a second\'s walk apart, never 0: only the data says two stops are on the same platforms', () => {
+    const twins = [...stops, { id: 'D2', name: 'D2', lat: 38.0, lng: 23.7 }];
+    const planner = createPlanner({ stops: twins, routes: [] });
+    assert.deepEqual(planner.walks[twins.length - 1], [D, 1]);
+    assert.deepEqual(planner.walks[D], [twins.length - 1, 1]);
+});
+
 test('a way doesn\'t get off a line to get back on it', () => {
     const planner = createPlanner({ stops, routes: [
         ride('M3', [A, B, D], [minutes(0), minutes(5), minutes(10)], [minutes(20), minutes(25), minutes(30)]),

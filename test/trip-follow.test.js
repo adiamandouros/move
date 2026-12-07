@@ -118,6 +118,9 @@ test('a metro option as its steps, the stations from rail: the walk to the stati
         { kind: 'ride', ride: 1, points: [east(200, STOPS[4]), STOPS[4], STOPS[3]], past: [], close: false },
         { kind: 'last', from: STOPS[3], to: DOOR },
     ]);
+    // Two stations on the same platforms (a walk of 0, suburban.json): no walk between, as within one station
+    const sharing = { ...rail, walks: { c: { f: 0 }, f: { c: 0 } } };
+    assert.deepEqual(waySteps(metro, SYNTAGMA, DOOR, sharing).map(step => step.kind), ['walk', 'wait', 'ride', 'wait', 'ride', 'last']);
     // A walk from the first station to the line, and from the line to the last station (plan.js walkFirst, walkLast)
     const walked = { ...metro, start: { station: 'b', walk: null }, plan: { ...metro.plan, legs: [metro.plan.legs[0]], walkFirst: 3, walkLast: 5 }, end: { station: 'd', walk: null } };
     assert.deepEqual(waySteps(walked, BOARD, STOPS[3], rail).map(step => [step.kind, step.ride]), [['walk', 0], ['wait', 0], ['ride', 0], ['walk', 1]]);

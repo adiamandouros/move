@@ -193,7 +193,10 @@ gives it (some have two), `coords`, where OpenStreetMap has it, and `metro`,
 the metro station in stations.json it shares. Two stations with the same OSE
 id need `lines`, the lines each is for: SKA is A2's `ska` and A3's `ska-a3`.
 `walks` are as tram.json's: to a `metro` station or another `station` here,
-in whole `minutes`, with a `note` in both languages where the way needs
+in whole `minutes` (0 to the `metro` station it shares where both use the
+same platforms: the Airport, Koropi, Paiania-Kantza and Pallini; a change
+there is timed as one within a station, 3 minutes, and said as "Same
+platform"), with a `note` in both languages where the way needs
 saying (Piraeus's isn't signed; SKA's footbridge is easy to miss), and
 `exit` as tram.json's (Piraeus's M3 is left by Πλατεία Οδησσού). At a
 station that's two buildings, a ride on a line that exit doesn't serve

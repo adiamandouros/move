@@ -604,8 +604,8 @@ rules, with a picture of a way shown in full.
   are the Subway page's leg card, inside the trip's card without its box.
   Every other way is one line. Nothing under the answer.
 - **The timeline** (decision 78): down the 3rem column, the way's rail,
-  drawn as the strip draws it: a walk and a "Way out:" step a 3px dotted
-  line, a train's ride a 0.375rem bar in its line's colour, a bus's
+  drawn as the strip draws it: a walk, a "Way out:" step and a "Same
+  platform" step a 3px dotted line, a train's ride a 0.375rem bar in its line's colour, a bus's
   `--bs-secondary-color`. A walk's minutes and a bus's clock time sit on
   it, the card's colour around them. A train's card sits beside the rail,
   with no edge, fill or padding; a station's mark crosses the rail where
@@ -659,6 +659,13 @@ rules, with a picture of a way shown in full.
   "Then any of these buses", each stop can be nearest a different exit, so
   each says its own, "Way out: [exit]" above its row, and its walk is from
   there.
+- **A change on the same platforms**: where the metro and the suburban
+  railway share them (the Airport, Koropi, Paiania-Kantza, Pallini), the
+  change between the two is a step of its own between the cards, "Same
+  platform", with nothing on the left and no walk. The Subway page says it
+  after the change, "Change to [A1] · Same platform"; a station page's
+  Changes says it in place of the minutes on foot, with the change symbol
+  instead of the walking figure.
 - **A bus ride**: on the left, the clock time it leaves, `md`, bold, the
   body colour, with `~` when it's from OASA's timetable. The heading is the
   M plate and "towards …" in words (a bus shows where it goes on its front,

@@ -314,13 +314,15 @@ function routeBlock(rail, route, index, total, now, tomorrow, { time, closed, op
     const level = total > 1 ? 3 : 2;
     const cards = route.legs.map((leg, i) => {
         const next = route.legs[i + 1] ?? null;
-        // A change on foot is a walk to the next leg's stop, then the change
-        const walk = next && next.from !== leg.to && (rail.walks ?? {})[leg.to][next.from];
+        // A change on foot is a walk to the next leg's stop, then the change;
+        // one to a stop on the same platforms (a walk of 0) says so, the
+        // card above having said where for screen readers
+        const walk = next && next.from !== leg.to ? (rail.walks ?? {})[leg.to][next.from] : null;
         const connector = next && html`
-            ${walk && walkTo(rail, next.from, walk, walkNote(rail, leg.to, next.from))}
-            <div class="transfer-connector" aria-hidden="true">
+            ${walk ? walkTo(rail, next.from, walk, walkNote(rail, leg.to, next.from)) : null}
+            <div class="transfer-connector">
                 ${icon('change-trains')}
-                <span>${t('subway.change-to')} ${linePill(next.line, rail.lines[next.line].name)}</span>
+                <span><span aria-hidden="true">${t('subway.change-to')} ${linePill(next.line, rail.lines[next.line].name)}</span>${walk === 0 && html`<span aria-hidden="true"> · </span>${t('subway.same-platform')}`}</span>
             </div>`;
         const key = legKey(route, i);
         return html`${legCard(rail, leg, next, now, level, tomorrow, route.legs.length > 1, key, Boolean(stations[key]))}${connector}`;

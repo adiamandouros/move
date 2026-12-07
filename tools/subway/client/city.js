@@ -321,7 +321,8 @@ export function createPlanner({ stops, routes, knownWalks = [] }) {
         const found = [];
         around(from, CHANGE_WALK_SECONDS, stop => {
             if (stop === i || walkSeconds(from, stops[stop]) > CHANGE_WALK_SECONDS) return;
-            found.push(stop, Math.floor(changeWalk(from, stops[stop]).seconds));
+            // Never 0, which only the data says: two stops on the same platforms (raptor.js)
+            found.push(stop, Math.max(1, Math.floor(changeWalk(from, stops[stop]).seconds)));
         });
         return found;
     });

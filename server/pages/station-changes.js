@@ -62,9 +62,11 @@ function described(rail, trains, key, lang) {
     return null;
 }
 
-// The station `key`'s changes, as data for the views: [{ text, note }],
+// The station `key`'s changes, as data for the views: [{ text, note, symbol }],
 // text "[M2][M3] Syntagma · ~4' on foot" with the station linked to
-// its page, both ways of each walk, nearest first
+// its page, both ways of each walk, nearest first; a walk of 0, to a
+// station on the same platforms, "[M3] Airport · Same platform", its
+// symbol the change's, not the walk's
 /**
  * @param {Rail} rail @param {Trains | null} trains @param {string} key
  * @param {'en' | 'el'} lang @param {(key: string) => string} s
@@ -76,9 +78,11 @@ export function stationChanges(rail, trains, key, lang, s) {
         .flatMap(({ other, minutes, note }) => {
             const station = described(rail, trains, other, lang);
             if (!station) return [];
+            const values = { lines: pillList(station.lines), station: html`<a href="${station.path}">${station.name}</a>` };
             return [{
-                text: formatHtml(s('stations.change-walk'), { lines: pillList(station.lines), station: html`<a href="${station.path}">${station.name}</a>`, minutes: minutesMark(minutes, s, { about: true }) }),
+                text: minutes ? formatHtml(s('stations.change-walk'), { ...values, minutes: minutesMark(minutes, s, { about: true }) }) : formatHtml(s('stations.change-same-platform'), values),
                 note: note ? localName(note, lang) : null,
+                symbol: minutes ? 'walk' : 'change-trains',
             }];
         });
 }

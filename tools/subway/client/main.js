@@ -108,12 +108,13 @@ function start(metro, trains) {
             refocus(focus);
             return;
         }
-        if (origin === destination) {
+        // Two stations on the same platforms (a walk of 0) are one
+        const walk = rail.walks?.[origin]?.[destination];
+        if (origin === destination || walk === 0) {
             setHtml(result, renderMessage('subway.same-station'));
             if (speak) announce(t('subway.same-station'));
             return;
         }
-        const walk = rail.walks?.[origin]?.[destination];
         if (walk) {
             setHtml(result, renderWalkOnly(walk));
             if (speak) announce(walkOnly(walk));

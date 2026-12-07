@@ -8,7 +8,9 @@
 
 const INF = 2 ** 30;
 export const MAX_RIDES = 6;
-// From getting off to being ready for a ride from the same stop
+// From getting off to being ready for a ride from the same stop, or from
+// another on the same platforms: a walk of 0 seconds between two stops (the
+// suburban railway's and the metro's at the stations they share)
 export const CHANGE_SECONDS = 180;
 
 /**
@@ -82,6 +84,10 @@ export function createPlanner({ stops, routes: given, walks }, { afterWalk = 0, 
         for (let j = 0; j < onFoot.length; j += 2) if (onFoot[j] === to) return onFoot[j + 1];
         return INF;
     });
+    // From getting off to being ready for a ride `walk` seconds on foot away
+    // (0: from the same stop or the same platforms)
+    /** @param {number} walk */
+    const changeAfter = walk => walk ? walk + afterWalk : CHANGE_SECONDS;
 
     // By round: the earliest arrival at each stop, how it was got, and the
     // earliest a next ride can leave each stop, and from where it was walked to
@@ -191,7 +197,7 @@ export function createPlanner({ stops, routes: given, walks }, { afterWalk = 0, 
                 offer(stop, at + CHANGE_SECONDS, stop);
                 const near = walks[stop];
                 for (let j = 0; j < near.length; j += 2) {
-                    if (near[j + 1] <= walkLimit) offer(near[j], at + Math.round(near[j + 1] * walkFactor) + afterWalk, stop);
+                    if (near[j + 1] <= walkLimit) offer(near[j], at + changeAfter(Math.round(near[j + 1] * walkFactor)), stop);
                 }
             }
             marked = [...improved];
@@ -298,7 +304,7 @@ export function createPlanner({ stops, routes: given, walks }, { afterWalk = 0, 
         from(stop, at + CHANGE_SECONDS, 0);
         const near = walks[stop];
         for (let j = 0; j < near.length; j += 2) {
-            if (near[j + 1] <= walkLimit) from(near[j], at + near[j + 1] + afterWalk, walkOf(stop, near[j]));
+            if (near[j + 1] <= walkLimit) from(near[j], at + changeAfter(near[j + 1]), walkOf(stop, near[j]));
         }
         return [...best.values()].map(({ leg, at: there, stop: last }) => ({ leg, at: there, stop: last }));
     }
@@ -318,7 +324,7 @@ export function createPlanner({ stops, routes: given, walks }, { afterWalk = 0, 
         const timed = [];
         let ready = start;
         for (const leg of legs) {
-            if (timed.length) ready = timed[timed.length - 1].arrives + (leg.walkBefore ? leg.walkBefore + afterWalk : CHANGE_SECONDS);
+            if (timed.length) ready = timed[timed.length - 1].arrives + changeAfter(leg.walkBefore);
             const through = serving[leg.board];
             /** @type {(Leg & { next: number | null }) | null} */
             let best = null;

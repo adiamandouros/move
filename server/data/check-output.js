@@ -338,7 +338,7 @@ function checkTrains(data) {
     for (const walk of Array.isArray(data.walks) ? data.walks : [null]) {
         const [from, to, time, note, exit] = Array.isArray(walk) ? walk : [];
         const noted = note === undefined || (note === null ? exit !== undefined : names(note));
-        if (!stop(from) || !stop(to) || time === undefined || !Number.isInteger(time) || time <= 0 || !noted || (exit !== undefined && (typeof exit !== 'string' || !exit))) {
+        if (!stop(from) || !stop(to) || time === undefined || !Number.isInteger(time) || time < 0 || !noted || (exit !== undefined && (typeof exit !== 'string' || !exit))) {
             problems.push(`trains.json: walk ${JSON.stringify(walk)} must be [a station, a station or the metro's, seconds, a note in both languages or none, the metro's exit by its Greek name or none]`);
         }
     }
