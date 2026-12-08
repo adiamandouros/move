@@ -12,6 +12,7 @@ import { forgetTrip, keepPicked, keepRide, keepTrip, keptTrip } from './kept.js'
 import { linkedEnd, sharedEnd } from '/js/core/trip-link.js';
 import { linkedPlace, withoutLink } from './link.js';
 import { arrivalsUrl, stopLive } from './live.js';
+import { busPositionsUrl } from './bus-positions.js';
 import { doorToDoor, isLongWalk } from './plan.js';
 import { placePicker } from './picker.js';
 import { tripController } from './controller.js';
@@ -223,6 +224,21 @@ function start(metro) {
         }
         tell({ type: 'stop', code, ticket, answer });
     };
+    // Where the buses of some routes are, as the rider boards one (decision
+    // 91), told with the request's ticket
+    /** @param {{ routes: string[], ticket: number }} job */
+    const askBusPositions = async ({ routes, ticket }) => {
+        /** @type {Record<string, import('./bus-positions.js').RouteAnswer> | null} */
+        let answer = null;
+        try {
+            const response = await fetch(busPositionsUrl(routes), { signal: AbortSignal.timeout(20_000) });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            answer = (await response.json()).routes ?? null;
+        } catch {
+            // None came: asked again 30 s after this was
+        }
+        tell({ type: 'bus-positions', ticket, answer, held: inAnswer() });
+    };
     // How late the suburban trains run, all of them in one request
     const askTrains = async () => {
         let answer = null;
@@ -368,6 +384,9 @@ function start(metro) {
                 break;
             case 'ask-stop':
                 askStop(job);
+                break;
+            case 'ask-bus-positions':
+                askBusPositions(job);
                 break;
             case 'ask-trains':
                 askTrains();

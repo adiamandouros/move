@@ -46,7 +46,10 @@ the run's `playwright-report` artifact.
   stop asked again only each minute or two), and the 550's first bus gone
   from a stop checked as another way is taken (`&for=plan-take`); `trip-lead`
   is `trip-live` with every bus but the 550's 40 minutes later, so another
-  way leads by OASA's live times (decision 72).
+  way leads by OASA's live times (decision 72). No scenario has bus
+  positions (`/api/bus-positions`, decision 91): every route answers with no
+  buses, and a spec that needs them answers that request itself with
+  `page.route`, on the page's clock, where its rider was (trip.spec.js).
 - **fake announcement sources**: two OASA posts and one STASY post.
 
 It also builds the copies where something goes wrong (`scenarios()`), and

@@ -64,7 +64,7 @@ function usageText(u) {
     const r = u.requests;
     const answers = total(u.answers);
     const parts = [
-        `${total(r)} requests (${r['arrivals-new']} first looks at a stop, ${r['arrivals-refresh']} refreshes, ${r['route-names']} route names, ${r['route-test']} route tests${r.collector ? `, ${r.collector} for the collector` : ''})`,
+        `${total(r)} requests (${r['arrivals-new']} first looks at a stop, ${r['arrivals-refresh']} refreshes, ${r['route-names']} route names, ${r['route-test']} route tests${r.collector ? `, ${r.collector} for the collector` : ''}${r['bus-positions'] ? `, ${r['bus-positions']} for bus positions` : ''})`,
         answers ? `${Math.round(100 * u.answers.cache / answers)}% of ${answers} stop answers from the cache` : 'no stop answers',
         `${u.stops} different stops, at most ${u.peaks.stops} in one minute (about ${STOPS_KEPT_FRESH} can be kept fresh)`,
         `longest wait for a slot ${secondsText(u.peaks.waitMs)}`,

@@ -501,3 +501,56 @@ test('the way timed again with the same bus boarded: still on it, at the same st
     assert.deepEqual([carried.step, carried.stop, carried.any], [2, 1, 0]);
     assert.deepEqual([follow.carry(anySteps, riding, waySteps(bus, SYNTAGMA, DOOR, null)).any], [null]);
 });
+
+// Decision 91: the bus the rider moves with, known by its positions, settles
+// which bus they're on
+test('known to be on a bus of the way\'s own ride, still waiting by distance: on it, at its stop nearest them, and known from then on', () => {
+    const steps = waySteps(bus, SYNTAGMA, DOOR, null);
+    const waiting = placeOn(steps, placeOn(steps, starting(), fixAt(SYNTAGMA, T), T), fixAt(BOARD, T + 60_000), T + 60_000);
+    assert.equal(stepOf(steps, waiting).kind, 'wait');
+    const fix = fixAt(north(150, BOARD), T + 120_000);
+    const known = follow.boardBus(steps, waiting, { leg: 0, line: '040', from: BOARD }, fix, T + 120_000);
+    assert.deepEqual([stepOf(steps, known).kind, known.stop, known.known, known.moved, known.at], ['ride', 0, 0, true, T + 120_000]);
+    // Kept by the fixes after it, and gone for a way started over
+    const on = placeOn(steps, known, fixAt(STOPS[2], T + 180_000), T + 180_000);
+    assert.deepEqual([on.stop, on.known], [2, 0]);
+    assert.equal(follow.startOver(on).known, undefined);
+    assert.equal(starting().known, undefined);
+    // Never back along the ride they're on
+    assert.equal(follow.boardBus(steps, on, { leg: 0, line: '040', from: BOARD }, fixAt(STOPS[1], T + 190_000), T + 190_000).stop, 2);
+});
+
+test('known to be on another of a last bus\'s lines sharing its road (the 057 and the 12 from ΟΜΟΝΟΙΑ): on that one at once, and distance no longer moves them off it', () => {
+    // Taken for the 040 by distance, along the road the 829 shares
+    let state = placeOn(anySteps, starting(), fixAt(BOARD, T), T);
+    state = placeOn(anySteps, state, fixAt(north(400, BOARD), T + 60_000), T + 60_000);
+    assert.equal(anySteps[2].any[state.any].line, '040');
+    // Its positions say the 829: on the 829 from the stop it was beside them
+    state = follow.boardBus(anySteps, state, { leg: 0, line: '829', from: BOARD }, fixAt(north(400, BOARD), T + 70_000), T + 70_000);
+    assert.deepEqual([anySteps[2].any[state.any].line, state.stop, state.known, state.moved], ['829', 1, 0, true]);
+    // Where the roads part, on the 040's: still the 829 (off it, in time), not moved to the 040
+    state = placeOn(anySteps, state, fixAt(north(800, BOARD), T + 120_000), T + 120_000);
+    assert.equal(anySteps[2].any[state.any].line, '829');
+    assert.notEqual(state.offSince, null);
+});
+
+test('known to be on a line from two of a last bus\'s stops: the ride from the stop nearest where the bus was beside them first', () => {
+    const twice = waySteps({ ...anyBus, rides: [{ ...anyBus.rides[0], any: [...anyBus.rides[0].any,
+        { board: 'bus:3', line: '829', along: FORK.slice(1).map(pair), past: [], route: 3, from: 1, to: 4 }] }] }, SYNTAGMA, DOOR, null);
+    const waiting = placeOn(twice, starting(), fixAt(FORK[1], T), T);
+    assert.equal(stepOf(twice, waiting).kind, 'wait');
+    const known = follow.boardBus(twice, waiting, { leg: 0, line: '829', from: FORK[1] }, fixAt(FORK[2], T + 60_000), T + 60_000);
+    assert.deepEqual([twice[2].any[known.any].board, known.stop], ['bus:3', 1]);
+});
+
+test('known to be on a bus they\'re already past, or of a line that isn\'t one of the ride\'s: as they were', () => {
+    const steps = waySteps(bus, SYNTAGMA, DOOR, null);
+    const last = placeOn(steps, onBus(STOPS[2], T), fixAt(STOPS[4], T + 60_000), T + 60_000);
+    assert.equal(stepOf(steps, last).kind, 'last');
+    const past = follow.boardBus(steps, last, { leg: 0, line: '040', from: BOARD }, fixAt(STOPS[4], T + 70_000), T + 70_000);
+    assert.deepEqual({ ...past, moved: last.moved }, last);
+    assert.equal(past.moved, false);
+    const waiting = placeOn(anySteps, starting(), fixAt(BOARD, T), T);
+    const other = follow.boardBus(anySteps, waiting, { leg: 0, line: '550', from: BOARD }, fixAt(north(400, BOARD), T + 60_000), T + 60_000);
+    assert.deepEqual([stepOf(anySteps, other).kind, other.known], ['wait', undefined]);
+});

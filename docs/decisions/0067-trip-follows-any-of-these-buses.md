@@ -1,6 +1,6 @@
 # 67. The trip page: followed onto whichever of "Any of these buses" is boarded
 
-Decided 2026-11-21 · In force
+Decided 2026-11-21 · Replaced by [91](0091-the-bus-the-rider-moves-with.md)
 
 ## Situation
 

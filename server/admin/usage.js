@@ -57,6 +57,9 @@ export function usageView(days) {
                 planOther: d.plans?.other ?? '–',
                 // (none before decision 64)
                 planTake: d.plans?.take ?? '–',
+                // (none before decision 91)
+                positionsAsked: d.busPositions ? d.requests['bus-positions'] ?? 0 : '–',
+                positionsCached: d.busPositions ? share(d.busPositions.answers.cache, total(d.busPositions.answers)) : '–',
                 // (none before decision 81)
                 homeAsked: d.home ? d.home.answers.oasa : '–',
                 homeCached: d.home ? share(d.home.answers.cache, total(d.home.answers)) : '–',

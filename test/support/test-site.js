@@ -81,6 +81,8 @@ export const oasaClient = {
     async request(act, code) {
         // Its codes and minutes as numbers, as OASA sends them
         if (act === 'getStopArrivals') return arrivalsAt(code).map((a, i) => ({ route_code: Number(a.route), veh_code: i, btime2: a.minutes }));
+        // No bus positions: a spec that needs them answers /api/bus-positions itself (trip.spec.js)
+        if (act === 'getBusLocation') return [];
         if (act === 'webRoutesForStop') {
             return (linesOf.get(code) ?? []).map((line, i) => ({
                 RouteCode: `${code}${i}`, LineID: line, RouteDescr: 'ΣΥΝΤΑΓΜΑ - ΚΗΦΙΣΙΑ', RouteDescrEng: 'SYNTAGMA - KIFISIA',
@@ -206,7 +208,9 @@ export const site = ({ env = {}, ...overrides } = {}) => createApp({
     ...overrides,
 });
 // The site with /api/arrivals answered by `handler` instead
-const withArrivals = handler => express().get('/api/arrivals', handler).use(site());
+// (and no bus positions, as the site's own route table never sees these routes)
+const noBusPositions = (req, res) => res.json({ routes: Object.fromEntries(String(req.query.routes ?? '').split(',').map(route => [route, { buses: [], updated: Date.now(), stale: false }])) });
+const withArrivals = handler => express().get('/api/arrivals', handler).get('/api/bus-positions', noBusPositions).use(site());
 const QUICKER_STOP = '340016';
 // Where the search ahead gets the rider off that T6 for the 218, on it as it
 // leaves at 12:15 (T14, decision 50): each of its lines due in 10 minutes and

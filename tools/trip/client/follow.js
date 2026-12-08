@@ -40,7 +40,7 @@ export const STILL_METRES = 50;
 export const STILL_MS = 10 * 60_000;
 
 /** @typedef {{ lat: number, lng: number }} Point */
-/** @typedef {{ lat: number, lng: number, at: number, accuracy?: number | null }} Fix */
+/** @typedef {{ lat: number, lng: number, at: number, accuracy?: number | null, speed?: number | null }} Fix speed: m/s, as the phone says (null or none: it doesn't) */
 
 /**
  * `metres`, or `fix`'s accuracy when that's more
@@ -69,8 +69,12 @@ export const within = (metres, fix) => Math.max(metres, fix.accuracy ?? 0);
  * STILL_METRES from, and when (`anchor`), whether the last fix moved them on
  * (`moved`) and whether they're off the way (`off`); on a last bus that can
  * be any of several, which of its rides they boarded (`any`, its place in
- * the step's `any`; null before, or on the way's own)
- * @typedef {{ step: number, stop: number, at: number | null, offSince: number | null, fix: Fix | null, anchor: { lat: number, lng: number, at: number } | null, moved: boolean, off: boolean, any: number | null }} State
+ * the step's `any`; null before, or on the way's own); and the ride whose
+ * bus is known by its position (`known`, its place in the way's rides,
+ * decision 91; none before), so distance no longer moves them off it to
+ * another of a last bus's rides
+ * @typedef {{ step: number, stop: number, at: number | null, offSince: number | null, fix: Fix | null, anchor: { lat: number, lng: number, at: number } | null, moved: boolean, off: boolean, any: number | null,
+ *   known?: number }} State
  */
 
 /**
@@ -358,8 +362,9 @@ export function placeOn(steps, state, fix, nowMs) {
         }
         if (current.kind !== 'ride') break;
         // Off the one of a last bus's several they were taken to be on, but
-        // on another (one sharing its road so far): that one
-        if (current.any && offBy(shaped(current, any), stop, fix) > offLimit(current, fix)) {
+        // on another (one sharing its road so far): that one. Not once the
+        // bus they're on is known by its position (decision 91)
+        if (current.any && state.known !== current.ride && offBy(shaped(current, any), stop, fix) > offLimit(current, fix)) {
             const was = any === null ? null : current.any[any];
             const got = boardedAny(current.any, fix, within(OFF_CLOSE_METRES, fix), Infinity, undefined, was ? was.points[0] : state.fix);
             if (got) ({ stop, any } = got);
@@ -380,7 +385,35 @@ export function placeOn(steps, state, fix, nowMs) {
     const offSince = current && away > offLimit(current, fix) ? state.offSince ?? nowMs : null;
     const off = past || (offSince !== null && (gap || nowMs - offSince >= OFF_MS));
     const anchor = !state.anchor || metres(fix, state.anchor) >= STILL_METRES ? { lat: fix.lat, lng: fix.lng, at: nowMs } : state.anchor;
-    return { step, stop, at: moved || state.at === null ? nowMs : state.at, offSince, fix, anchor, moved, off, any };
+    return { step, stop, at: moved || state.at === null ? nowMs : state.at, offSince, fix, anchor, moved, off, any, ...state.known !== undefined && { known: state.known } };
+}
+
+/**
+ * The rider known to be on a bus of `line` on ride `leg` of the way, by the
+ * bus they move with (decision 91): on that ride, at its stop nearest `fix`
+ * (never back along the ride they were already on); on a last bus that can
+ * be any of several, the ride of that line from its stop nearest `from`,
+ * where the bus was first beside them. Known from then on. As it was when
+ * they're past that ride, or none of its rides is of that line
+ * @param {Step[]} steps @param {State} state
+ * @param {{ leg: number, line: string, from: Point }} bus @param {Fix} fix @param {number} nowMs
+ * @returns {State}
+ */
+export function boardBus(steps, state, { leg, line, from }, fix, nowMs) {
+    const at = steps.findIndex(s => s.kind === 'ride' && s.ride === leg);
+    const step = steps[at];
+    if (!step || step.kind !== 'ride' || state.step > at) return { ...state, moved: false };
+    let any = /** @type {number | null} */ (null);
+    if (step.any) {
+        const ofLine = step.any.flatMap((r, k) => r.line === line ? [k] : []);
+        if (!ofLine.length) return { ...state, moved: false };
+        any = ofLine.reduce((best, k) => metres(from, step.any?.[k].points[0] ?? from) < metres(from, step.any?.[best].points[0] ?? from) ? k : best);
+    }
+    const points = any !== null && step.any ? step.any[any].points : step.points;
+    const here = nearest(fix, points);
+    const stop = state.step === at && state.any === any ? Math.max(state.stop, here) : here;
+    const moved = state.step !== at || state.stop !== stop || state.any !== any;
+    return { ...state, step: at, stop, any, known: leg, offSince: null, off: false, moved, at: moved ? nowMs : state.at };
 }
 
 /**

@@ -2,14 +2,18 @@ import { readFileSync, statSync } from 'fs';
 import express from 'express';
 import { writeFileAtomic } from '../files.js';
 import { createArrivals } from './arrivals.js';
+import { createBusPositions } from './bus-positions.js';
 import { createOasaClient } from './client.js';
 import { createPasses } from './passes.js';
-import { clientKey, createClientLimiter } from './limits.js';
+import { BUS_ROUTES_PER_MINUTE, clientKey, createClientLimiter } from './limits.js';
 import { createUsage } from './usage.js';
 import { STOP_CODE } from '../data/check-output.js';
 
 // Most stops one request may ask for (the bus page shows 6 at a time)
 const MAX_STOPS = 12;
+// Most routes one request may ask the bus positions of (decision 91), and what a route code is
+const MAX_ROUTES = 4;
+const ROUTE_CODE = /^\d{1,8}$/;
 // What the Trip page says it asks for (see below), and where it's counted
 // (usage.js SEARCHES)
 /** @type {Map<string, import('./usage.js').Search>} */
@@ -40,6 +44,13 @@ const SEARCHES = new Map([['plan', 'plans'], ['plan-start', 'plans'], ['plan-mov
 // are accepted, and each visitor may ask for NEW_STOPS_PER_MINUTE stops that
 // aren't cached (limits.js); over that, the answer is 429 with Retry-After.
 //
+// The Trip page, as a rider boards a bus (decision 91):
+//   GET /api/bus-positions?routes=1810,5086
+//   → { routes: { "1810": { buses: [{ vehicle, lat, lng, heading, at }], updated, stale, unavailable? } } }
+// Where each bus on those routes is (bus-positions.js), at most MAX_ROUTES,
+// only routes OASA has named at a stop (arrivals.js knowsRoute), and each
+// visitor BUS_ROUTES_PER_MINUTE routes a minute that aren't kept already.
+//
 // `relays` ([{ name, url, key }]) are the optional fallback routes described in client.js.
 //
 // `statusFile`: where the live route status and the past hour's and today's
@@ -59,14 +70,17 @@ const SEARCHES = new Map([['plan', 'plans'], ['plan-start', 'plans'], ['plan-mov
  *   usage?: ReturnType<typeof createUsage>,
  *   client?: ReturnType<typeof createOasaClient>,
  *   limiter?: { take(key: string, stops: number): number },
+ *   routesLimiter?: { take(key: string, routes: number): number },
  *   scheduled?: { at(code: string, live: { line?: string | null, route?: string | null }[]): import('./scheduled.js').Scheduled[] },
  *   now?: () => number,
  * }} [options]
  */
-export function createBusApi({ routesFile, statusFile, stopsFile, passesDir = null, relays = [], now = Date.now, usage = createUsage({ now }), client = createOasaClient({ relays, usage }), limiter, scheduled = { at: () => [] } } = {}) {
+export function createBusApi({ routesFile, statusFile, stopsFile, passesDir = null, relays = [], now = Date.now, usage = createUsage({ now }), client = createOasaClient({ relays, usage }), limiter, routesLimiter, scheduled = { at: () => [] } } = {}) {
     const passes = createPasses({ dir: passesDir, counted: usage.passes });
     const arrivals = createArrivals({ client, routesFile, passes, now, usage });
+    const positions = createBusPositions({ client, now, usage });
     limiter ??= createClientLimiter({ now });
+    routesLimiter ??= createClientLimiter({ now, perMinute: BUS_ROUTES_PER_MINUTE });
     const isKnown = knownStops(stopsFile, now);
     const status = () => ({ ...client.status(), usage: usage.status() });
     const router = express.Router();
@@ -117,6 +131,24 @@ export function createBusApi({ routesFile, statusFile, stopsFile, passesDir = nu
             return coming.length ? { ...r, scheduled: coming } : r;
         });
         res.set('Cache-Control', 'no-store').json({ stops: Object.fromEntries(stops.map((s, i) => [s, answers[i]])) });
+    });
+
+    router.get('/bus-positions', async (req, res) => {
+        const routes = [...new Set(String(req.query.routes ?? '').split(',').filter(Boolean))];
+        if (!routes.length || routes.length > MAX_ROUTES || !routes.every(r => ROUTE_CODE.test(r))) {
+            return res.status(400).json({ error: `Pass 1–${MAX_ROUTES} numeric route codes as ?routes=a,b` });
+        }
+        const unknown = routes.filter(r => !arrivals.knowsRoute(r));
+        if (unknown.length) return res.status(400).json({ error: `Unknown route code: ${unknown.join(', ')}` });
+
+        const kept = routes.map(r => positions.isCached(r));
+        const wait = routesLimiter.take(clientKey(req.ip), kept.filter(k => !k).length);
+        if (wait) {
+            usage.limited();
+            return res.status(429).set('Retry-After', String(Math.ceil(wait / 1000))).json({ error: 'Too many routes; try again shortly' });
+        }
+        const results = await Promise.all(routes.map(r => positions.routePositions(r)));
+        res.set('Cache-Control', 'no-store').json({ routes: Object.fromEntries(routes.map((r, i) => [r, results[i]])) });
     });
 
     router.use((_req, res) => res.status(404).json({ error: 'Not found' }));

@@ -120,7 +120,9 @@ export function createApp({
         scheduled,
         usage,
         client: oasaClient,
+        // A stand-in for the stops' limit stands in for the bus positions' too
         limiter,
+        routesLimiter: limiter,
     });
     // Service announcements for the info page, from the OASA and STASY websites
     const announcements = createAnnouncements({ cacheFile: path.join(cacheDir, 'announcements.json'), relays, fetch, userAgent: config.userAgent });
