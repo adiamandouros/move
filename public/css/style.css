@@ -2233,8 +2233,19 @@ body {
     color: var(--bs-body-color);
 }
 
+/* A stop's name is one long word at times (ΔΗΜΗΤΡΑΚΟΠΟΥΛΟΥ): it breaks
+   where it can't fit the card (DESIGN.md, Large text) */
 .trip-other {
     margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Its first bus's badge, the line's last word: a box of its own, as tall as
+   it is in the text, so its padding stays inside the line (at 200%, Safari
+   drew it 1.5 px below the card's text) */
+.trip-other .time-badge {
+    display: inline-block;
+    line-height: normal;
 }
 
 /* Another way that takes that way (T18, decision 64): the whole card is the

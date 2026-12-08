@@ -180,6 +180,14 @@ export function createPlanner({ stops, routes: given, walks }, { afterWalk = 0, 
                         if (low < trips && (trip < 0 || low < trip)) {
                             trip = low;
                             board = i;
+                        } else if (low === trip && can < ready[k - 1][along[board]]) {
+                            // The same trip, from a stop reached sooner (a
+                            // shorter walk to it): boarded here, as the rider
+                            // would, not where it could first be caught (the
+                            // tram ride of 7 Dec: 643 m back to Evangeliki
+                            // Scholi for the tram passing Agia Paraskevi,
+                            // 155 m away). Its arrivals are the same
+                            board = i;
                         }
                     }
                 }

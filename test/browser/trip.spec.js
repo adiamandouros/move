@@ -6,7 +6,7 @@ import { readFileSync } from 'fs';
 import { RIDE_STOP_MINUTES } from '../support/test-site.js';
 import { watchRequests } from './bus-requests.js';
 import { axe, expect, keyboardWalk, onlyOn, test } from './fixtures.js';
-import { from, hereToSyntagma, holdAnswers, list, MEGARA, MENELAOU_45, MENELAOU_85, moveTo, PARK, pickBoth, pickDecision, pickPark, STAVROU_1, to, watchLive, watchOnward, watchPlans } from './trip-page.js';
+import { from, hereToSyntagma, holdAnswers, list, MEGARA, MENELAOU_45, moveTo, OFF_THE_WAY, PARK, pickBoth, pickDecision, pickPark, STAVROU_1, to, watchLive, watchOnward, watchPlans } from './trip-page.js';
 
 const RAIL = JSON.parse(readFileSync(new URL('data/rail.json', import.meta.url), 'utf8'));
 
@@ -431,7 +431,7 @@ test.describe('the trip page', () => {
             document.dispatchEvent(new Event('visibilitychange'));
         }, hidden);
 
-        test('the way shown has its buses\' minutes, the stops by when their bus comes, asked as the Trip page\'s, 10 stops at most', async ({ page }) => {
+        test('the way shown has its buses\' minutes, the stops by when their bus comes, asked as the Trip page\'s, each once', async ({ page }) => {
             const { asks } = await watchRequests(page);
             await pickBoth(page);
             const best = page.locator('.trip-card').first();
@@ -446,7 +446,8 @@ test.describe('the trip page', () => {
             expect(asked[0].for).toBe('plan-start');
             expect(asked.slice(1).map(a => a.for)).toEqual(asked.slice(1).map(() => 'plan'));
             expect(new Set(asked.map(a => a.code)).size).toBe(asked.length);
-            expect(asked.length).toBe(10);
+            // Any of the buses from 7 stops, all asked (10 at most: test/trip-live.test.js)
+            expect(asked.length).toBe(7);
             await expect(page.locator('#trip-live-status')).toBeHidden();
             expect(await axe(page), 'axe-core violations').toEqual([]);
             const walk = await keyboardWalk(page);
@@ -552,13 +553,14 @@ test.describe('the trip page', () => {
             const { asks, run } = await watchRequests(page);
             await pickBoth(page);
             await expect(page.locator('.trip-card').first().locator('.trip-live .time-badge').first()).toBeVisible();
-            await expect.poll(async () => (await asks()).length).toBe(10);
+            // Any of the buses from 7 stops
+            await expect.poll(async () => (await asks()).length).toBe(7);
             await page.waitForFunction(() => window.__pending === 0);
             // A bus due within 10 minutes: its stop again after 30 s; none later than that
             await run(35);
             const again = (await asks()).length;
-            expect(again).toBeGreaterThan(10);
-            expect(again).toBeLessThan(20);
+            expect(again).toBeGreaterThan(7);
+            expect(again).toBeLessThan(14);
             // Out of sight: nothing, however long; back: the stops due, at once.
             // (Minutes at a time from here: a second at a time is for counting requests)
             const skip = async seconds => {
@@ -706,13 +708,13 @@ test.describe('the trip page', () => {
                 await to(page).fill('Συγγρού-Φιξ');
                 await list(page, 'to').first().click();
                 await expect(page.locator('.trip-card').first().locator('.trip-live .time-badge').first()).toBeVisible();
-                await expect.poll(async () => (await asks()).length).toBe(10);
+                await expect.poll(async () => (await asks()).length).toBe(7);
                 await run(1);
             };
 
-            // The way: 9 minutes' walk to Strofi N. Smyrnis for any of its
-            // buses. Menelaou 85, 350 m along the street, is over 300 m from
-            // that walk: off the way (decision 50)
+            // The way: 8 minutes' walk to Kyanous Stavros for any of its
+            // buses. OFF_THE_WAY, 500 m south, is over 300 m from that walk
+            // and from the buses' roads: off the way (decision 50)
             test('off the way: planned again a minute on, and 2 minutes after the last plan, the answer kept meanwhile, only stops new to its way asked at once', async ({ page }) => {
                 const { asks, run } = await watchRequests(page);
                 const plans = await watchPlans(page);
@@ -727,12 +729,12 @@ test.describe('the trip page', () => {
                 // 350 m aside at once: off the way, but not before 2 minutes
                 // after the last plan. The clock stops as it's planned again,
                 // so its stops are asked while those it kept were asked a moment ago
-                await moveTo(page, MENELAOU_85);
+                await moveTo(page, OFF_THE_WAY);
                 await run(100);
                 expect(await plans()).toHaveLength(1);
                 for (let i = 0; i < 30 && (await plans()).length < 2; i++) await run(1);
                 const [first, again] = await plans();
-                expect({ lat: again.lat, lng: again.lng }).toEqual(MENELAOU_85);
+                expect({ lat: again.lat, lng: again.lng }).toEqual(OFF_THE_WAY);
                 expect(again.at - first.at).toBeGreaterThanOrEqual(120_000);
                 expect(again.at - first.at).toBeLessThan(122_000);
                 await expect.poll(async () => (await asks()).some(a => a.for === 'plan-moved')).toBe(true);
@@ -766,10 +768,10 @@ test.describe('the trip page', () => {
                 }).observe(document.getElementById('trip-result'), { childList: true, subtree: true }));
                 // The searches' answers for leaving now held back from here
                 await hold('options');
-                await moveTo(page, MENELAOU_85);
+                await moveTo(page, OFF_THE_WAY);
                 for (let i = 0; i < 150 && (await plans()).length < 2; i++) await run(1);
                 const [, again] = await plans();
-                expect({ lat: again.lat, lng: again.lng }).toEqual(MENELAOU_85);
+                expect({ lat: again.lat, lng: again.lng }).toEqual(OFF_THE_WAY);
                 // A minute on, its answer still out: a refresh has come by
                 await run(61);
                 await release('options');
@@ -791,7 +793,7 @@ test.describe('the trip page', () => {
                     await page.waitForFunction(() => window.__pending === 0);
                 };
                 await timeTravel(page, true);
-                await moveTo(page, MENELAOU_85);
+                await moveTo(page, OFF_THE_WAY);
                 await skip(150);
                 expect(await plans()).toHaveLength(1);
                 await timeTravel(page, false);
@@ -1248,7 +1250,10 @@ test.describe('the trip page', () => {
             await expect.poll(async () => (await onward())?.length ?? -1).toBeGreaterThan(0);
             const buttons = page.locator('#trip-result button.trip-take');
             await expect(buttons).toHaveCount((await onward()).length);
-            const [tapped] = await onward();
+            // One with a change, which the half hour from there has too (the
+            // soonest, the 137 straight there, it doesn't: taken, the half
+            // hour's own way would be first, as it's lost, decision 64)
+            const tapped = (await onward()).find(way => way.option.rides.length > 1);
             const lines = tapped.option.rides.map(ride => ride.line);
             expect(lines).not.toEqual(['040', 'M2']);
             await page.locator(`button.trip-take[data-way="${tapped.key}"]`).click();
@@ -1281,8 +1286,9 @@ test.describe('the trip page', () => {
             await run(35);
             await expect(current(page)).toContainText('040');
 
-            // A minute off the way: the new plan drawn, its first step theirs
-            const aside = east(bus[2], -500);
+            // A minute off the way, 500 m south of the bus's road: the new
+            // plan drawn (the T6 from there), its first step theirs
+            const aside = { lat: bus[2].lat - 500 / 111_195, lng: bus[2].lng };
             await moveTo(page, aside);
             await run(30);
             await moveTo(page, aside);
