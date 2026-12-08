@@ -17,6 +17,9 @@ import { readCsv, readCsvAll } from './csv.js';
 // (trams that turn back early) go in its timetable as far as they follow those
 // stops, as the metro's branches do; they aren't drawn. The two directions of a
 // line may call at different stops: T7 runs one way round its Piraeus loop.
+// A stop is where its platforms in the feed are on average, or where
+// tram.json says the tram stops (`coords`, measured on the spot) where the
+// feed has it wrong: Zappio, 150 m east of where the tram stops both ways.
 // `metro` is the metro station a stop changes to (tram.json's `metro`, with
 // that station's lines from the metro part of rail.json), and `walks` the
 // stops it's a short walk from, with the minutes: to change there, or instead
@@ -175,7 +178,7 @@ export async function buildTram({ dir, tram, metroStations, calendar }) {
         if (walks.length !== (s.walks ?? []).length) warnings.push(`tram.json: ${id} has a walk to a stop that isn't in rail.json`);
         stations[id] = {
             name: s.name,
-            coords: [round(sum.lat / sum.n), round(sum.lng / sum.n)],
+            coords: s.coords ?? [round(sum.lat / sum.n), round(sum.lng / sum.n)],
             lines: [...stopLines.get(id) ?? []].sort(),
             ...(metro && s.metro && { metro: { station: s.metro, lines: metro.lines } }),
             ...(walks.length && { walks }),
