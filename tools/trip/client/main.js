@@ -19,7 +19,7 @@ import { startTrace } from './trace.js';
 import { sendTimes } from './send-times.js';
 import { riderAnswer } from '/js/core/rider-times.js';
 import { TRAINS_URL } from './trains.js';
-import { howExact, liveNotice, placeTitle, quickerSummary, rangeText, renderHalf, renderTrip, routeSummary, stepFreeSummary, switchIn } from './render.js';
+import { howExact, liveNotice, placeTitle, quickerSummary, rangeText, renderHalf, renderTrip, routeSummary, stepFreeSummary, switchIn, waysShown } from './render.js';
 
 /** @param {string} id */
 const $ = id => document.getElementById(id);
@@ -269,7 +269,7 @@ function start(metro) {
         if (offered) announce(offered.seconds !== null ? `${quickerSummary(offered.offer)} ${switchIn(offered.seconds)}` : quickerSummary(offered.offer));
         if (speak) {
             const said = ways.length ? halfReady(ways) : answer.options[0] ? routeSummary(answer.options[0]) : t('trip.walk-quicker');
-            const access = stepFreeSummary(rail, ways.length ? ways.map(way => way.o) : answer.options, known);
+            const access = stepFreeSummary(rail, ways.length ? waysShown(ways, view ?? {}) : answer.options, known);
             announce(access ? `${said} ${access}` : said);
         }
         if (sayHalf) announce(halfReady(ways));
