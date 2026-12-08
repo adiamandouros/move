@@ -7,7 +7,7 @@ import { browserModule } from './support/browser-modules.js';
 // tools/trip/client/controller.js): given these events, these jobs. Each
 // test is a case main.js meets; the page's side: test/browser/trip.spec.js.
 
-const { AHEAD_MS, HALF_REWORK_SECONDS, SWITCH_SECONDS, tripController } = await browserModule('tools/trip/client/controller.js');
+const { AHEAD_MS, HALF_REWORK_SECONDS, NEXT_FIX_MS, SWITCH_SECONDS, tripController } = await browserModule('tools/trip/client/controller.js');
 const { CHECK_WAIT_MS, FRESH_MS } = await browserModule('tools/trip/client/live.js');
 
 // A Wednesday morning in Athens, `seconds` since midnight, the page in sight
@@ -921,6 +921,27 @@ test('off the way under 2 minutes after the last plan: planned again once the 2 
     assert.equal(did(tell(located(off, AT + 80), clock(AT + 80))).includes('search'), false, 'a minute off, but planned 80 s ago');
     assert.equal(did(tell(SECOND, clock(AT + 119))).includes('search'), false);
     assert.deepEqual(asked(tell(SECOND, clock(AT + 120))).from, mine(off));
+});
+
+test('off the walk for a minute, fixes still coming: the clock\'s second leaves it to the next fix, which boards the ride the walk leads to (the tram ride of 7 Dec at 21:36)', () => {
+    assert.equal(NEXT_FIX_MS, 10_000);
+    const { trip, tell } = followed();
+    // 350 m north of the stop: off the walk to it, on the bus's road by
+    // its second stop, a fix each second from 2 minutes after the plan
+    const onRoad = north(350, BOARD);
+    for (let s = AT + 130; s < AT + 190; s++) tell(located(onRoad, s), clock(s));
+    assert.equal(trip.onStep()?.kind, 'walk');
+    // The minute is up between two fixes: the second waits for the next
+    assert.equal(did(tell(SECOND, clock(AT + 190.5))).includes('search'), false);
+    const jobs = tell(located(north(360, BOARD), AT + 191), clock(AT + 191));
+    assert.equal(did(jobs).includes('search'), false, 'not planned again');
+    assert.equal(trip.onStep()?.kind, 'ride');
+    // No fix for NEXT_FIX_MS after the minute: planned again by the second, as before
+    const still = followed();
+    still.tell(located(onRoad, AT + 130), clock(AT + 130));
+    still.tell(located(onRoad, AT + 185), clock(AT + 185));
+    assert.equal(did(still.tell(SECOND, clock(AT + 194))).includes('search'), false, 'a fix 9 s ago');
+    assert.deepEqual(asked(still.tell(SECOND, clock(AT + 195))).from, mine(onRoad));
 });
 
 test('the fix that answers a press fills From once; the next one plans nothing until the rider has moved far enough', () => {
