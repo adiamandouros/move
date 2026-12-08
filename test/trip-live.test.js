@@ -23,6 +23,7 @@ const live = await browserModule('tools/trip/client/live.js');
 const { halfWays } = await browserModule('tools/trip/client/half.js');
 const { withTram } = await browserModule('tools/subway/client/network.js');
 const { latinName } = await browserModule('public/js/core/text.js');
+const { rowKey } = await browserModule('tools/subway/client/answer.js');
 const network = withTram(rail);
 const city = cityPlanner(rail, buses, 3);
 
@@ -658,6 +659,23 @@ test('walking or waiting: the ways from where the rider is, leaving now, one of 
     assert.ok(way.asks.length <= 1);
     // Nowhere near a stop: none
     assert.deepEqual(hereWays(city, { lat: 38.3, lng: 23.2 }, station('syntagma'), busThenTrain, 0, at(10)), []);
+});
+
+test('off the 040, walking to the M2: what\'s left of the way followed (the M2 from there) isn\'t another way, as the T6 after the M3 was on 7 Dec', () => {
+    const off = city.stops[bus.alight];
+    const here = { lat: off.lat, lng: off.lng };
+    const walking = { leg: 1, kind: 'walk', stop: 0, at: at(10).seconds + 15 * MIN, walk: 60 };
+    const now = { seconds: walking.at };
+    const rest = { ...busThenTrain.best[0], legs: [train] };
+    const left = rowKey(city, rest);
+    assert.equal(left, 'M2');
+    assert.ok(hereWays(city, here, station('syntagma'), busThenTrain, 0, now).some(each => each.key === left), 'found from there');
+    const found = hereWays(city, here, station('syntagma'), busThenTrain, 0, now, walking);
+    assert.ok(found.length > 0, 'others still');
+    assert.ok(found.every(each => each.key !== left && each.key !== busThenTrain.key), found.map(each => each.key).join(' / '));
+    // On the first ride's walk, what's left is the whole way
+    assert.deepEqual(hereWays(city, here, station('syntagma'), busThenTrain, 0, now, { ...walking, leg: 0 }).map(each => each.key),
+        hereWays(city, here, station('syntagma'), busThenTrain, 0, now).map(each => each.key));
 });
 
 test('what\'s said above the answer: paused, none to be had anywhere, or older times', () => {

@@ -646,20 +646,26 @@ function timedOther(planner, from, to, row, way, now, live, { step = null, own =
  * The ways from where a followed rider is, walking or waiting (Road · 10,
  * decision 63): one departure of the city's search from `here` at `now`,
  * one of each kind (by key, as the half hour's rows are told apart), the
- * soonest there first, but the way shown in full, `row`'s for `departure`
+ * soonest there first, but the way shown in full, `row`'s for `departure`:
+ * neither it nor what's left of it from the ride they walk to or wait for
+ * (`step`), which from there is the same way (the T6 alone, waiting for it
+ * after the M3, on the tram ride of 7 Dec 2026)
  * @param {Planner} planner @param {Point} here @param {Point} to
  * @param {import('/tools/subway/answer.js').Row} row @param {number} departure @param {{ seconds: number }} now
+ * @param {LiveStep | null} [step]
  * @returns {Ahead[]}
  */
-export function hereWays(planner, here, to, row, departure, now) {
+export function hereWays(planner, here, to, row, departure, now, step = null) {
     const [access, egress] = ends(planner, here, to);
     if (!access.length || !egress.length) return [];
-    const itself = row.best[departure] && rowKey(planner, row.best[departure]);
+    const way = row.best[departure];
+    const left = way && step && step.leg > 0 && step.leg < way.legs.length ? { ...way, legs: way.legs.slice(step.leg) } : null;
+    const itself = new Set([way, left].flatMap(each => each ? [rowKey(planner, each)] : []));
     /** @type {Map<string, Ahead>} */
     const found = new Map();
-    for (const way of fold(findWays(planner, access, egress, now.seconds))) {
-        const key = rowKey(planner, way);
-        if (key !== itself && !found.has(key)) found.set(key, { key, way, leg: -1 });
+    for (const each of fold(findWays(planner, access, egress, now.seconds))) {
+        const key = rowKey(planner, each);
+        if (!itself.has(key) && !found.has(key)) found.set(key, { key, way: each, leg: -1 });
     }
     return [...found.values()];
 }
