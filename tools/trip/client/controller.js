@@ -51,6 +51,11 @@ export const AHEAD_MS = 60_000;
 // On a ride followed, a way 3' or more sooner the search ahead finds is
 // switched to after this many seconds unless the rider keeps theirs (T14)
 export const SWITCH_SECONDS = 10;
+// Off the way by the minute going by, the clock's second plans again only
+// once no fix has come for this long: while fixes come, the next one places
+// the rider, by the same rules as the minute (it can board them: boarded
+// unseen, Road · 7)
+export const NEXT_FIX_MS = 10_000;
 
 /** @typedef {import('./buses.js').BusOption} BusOption */
 /** @typedef {import('./buses.js').StopLive} StopLive */
@@ -816,6 +821,14 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
         if (!ride.state.moved) return ahead ? [...jobs, ...retime(times.wanted, true, moment)] : jobs;
         return [...jobs, ...retime(times.wanted, ahead, moment), ...redraw(held, moment)];
     };
+    // The clock's second, off the way: planned again once a fix said so, or
+    // once the minute since the first fix off it has gone by with no fix for
+    // NEXT_FIX_MS (a phone standing still may send none); while fixes come,
+    // the next one places the rider. The second planned again between two
+    // fixes a second apart on the tram ride of 7 Dec (21:36:12), and the
+    // second boarded the tram
+    /** @param {Moment} moment @returns {TripJob[]} */
+    const offByTick = moment => !riding() || ride.state.off || !ride.state.fix || moment.ms - ride.state.fix.at >= NEXT_FIX_MS ? replanIfOff(moment) : [];
     // Planned again from `position`, where the rider is (a way taken walking or waiting, decision 64)
     /** @param {import('./buses.js').Point} position @param {Moment} moment @returns {TripJob[]} */
     const moveTo = (position, moment) => {
@@ -1226,7 +1239,7 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
         // has touched the page for a while (a ride followed: standing still
         // as long, decision 50)
         second: (event, moment) => {
-            const jobs = [...countDown(event.counting, moment), ...replanIfMoved(event.position, event.held, moment), ...replanIfOff(moment), ...sayRide(moment), ...askBus(moment)];
+            const jobs = [...countDown(event.counting, moment), ...replanIfMoved(event.position, event.held, moment), ...offByTick(moment), ...sayRide(moment), ...askBus(moment)];
             if ((!times.way && !times.others.ways.length) || times.paused || moment.hidden) return jobs;
             const idle = riding() ? stillDue(ride.state, times.touched, moment.ms) : isIdle(times.touched, moment.ms);
             if (!idle) return [...jobs, ...askDue(moment)];
