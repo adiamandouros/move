@@ -2240,6 +2240,14 @@ body {
     overflow-wrap: anywhere;
 }
 
+/* Its first bus's badge, the line's last word: a box of its own, as tall as
+   it is in the text, so its padding stays inside the line (at 200%, Safari
+   drew it 1.5 px below the card's text) */
+.trip-other .time-badge {
+    display: inline-block;
+    line-height: normal;
+}
+
 /* Another way that takes that way (T18, decision 64): the whole card is the
    button, its words on the left, a chevron at the right, as the home page's
    tiles answer a pointer and the keyboard */
