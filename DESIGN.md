@@ -326,10 +326,11 @@ still be reached (`info`), with the step-free symbol in both, closable to
 its first line, which names them. On the Subway page, on a station's page,
 and on the Trip page, after its messages, for every station the ways shown
 board or get off at. No source line under it. A lift status over 30
-minutes old, or none, is an error above it ("Lift status unavailable right
-now, so lifts out of service aren't shown"), for an answer with a metro
-station, with any outages already known still listed under it (up to 2
-hours old). A notice that only lists platforms with steps ends with
+minutes old, or none, is an error above it ("Lift status isn't up to date
+right now, so some lifts out of service may not be shown"), for an answer
+with a metro station, with any outages already known still listed under it
+(up to 2 hours old): the error never says outages aren't shown, as some may
+be. A notice that only lists platforms with steps ends with
 `liftCaution` (decision 18).
 
 ### Time badge

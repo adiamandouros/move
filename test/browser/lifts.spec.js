@@ -13,7 +13,7 @@ test.beforeEach(onlyOn('phone'));
 
 const notice = page => page.locator('#subway-result .lift-notice');
 const lifts = page => page.waitForResponse(res => new URL(res.url()).pathname === '/api/lifts');
-const UNAVAILABLE = 'Lift status unavailable right now, so lifts out of service aren\'t shown.';
+const UNAVAILABLE = 'Lift status isn\'t up to date right now, so some lifts out of service may not be shown.';
 
 // On the trip page, from an address in Kallithea to Kerameikos: by M1 and
 // then M3 from Monastiraki

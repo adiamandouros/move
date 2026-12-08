@@ -299,19 +299,25 @@ test('the step-free notice says the lift status is unavailable, above the outage
     const el = await browserModule('public/js/core/lifts.js', 'el');
     const stale = { stations: KERAMEIKOS, unavailable: true };
     const html = String(en.liftNotice(stale, ['kerameikos', 'syntagma'], id => id));
-    assert.deepEqual(notices(html), [{ tone: 'danger', icon: 'error', text: 'Lift status unavailable right now, so lifts out of service aren\'t shown.' }]);
+    assert.deepEqual(notices(html), [{ tone: 'danger', icon: 'error', text: 'Lift status isn\'t up to date right now, so some lifts out of service may not be shown.' }]);
     assert.match(html, /^<div class="notice notice-danger lift-error mb-3">[^]*<\/div><details class="notice notice-warn closable-notice lift-notice mb-3" open>[^]*kerameikos<\/strong>: no step-free access right now/);
+    // With the outages known listed under it, the error never says they
+    // aren't shown (your tram ride of 7 Dec, at 00:18)
+    const listed = String(el.liftNotice(stale, ['kerameikos'], id => id));
+    assert.match(listed, /lift-notice/);
+    assert.doesNotMatch(notices(html)[0].text, /aren't shown/);
+    assert.doesNotMatch(notices(listed)[0].text, /δεν φαίνονται όσοι/);
     // Nothing known: the error alone
     assert.deepEqual(notices(en.liftNotice({ stations: {}, unavailable: true }, ['syntagma'], id => id)).map(n => n.tone), ['danger']);
     assert.doesNotMatch(String(en.liftNotice({ stations: {}, unavailable: true }, ['syntagma'], id => id)), /lift-notice/);
-    assert.match(String(el.liftNotice({ stations: {}, unavailable: true }, ['syntagma'], id => id)), /Η κατάσταση των ανελκυστήρων δεν είναι διαθέσιμη/);
+    assert.match(String(el.liftNotice({ stations: {}, unavailable: true }, ['syntagma'], id => id)), /Η κατάσταση των ανελκυστήρων δεν είναι ενημερωμένη/);
     // No metro station in the answer, or not known yet: nothing
     assert.equal(en.liftNotice({ stations: {}, unavailable: true }, [], id => id), '');
     assert.equal(en.liftNotice(null, ['syntagma'], id => id), '');
     // Where the outages come from isn't said under them any more (decision 43)
     assert.doesNotMatch(html, /stasy\.gr|STASY/);
     // Screen readers hear it first
-    assert.equal(en.liftSummary(stale, ['kerameikos'], id => id), 'Lift status unavailable right now, so lifts out of service aren\'t shown. kerameikos: no step-free access right now.');
+    assert.equal(en.liftSummary(stale, ['kerameikos'], id => id), 'Lift status isn\'t up to date right now, so some lifts out of service may not be shown. kerameikos: no step-free access right now.');
     assert.equal(en.liftSummary(stale, [], id => id), '');
 });
 

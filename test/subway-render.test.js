@@ -218,11 +218,11 @@ test('the lift status unavailable: an error above the step-free notice, for a tr
     const stale = { ...LIFTS, unavailable: true };
     const { trip, html } = draw(render, TRIPS['lifts out of service on the way']);
     const drawn = String(render.renderResult(rail, trip.plans, trip.now, { expired: false, lifts: stale }));
-    assert.deepEqual(notices(drawn)[0], { tone: 'danger', icon: 'error', text: 'Lift status unavailable right now, so lifts out of service aren\'t shown.' });
+    assert.deepEqual(notices(drawn)[0], { tone: 'danger', icon: 'error', text: 'Lift status isn\'t up to date right now, so some lifts out of service may not be shown.' });
     // The outages known still listed, under it
     assert.match(drawn, /^\s*<div class="notice notice-danger lift-error mb-3">[^]*?<\/div><details class="notice notice-warn closable-notice lift-notice mb-3" open>/);
     assert.equal(drawn.replace(/^\s*<div class="notice notice-danger lift-error mb-3">[^]*?<\/div>(?=<details)/, ''), html);
-    assert.match(render.routeSummary(rail, trip.plans, trip.now, false, stale), /\. Lift status unavailable right now, so lifts out of service aren't shown\. Kifisia/);
+    assert.match(render.routeSummary(rail, trip.plans, trip.now, false, stale), /\. Lift status isn't up to date right now, so some lifts out of service may not be shown\. Kifisia/);
     // None known: the error alone
     const none = { stations: {}, unavailable: true };
     assert.deepEqual(notices(draw(render, ['syntagma', 'airport', NOON, { lifts: none }]).html).map(n => n.tone), ['danger']);
