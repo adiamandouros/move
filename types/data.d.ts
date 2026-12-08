@@ -392,7 +392,8 @@ export interface CuratedAirport {
 /** data/curated/tram.json: the tram's lines, and its stops with the metro station each changes to and the walks from it */
 export interface CuratedTram {
     lines: CuratedLines;
-    stops: Record<string, { name: Names; gtfs: string[]; metro?: string; walks?: { metro?: string; stop?: string; minutes: number; exit?: string }[] }>;
+    /** coords: where the tram stops, measured on the spot, where the feed's place is wrong (Zappio) */
+    stops: Record<string, { name: Names; gtfs: string[]; coords?: [number, number]; metro?: string; walks?: { metro?: string; stop?: string; minutes: number; exit?: string }[] }>;
 }
 
 /** A suburban railway station (suburban.json, decision 41) */

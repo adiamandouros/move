@@ -62,7 +62,7 @@
     "trokantero": {"name": {"el": "Τροκαντερό", "en": "Trocadero"}, "gtfs": ["TRONF", "TROPF"]},
     "tzitzifies": {"name": {"el": "Τζιτζιφιές", "en": "Tzitzifies"}, "gtfs": ["TZSNF", "TZSPF"]},
     "vouliagmenis": {"name": {"el": "Λεωφ. Βουλιαγμένης", "en": "L. Vouliagmenis"}, "gtfs": ["VGMPF", "VGMSY"]},
-    "zappeio": {"name": {"el": "Ζάππειο", "en": "Zappio"}, "gtfs": ["ZAPPF", "ZAPSY"]},
+    "zappeio": {"name": {"el": "Ζάππειο", "en": "Zappio"}, "gtfs": ["ZAPPF", "ZAPSY"], "coords": [37.96934, 23.73636]},
     "zefyros": {"name": {"el": "Ζέφυρος", "en": "Zefyros"}, "gtfs": ["ZEFGL", "ZEFPF"]}
   }
 }

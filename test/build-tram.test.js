@@ -37,6 +37,10 @@ test('stops: their lines, where they are, and the metro they change to', async (
     assert.deepEqual(data.stations.b.lines, ['T1']);
     // The average of its platforms
     assert.deepEqual(data.stations.c.coords, [37.4, 23.3]);
+    // Or where tram.json says the tram stops, where the feed has it wrong (Zappio)
+    const tram = tramCurated();
+    tram.stops.c.coords = [37.41, 23.29];
+    assert.deepEqual((await built(tram)).data.stations.c.coords, [37.41, 23.29]);
     assert.deepEqual(data.stations.n.metro, { station: 'b', lines: ['M9'] });
     assert.equal(data.stations.q.metro, undefined);
     assert.equal(data.stations.lonely, undefined);

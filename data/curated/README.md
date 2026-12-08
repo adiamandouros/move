@@ -151,7 +151,12 @@ timetable. `lines` are as in lines.json (colour:
 STASY's tram green, with dark text on badges, see style.css). `stops` are as
 in stations.json: each stop's names (English as on STASY's English tram
 timetable page) and `gtfs` codes (one per direction, sometimes one for both),
-plus `metro`, the metro station it changes to. Both maps draw the change as
+plus `metro`, the metro station it changes to. A stop is where its platforms
+are in the feed, on average, unless it has `coords`: where the tram stops,
+measured on the spot, for a stop the feed puts in the wrong place (Zappio: the
+feed has both its platforms about 150 m east; the tram stops at 37.96934,
+23.73636 both ways, by two rides' marks on 7 December 2026, where
+OpenStreetMap has its stop too). Both maps draw the change as
 short stubs in the other network's colours, each ending in its line's badge
 (`STUBS` in `tram-layout.js` and `map-layout.js`). A code the feed's trams use that
 isn't here is a warning on `/admin/diagnostics`, and the stop isn't drawn: add

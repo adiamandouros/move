@@ -228,6 +228,19 @@ test('tram.json: lines with a colour and directions, stops with names and their 
     ].sort());
 });
 
+test('tram.json: a stop\'s place where the tram stops, where the feed has it wrong, is [latitude, longitude] around Athens; Zappio has one', () => {
+    assert.deepEqual(real().tram.stops.zappeio.coords, [37.96934, 23.73636]);
+    const c = real();
+    c.tram.stops.edem.coords = [23.7, 37.9];
+    c.tram.stops.batis.coords = [37.9];
+    c.tram.stops.fix.coords = [37.96, 23.72];
+    const { errors } = validateCurated(c);
+    assert.deepEqual(errors.filter(e => e.includes('.coords')).sort(), [
+        'tram.json: batis.coords must be [latitude, longitude] around Athens, like [37.96934, 23.73636]',
+        'tram.json: edem.coords must be [latitude, longitude] around Athens, like [37.96934, 23.73636]',
+    ]);
+});
+
 test('tram.json: walks go to stations and stops that exist, in whole minutes, every change to the metro has one, and an exit is a metro station\'s, by name', () => {
     const c = real();
     c.tram.stops.batis.walks = [{ metro: 'nowhere', minutes: 3 }];

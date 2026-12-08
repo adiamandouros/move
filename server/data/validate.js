@@ -272,8 +272,9 @@ function checkAirport(airport, stationIds, lines, errors) {
 }
 
 // tram.json: the tram's lines and stops (build-tram.js), in the style of
-// lines.json and stations.json; `metro` is the metro station a stop changes to,
-// and `walks` the stations and stops a short walk from it, each in one place
+// lines.json and stations.json; `coords` where a stop's tram stops, where the
+// feed has it wrong; `metro` is the metro station a stop changes to, and
+// `walks` the stations and stops a short walk from it, each in one place
 /** @param {import('../../types/data.js').CuratedTram} tram @param {Set<string>} stationIds @param {Map<string, string>} metroCodes @param {string[]} errors */
 function checkTram(tram, stationIds, metroCodes, errors) {
     for (const [lineId, line] of Object.entries(tram?.lines ?? {})) {
@@ -291,6 +292,10 @@ function checkTram(tram, stationIds, metroCodes, errors) {
     for (const [id, s] of Object.entries(tram?.stops ?? {})) {
         if (!s.name?.el || !s.name?.en) errors.push(`tram.json: ${id} needs name.el and name.en`);
         if (!Array.isArray(s.gtfs) || !s.gtfs.length) errors.push(`tram.json: ${id} has no gtfs codes`);
+        const [lat = NaN, lng = NaN] = Array.isArray(s.coords) ? s.coords : [];
+        if (s.coords !== undefined && !(s.coords.length === 2 && lat >= ATHENS.lat[0] && lat <= ATHENS.lat[1] && lng >= ATHENS.lng[0] && lng <= ATHENS.lng[1])) {
+            errors.push(`tram.json: ${id}.coords must be [latitude, longitude] around Athens, like [37.96934, 23.73636]`);
+        }
         for (const code of s.gtfs ?? []) {
             const user = seen.get(code) ?? metroCodes.get(code);
             if (user) errors.push(`tram.json: gtfs code ${code} is used by both ${user} and ${id}`);
