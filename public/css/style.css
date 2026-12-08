@@ -2233,8 +2233,11 @@ body {
     color: var(--bs-body-color);
 }
 
+/* A stop's name is one long word at times (ΔΗΜΗΤΡΑΚΟΠΟΥΛΟΥ): it breaks
+   where it can't fit the card (DESIGN.md, Large text) */
 .trip-other {
     margin: 0;
+    overflow-wrap: anywhere;
 }
 
 /* Another way that takes that way (T18, decision 64): the whole card is the
