@@ -310,6 +310,16 @@ test('followed on foot: asked to, the other ways shown are those from where the 
     assert.ok(found.length > 0 && found.every(each => each.leg === -1 && each.key !== rows[row].key), found.map(each => each.key).join(' / '));
     assert.deepEqual(posted[0].live.others, found.slice(0, OTHERS).map(each => onwardWay(planner, here, syntagma, each, NOW, {}, { step: walking })));
     assert.ok(posted[0].live.others.every(other => other.option.rides.length > 0));
+    // Off the 040, walking to the M2: the M2 from there is what's left of
+    // the way followed, not another way
+    const [bus] = rows[row].best[0].legs;
+    const off = { lat: planner.stops[bus.alight].lat, lng: planner.stops[bus.alight].lng };
+    const toTrain = { ...walking, leg: 1 };
+    posted.length = 0;
+    await handle(liveAsk(1, 1, { row, step: toTrain, ahead: true, here: off }));
+    assert.ok(hereWays(planner, off, syntagma, rows[row], 0, NOW).some(each => each.key === 'M2'), 'found from there');
+    assert.ok(posted[0].live.others.length > 0);
+    assert.ok(posted[0].live.others.every(other => other.key !== 'M2'), posted[0].live.others.map(other => other.key).join(' / '));
     // On the last walk: none to show
     posted.length = 0;
     await handle(liveAsk(1, 2, { row, step: { ...walking, leg: 2, kind: 'last' }, ahead: true, here }));

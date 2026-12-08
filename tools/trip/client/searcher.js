@@ -169,7 +169,7 @@ export function searcher({ loadBuses, loadTrains = async () => null, post, pause
                 if (ahead && full) {
                     const kind = step?.kind;
                     const ways = kind === 'ride' ? aheadWays(current.planner, current.from, current.to, full, at, now, stops, options)
-                        : here && (kind === 'walk' || kind === 'wait') ? hereWays(current.planner, here, current.to, full, at, now) : [];
+                        : here && (kind === 'walk' || kind === 'wait') ? hereWays(current.planner, here, current.to, full, at, now, step) : [];
                     current.ahead = { of, found: ways.find(each => each.leg >= 0 && !declined.includes(each.key)) ?? null };
                     current.before = current.onward?.ways ?? [];
                     current.onward = { of: followed, ways, here };
