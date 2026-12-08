@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'fs';
 import { browserModule } from './support/browser-modules.js';
 
 // My location following the rider on the Trip page (decisions 45 and 60): when the
@@ -236,6 +237,34 @@ test('off the way: over 300 m from every point of the step for a minute; back wi
     assert.deepEqual([walking.off, walking.offSince], [false, null]);
     walking = placeOn(steps, walking, fixAt(north(320, east(150)), T + 1_000), T + 1_000);
     assert.equal(walking.offSince, T + 1_000);
+});
+
+test('on the ride, the line into the stop ahead is on the way: past the middle of a stretch, over 100 m from its next stop, still on it', () => {
+    // 250 m past stop 1, 50 m beside the road: stop 2, 158 m on, is the
+    // nearest ahead
+    let state = onBus(north(450, BOARD), T);
+    assert.equal(state.stop, 1);
+    state = placeOn(steps, state, fixAt(east(50, north(650, BOARD)), T + 10_000), T + 10_000);
+    assert.deepEqual([state.stop, state.offSince, state.off], [2, null, false]);
+    // Off the line into it all the same: off the way
+    state = placeOn(steps, state, fixAt(east(150, north(650, BOARD)), T + 20_000), T + 20_000);
+    assert.equal(state.offSince, T + 20_000);
+});
+
+test('the tram of 7 Dec from Kasomouli to past Aegeou: on the way all along, within 36 m of its stops\' line (off for a minute past Baknana before)', () => {
+    const f = JSON.parse(readFileSync(new URL('./fixtures/follow/t6-out.json', import.meta.url), 'utf8'));
+    const along = [f.ride, { kind: 'last', from: f.ride.points.at(-1), to: f.ride.points.at(-1) }];
+    assert.equal(f.ride.close, true, 'a tram: 100 m');
+    let state = { ...starting(), step: 0 };
+    const stops = [];
+    for (const fix of f.fixes) {
+        state = placeOn(along, state, fix, fix.got);
+        assert.deepEqual([state.step, state.offSince, state.off], [0, null, false], `${new Date(fix.at).toISOString()}: on the tram`);
+        if (stops.at(-1) !== state.stop) stops.push(state.stop);
+        const line = Math.min(...f.ride.points.slice(1).map((p, i) => segmentMeters(fix, f.ride.points[i], p)));
+        assert.ok(line <= 36, `${Math.round(line)} m from the line`);
+    }
+    assert.deepEqual(stops.map(i => f.stops[i]), ['neos-kosmos-tram', 'baknana', 'aigaiou', 'agia-fotini'], 'the stop ahead, stop by stop');
 });
 
 test('after two minutes without a fix (underground), one fix that doesn\'t fit is enough', () => {

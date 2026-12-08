@@ -249,7 +249,9 @@ const nearest = (fix, points) => points.reduce((best, p, i) => metres(fix, p) < 
 const near = (fix, p) => metres(fix, p) <= within(NEAR_METRES, fix);
 
 // How far `fix` is from the step the rider is on: the walk's line, the stop
-// they wait at, the ride from the stop they're at to where it gets off
+// they wait at, the ride from the stop before the one they're at (the
+// nearest ahead, so they may still be on the line into it) to where it
+// gets off
 /** @param {Step} step @param {number} stop @param {Point} fix */
 function offBy(step, stop, fix) {
     switch (step.kind) {
@@ -260,7 +262,7 @@ function offBy(step, stop, fix) {
         case 'walk': case 'last': return segmentMeters(fix, step.from, step.to);
         case 'wait': return Math.min(metres(fix, step.at), ...(step.any ?? []).map(r => metres(fix, r.points[0])));
         case 'ride': {
-            const rest = step.points.slice(stop);
+            const rest = step.points.slice(Math.max(0, stop - 1));
             return Math.min(...rest.map((p, i) => i ? segmentMeters(fix, rest[i - 1], p) : metres(fix, p)));
         }
         default: return 0;
