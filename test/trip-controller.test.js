@@ -859,6 +859,41 @@ test('any of these buses, after the answer for leaving now with the same rides: 
     assert.deepEqual(timedAsk(jobs).live.step.any, { route: 1, from: 0, to: 2 });
 });
 
+test('followed past midnight: the way found before it timed on its day\'s clock, counted on past 24:00, with the stops\' answers asked since midnight (the tram ride of 7 Dec: a 1,428\' wait at 00:13)', () => {
+    const DAY = 86_400;
+    const NIGHT = 23 * 3600 + 50 * 60;
+    // Wednesday 23:50, then Thursday by the phone's clock
+    const at = seconds => seconds < DAY ? clock(seconds) : { ms: seconds * 1000, now: { weekday: 4, seconds: seconds - DAY, date: '2026-11-19' }, hidden: false };
+    const { tell } = page();
+    tell({ type: 'to', place: DOOR }, at(NIGHT));
+    const search = asked(tell({ type: 'use-location', position: fix(START, NIGHT), say: true }, at(NIGHT)));
+    tell({ type: 'answer', id: search.id, options: [BUS], trains: true, timing, held: false }, at(NIGHT));
+    tell({ type: 'half', id: search.id, view: view(NIGHT), held: false }, at(NIGHT));
+    tell({ type: 'drawing', now: search.now, answer: ANSWER, speak: false, sayHalf: false }, at(NIGHT));
+    tell(located(LEFT, NIGHT + 10), at(NIGHT + 10));
+    const way = timedAsk(tell({ type: 'retime' }, at(NIGHT + 20))).live;
+    const [ask] = stopsAsked(tell({ type: 'timed', seq: way.seq, way: liveWay(['60002']), others: null }, at(NIGHT + 20)));
+    // Asked at 23:50: its bus at 23:58, as it is
+    const before = { buses: [{ route: '1', vehicle: null, line: '040', to: null, at: NIGHT + 480 }], asked: NIGHT + 20 };
+    tell({ type: 'stop', code: '60002', ticket: ask.ticket, answer: before }, at(NIGHT + 21));
+    // At 00:05 by the phone's clock: on Wednesday's, 24:05
+    tell(located(east(60, START), DAY + 290), at(DAY + 290));
+    let live = timedAsk(tell({ type: 'retime' }, at(DAY + 300))).live;
+    assert.deepEqual(live.now, { weekday: 3, seconds: DAY + 300, date: '2026-11-18' });
+    assert.equal(live.step.at, DAY + 300, 'the rider\'s step too');
+    assert.deepEqual(live.stops['60002'], before, 'asked before midnight: as it is');
+    // Asked again at 00:05:03: a bus at 00:09, on Wednesday's clock 24:09
+    tell({ type: 'touch' }, at(DAY + 301));
+    const [again] = stopsAsked(tell(SECOND, at(DAY + 302)));
+    tell({ type: 'stop', code: '60002', ticket: again.ticket, answer: { buses: [{ route: '1', vehicle: null, line: '040', to: null, at: 540 }], asked: 303 } }, at(DAY + 303));
+    live = timedAsk(tell({ type: 'retime' }, at(DAY + 304))).live;
+    assert.deepEqual(live.stops['60002'], { buses: [{ route: '1', vehicle: null, line: '040', to: null, at: DAY + 540 }], asked: DAY + 303 });
+    // A trip found after midnight: Thursday's own clock
+    const later = page().tell;
+    later({ type: 'to', place: DOOR }, at(DAY + 300));
+    assert.deepEqual(asked(later({ type: 'use-location', position: fix(START, DAY + 300), say: true }, at(DAY + 300))).now, at(DAY + 300).now);
+});
+
 test('off the way for a minute: planned again from where the rider is, no sooner than 2 minutes after the last plan', () => {
     const { trip, tell } = followed();
     const off = north(500, START);

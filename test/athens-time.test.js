@@ -5,7 +5,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { athensToday } from '../server/data/calendar.js';
 import { createHealth } from '../server/health.js';
-import { athensDate, athensNow, nextDay, planTrip } from '../tools/subway/client/network.js';
+import { athensDate, athensNow, nextDay, onServiceDay, planTrip } from '../tools/subway/client/network.js';
 import { rail } from './fixtures/rail.js';
 
 // Athens time across the clock changes. Greece moves its clocks back on the
@@ -50,6 +50,20 @@ test('the server\'s and the browser\'s Athens dates agree every half hour around
 test('the day after Saturday the 24th is Sunday the 25th, clock change or not', () => {
     assert.deepEqual(nextDay(at('2026-10-24T20:00:00Z')), { weekday: 0, seconds: 0, date: '2026-10-25' });
     assert.deepEqual(nextDay(at('2026-03-28T20:00:00Z')), { weekday: 0, seconds: 0, date: '2026-03-29' });
+});
+
+test('on the clock of a day\'s service: that day as it is; the day after counted on past 24:00 (a trip found before midnight, followed after it); any other day as it is', () => {
+    // Monday 7 Dec 2026, 23:51 in Athens; Tuesday 00:13; Wednesday 00:13
+    const monday = at('2026-12-07T21:51:53Z');
+    const tuesday = at('2026-12-07T22:13:00Z');
+    assert.deepEqual(tuesday, { weekday: 2, seconds: 780, date: '2026-12-08' });
+    assert.deepEqual(onServiceDay(tuesday, monday), { weekday: 1, seconds: 86_400 + 780, date: '2026-12-07' });
+    assert.deepEqual(onServiceDay(monday, monday), monday);
+    assert.deepEqual(onServiceDay(at('2026-12-08T22:13:00Z'), monday), at('2026-12-08T22:13:00Z'), 'two days on');
+    assert.deepEqual(onServiceDay(tuesday, null), tuesday);
+    // Its other fields kept (athensClock's epoch); over a month's end
+    assert.deepEqual(onServiceDay({ ...tuesday, epoch: 1 }, monday).epoch, 1);
+    assert.deepEqual(onServiceDay(at('2026-11-30T22:05:00Z'), at('2026-11-30T21:30:00Z')).date, '2026-11-30');
 });
 
 test('both 03:30s of the 25th plan the same trip', () => {
