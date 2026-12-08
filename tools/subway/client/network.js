@@ -614,6 +614,19 @@ export function nextDay(now) {
     return { weekday: (now.weekday + 1) % 7, seconds: 0, date: addDays(now.date, 1) };
 }
 
+// `now` (athensNow's) on the clock of `day`'s service: as it is that day;
+// the day after, the same moment counted on past 24:00 (as that day's
+// trains and buses after midnight are), for a trip found before midnight
+// and still timed or followed after it; any other day, as it is
+/**
+ * @template {AthensTime} T @param {T} now @param {AthensTime | null | undefined} day
+ * @returns {T}
+ */
+export function onServiceDay(now, day) {
+    if (!day || now.date === day.date || now.date !== addDays(day.date, 1)) return now;
+    return { ...now, weekday: day.weekday, date: day.date, seconds: now.seconds + DAY };
+}
+
 // When a planned route gets there, and how long it takes from boarding the
 // first train to getting off the last (rides, changes, waits for the next
 // train), with any walk at either end: on the first trains that make the whole

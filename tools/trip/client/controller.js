@@ -26,7 +26,7 @@
 // another way taken from the other ways, checked first when OASA had its
 // bus coming (decision 64).
 
-import { athensNow } from '/tools/subway/network.js';
+import { athensNow, onServiceDay } from '/tools/subway/network.js';
 import { walkSeconds } from '/tools/subway/city.js';
 import { isIdle } from '/tools/buses/timing.js';
 import { measure, reportOf, targetsOf } from './measure.js';
@@ -481,6 +481,21 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
         const status = times.way || asks.length ? liveStatus(asks, times.answers, times.paused, times.way && times.way.way.train !== null ? times.trains : null) : null;
         return { do: 'show-live', status };
     };
+    // The moment's clock as the trip found counts it (onServiceDay): past
+    // its midnight, the day it was found on, counted on past 24:00, as its
+    // ways' times are. Followed after midnight, a way found before it was
+    // timed against the new day's clock (the tram ride of 7 Dec: a 1,428'
+    // wait in the strip at 00:13, and a train that doesn't run)
+    /** @param {Moment} moment */
+    const tripNow = moment => onServiceDay(moment.now, found?.now);
+    // The stops' live times on the trip's clock: those asked since its
+    // midnight (by the moment's own clock) counted on past 24:00 too
+    /** @param {Moment} moment @returns {Record<string, StopLive>} */
+    const liveOn = moment => {
+        const by = tripNow(moment).seconds - moment.now.seconds;
+        return Object.fromEntries([...times.answers].map(([code, answer]) => [code, by && answer.asked !== undefined && answer.asked <= moment.now.seconds
+            ? { ...answer, asked: answer.asked + by, buses: answer.buses.map(bus => ({ ...bus, at: bus.at + by })) } : answer]));
+    };
     // The way shown in full, timed again by the worker with the live times
     // there are, for leaving now; or nothing to time, as it has no bus, which
     // a timing still to come for the way before doesn't count for either.
@@ -495,7 +510,7 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
             return [showLive()];
         }
         const fix = riding() ? ride.state.fix : null;
-        return [{ do: 'time', ask: { id: want.id, live: { seq: latest.take('way'), row: want.row, departure: want.departure, now: moment.now, stops: Object.fromEntries(times.answers), taken: want.taken, trains: lateness(), step: stepFor(moment), own,
+        return [{ do: 'time', ask: { id: want.id, live: { seq: latest.take('way'), row: want.row, departure: want.departure, now: tripNow(moment), stops: liveOn(moment), taken: want.taken, trains: lateness(), step: stepFor(moment), own,
             ahead, declined: [...chosen.declined], switched: want.switched, switchedWay: want.switched ? chosen.switchedWay : null, here: fix && { lat: fix.lat, lng: fix.lng } } } }];
     };
     // The other ways shown, timed again by the worker with the live times
@@ -511,7 +526,7 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
             times.others.ways = [];
             return [];
         }
-        return [{ do: 'time', ask: { id: want.id, others: { seq: latest.take('others'), ways: want.ways, now: moment.now, stops: Object.fromEntries(times.answers), trains: lateness() } } }];
+        return [{ do: 'time', ask: { id: want.id, others: { seq: latest.take('others'), ways: want.ways, now: tripNow(moment), stops: liveOn(moment), trains: lateness() } } }];
     };
     // Both, with what came in
     /** @param {Moment} moment */
@@ -534,7 +549,7 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
         if (times.paused || moment.hidden) return [];
         const asks = [...wayAsks(), ...otherAsks()];
         if (!asks.length && !times.way) return [];
-        const { seconds } = moment.now;
+        const { seconds } = tripNow(moment);
         const due = dueStops(asks, times, moment.ms, seconds);
         const forRide = new Set(wayAsks().filter(a => a.ride).map(a => a.stop));
         const forOther = new Set(otherAsks().map(a => a.stop));
@@ -593,7 +608,7 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
         const walk = fix && (step.kind === 'walk' || step.kind === 'last') ? Math.round(walkSeconds(fix, step.to)) : 0;
         // On one of a last bus's several, the one boarded, for the way to be timed as it (decision 67)
         const boarded = boardedAny();
-        return { leg: 'ride' in step ? step.ride : 0, kind: step.kind, stop, at: frozen && atMs !== null ? athensNow(new Date(atMs)).seconds : moment.now.seconds, walk,
+        return { leg: 'ride' in step ? step.ride : 0, kind: step.kind, stop, at: onServiceDay(frozen && atMs !== null ? athensNow(new Date(atMs)) : moment.now, found?.now).seconds, walk,
             ...boarded && { any: { route: boarded.route, from: boarded.from, to: boarded.to } } };
     };
     // The ride followed, kept with the trip for the page opened again

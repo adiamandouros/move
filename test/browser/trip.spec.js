@@ -2,10 +2,13 @@
 // cases, and search being down. What's worked out and drawn is tested in Node
 // (trip-plan.test.js, trip-render.test.js); here, that the page puts it
 // together. The addresses are test/fixtures/places.js.
+import { readFileSync } from 'fs';
 import { RIDE_STOP_MINUTES } from '../support/test-site.js';
 import { watchRequests } from './bus-requests.js';
 import { axe, expect, keyboardWalk, onlyOn, test } from './fixtures.js';
 import { from, hereToSyntagma, holdAnswers, list, MEGARA, MENELAOU_45, MENELAOU_85, moveTo, PARK, pickBoth, pickDecision, pickPark, STAVROU_1, to, watchLive, watchOnward, watchPlans } from './trip-page.js';
+
+const RAIL = JSON.parse(readFileSync(new URL('data/rail.json', import.meta.url), 'utf8'));
 
 test.describe('the trip page', () => {
     test.beforeEach(onlyOn('phone'));
@@ -949,6 +952,44 @@ test.describe('the trip page', () => {
                 expect(walk.problems, `keyboard walk: ${walk.stops.join(' → ')}`).toEqual([]);
             });
         }
+    });
+
+    // The tram ride of 7 Dec 2026: a way found before midnight, ridden
+    // after it, was timed against the new day's clock: a 1,428' wait in its
+    // strip once on the M3 at 00:13. From Syntagma, where the location is,
+    // to Syggrou-Fix at 23:58 on a Wednesday: the M2 at 00:06, there at 00:09
+    test.describe('followed past midnight', () => {
+        test.use({ now: '2026-10-21T23:58:00+03:00' });
+
+        test('a way found before midnight and ridden after it: timed on its own day\'s clock, there by 00:09, no day-long wait in its strip', async ({ page }) => {
+            const { run } = await watchRequests(page);
+            await page.goto('/trip');
+            await expect(page.getByRole('button', { name: 'My location' })).toHaveAttribute('aria-pressed', 'true');
+            await to(page).fill('Συγγρού-Φιξ');
+            await list(page, 'to').first().click();
+            const card = page.locator('.trip-card').first();
+            await expect(card).toContainText('M2');
+            const acropolis = { lat: RAIL.stations.acropolis.coords[0], lng: RAIL.stations.acropolis.coords[1] };
+            // Followed from the start, a few metres on
+            await run(1);
+            await moveTo(page, { lat: RAIL.stations.syntagma.coords[0] + 0.0003, lng: RAIL.stations.syntagma.coords[1] });
+            await run(1);
+            await expect(page.locator('#trip-from-status')).toHaveText('Following your ride');
+            // At 00:06:40, on the M2 a stop on, a position each second: on
+            // the ride once off the walk for a minute (boarded unseen)
+            await run(8 * 60 + 38);
+            await moveTo(page, acropolis);
+            for (let i = 0; i < 62; i++) {
+                await page.evaluate(() => window.__sendPosition());
+                await run(1);
+            }
+            await expect(card.locator('[aria-current="step"]')).toContainText('M2');
+            await expect(card.locator('h2.trip-total')).toContainText(/Arrive about 00:0[89]/);
+            // Its strip: the walk done (drawn still), the ride, the walk; no wait
+            await expect(card.locator('.way-strip-ride')).toHaveCount(1);
+            await expect(card.locator('.way-strip-wait')).toHaveCount(0);
+            await page.clock.resume();
+        });
     });
 
     test.describe('followed along the way (decision 50)', () => {

@@ -4,7 +4,7 @@ import { watchLifts } from '/js/core/lifts.js';
 import { legendOpen, liftsOpen, timetableOpen } from '/js/core/metro.js';
 import { lastPosition, locationPermission, onLocation, onLocationProblem, showFollowing, startLocation } from '/js/core/location.js';
 import { countBadges, minutesMark, minutesWords } from '/js/core/times.js';
-import { athensClock, athensNow, closestStation, isTimetableExpired, withSuburban, withTram } from '/tools/subway/network.js';
+import { athensClock, athensNow, closestStation, isTimetableExpired, onServiceDay, withSuburban, withTram } from '/tools/subway/network.js';
 import { watchLegStations } from '/tools/subway/render.js';
 import { drawStrips } from '/tools/subway/strip.js';
 import { suburbanHidden, tramHidden } from '/tools/subway/tram-switch.js';
@@ -256,7 +256,8 @@ function start(metro) {
         const { to } = trip;
         if (!to) return;
         const expired = isTimetableExpired(rail, now);
-        const { seconds: clock, epoch, weekday, date } = athensClock();
+        // On the trip's clock: past the midnight after it was found, counted on past 24:00, as its times are
+        const { seconds: clock, epoch, weekday, date } = onServiceDay(athensClock(), now);
         const cards = { weekday, date, stations: openedLegs(), stops: openedStops(), legend: legendOpen(), timetableOpen: timetableOpen() };
         const known = lifts();
         const shown = view
