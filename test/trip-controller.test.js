@@ -901,6 +901,28 @@ test('the ride kept taken up: From is My location, followed, placed where the ri
     assert.deepEqual(trip.onStep(), kept.steps[0], 'not timed yet: still its own steps');
 });
 
+test('the ride kept taken up on the bus (the page opened again on the way): none of the half hour\'s other ways, from the start, under it till those from where the rider is are searched (the tram ride of 7 Dec)', () => {
+    const steps = followed().trip.followed()?.steps;
+    assert.deepEqual(steps?.map(step => step.kind), ['walk', 'wait', 'ride', 'last']);
+    const { trip, tell } = page();
+    tell({ type: 'kept', from: null, to: DOOR, picked: null });
+    const kept = { from: START, at: 5_000, now: clock(AT - 300).now, key: 'bus:60002>bus:60010', steps,
+        state: { step: 2, stop: 1, at: null, offSince: null, fix: fix(STOPS[1], AT - 60), anchor: null, moved: false, off: false, any: null } };
+    const { id } = asked(tell({ type: 'resume', ride: kept }));
+    tell({ type: 'answer', id, options: [BUS], trains: true, timing, held: false });
+    tell({ type: 'half', id, view: twoWays(AT - 300), held: false });
+    const shown = drawing(tell, { now: kept.now });
+    assert.equal(trip.onStep()?.kind, 'ride');
+    const { view, ways } = rendered(shown);
+    assert.equal(ways.length, 2, 'the half hour has another way, the 550');
+    assert.deepEqual([view.onward, view.take], [[], false], 'none shown, not the 550 from the start');
+    assert.equal(othersAsk(shown), undefined, 'nor timed');
+    // Drawn again on the ride, before they're searched: still none
+    const again = rendered(drawing(tell, { now: kept.now }, clock(AT + 5)));
+    assert.equal(trip.riding, true);
+    assert.deepEqual([again.view.onward, again.view.take], [[], false]);
+});
+
 test('the ride kept taken up with the decision\'s choice: the quicker way taken, as it was', () => {
     const { trip, tell } = page();
     tell({ type: 'kept', from: null, to: DOOR, picked: null });

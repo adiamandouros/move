@@ -919,11 +919,17 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
         // (decision 62): not on a ride followed, where they're from the start
         // the rider has left
         const takenRow = choice === 'taken' ? shown?.view.quicker ?? null : null;
-        const others = riding() ? [] : ways.slice(1).filter(({ row, o }) => row !== takenRow && hasBus(o));
+        // A ride kept being taken up (the page opened again on the way) is
+        // one: its steps come with this drawing (followWay, below)
+        const onWay = riding() || Boolean(following && to && ride.left && ride.restore);
+        const others = onWay ? [] : ways.slice(1).filter(({ row, o }) => row !== takenRow && hasBus(o));
         jobs.push(...othersShown(others.length && shown ? { id: shown.id, ways: others.map(({ row, departure }) => ({ row: rows.indexOf(row), departure })) } : null, moment));
         // To a rider followed along the way, the ways on from where they
-        // are, once searched (decision 63), but the way switched to
-        const onward = riding() && times.onward ? times.onward.filter(other => other.key !== switched) : null;
+        // are (decision 63), but the way switched to; none till they're
+        // searched, never the half hour's from the start they've left (a
+        // ride taken up underground showed them, from Korydallos, on the
+        // tram ride of 7 Dec)
+        const onward = onWay ? (times.onward ?? []).filter(other => other.key !== switched) : null;
         const othersTimed = new Map(times.others.ways
             .flatMap(way => way && others.some(other => other.row === rows[way.row] && other.departure === way.departure)
                 ? [/** @type {[import('./buses.js').HalfRow, import('./searcher.js').OtherWay]} */ ([rows[way.row], way])] : []));
@@ -945,7 +951,7 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
         const view = ways.length && shown ? {
             kind: shown.view.kind, live: timed, offer: !choice, taken: takenRow,
             switching: switching && chosen.countdown ? { offer: switching, seconds: chosen.countdown.left } : null, switched: switched ? chosen.switchedBy ?? 'quicker' : false,
-            othersTimed, onward, take: !riding(), picked: Boolean(pickedWay) && pickedWay !== all[0], lead: Boolean(leadWay), lost: chosen.lost,
+            othersTimed, onward, take: !onWay, picked: Boolean(pickedWay) && pickedWay !== all[0], lead: Boolean(leadWay), lost: chosen.lost,
             checking: chosen.checking?.key ?? null, gone: chosen.gone,
         } : null;
         jobs.push({ do: 'render', now, answer, ways, view, offered, speak, sayHalf: sayHalf && ways.length > 0 });
