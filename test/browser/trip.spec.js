@@ -1179,7 +1179,7 @@ test.describe('the trip page', () => {
                 // Two of its lines from one stop to the same next one, not one of
                 // its stops (where the rider would still be waiting): distance's
                 // pick the first of them, as follow.js takes the first as near
-                // (from 340082, the 126 and the 550)
+                // (from 340082, the 10 and the 106)
                 const { any } = (await liveWay()).rides.at(-1);
                 const boards = new Set(any.map(r => String(r.along[0])));
                 const same = (a, b) => a.board === b.board && a.line !== b.line && String(a.along[1]) === String(b.along[1]) && !boards.has(String(a.along[1]));
@@ -1199,19 +1199,26 @@ test.describe('the trip page', () => {
                 const atNext = await page.evaluate(() => Date.now());
                 await run(1);
                 await expect(current(page)).toContainText(first.line);
-                await expect.poll(() => held.length).toBe(1);
-                expect(held[0].routes).toContain(theirs);
-                expect(held[0].routes.length).toBeLessThanOrEqual(4);
+                // Asked at the stop, as a bus of its lines is due there within
+                // 2' (the 106 in 1'), and again on the road 35 s on, every 30 s
+                // (decision 91): the latest answer is the one that counts
+                await expect.poll(() => held.length).toBe(2);
+                for (const asked of held) {
+                    expect(asked.routes).toContain(theirs);
+                    expect(asked.routes.length).toBeLessThanOrEqual(4);
+                }
+                const [atTheStop, onTheRoad] = held;
+                await atTheStop.fulfil({ routes: Object.fromEntries(atTheStop.routes.map(route => [route, { buses: [], updated: 0, stale: false }])) });
                 // The second's bus at the stop with them, then at the next with them
                 const heading = Math.atan2((next.lng - stop.lng) * Math.cos(stop.lat * Math.PI / 180), next.lat - stop.lat) * 180 / Math.PI;
                 const bus = [[stop, atStop], [next, atNext]].map(([{ lat, lng }, at]) => ({ vehicle: '777', lat, lng, heading: (heading + 360) % 360, at }));
-                await held[0].fulfil({ routes: Object.fromEntries(held[0].routes.map(route => [route, { buses: route === theirs ? bus : [], updated: 0, stale: false }])) });
+                await onTheRoad.fulfil({ routes: Object.fromEntries(onTheRoad.routes.map(route => [route, { buses: route === theirs ? bus : [], updated: 0, stale: false }])) });
                 await run(1);
                 await expect(current(page)).toContainText(second.line);
                 await expect.poll(async () => (await liveWay()).rides.at(-1)).toMatchObject({ line: second.line, boarded: true, board: { id: second.board } });
                 // Known: nothing more asked as the ride goes on
                 await run(65);
-                expect(held).toHaveLength(1);
+                expect(held).toHaveLength(2);
             });
         });
 
