@@ -14,6 +14,10 @@ import { ROUGH_METRES } from './follow.js';
 // - GPS (a speed, and this exact or better): where the train stands and
 //   when it moves, so when it stopped at each stop, how long it stood there,
 //   and how long the rider waited where they boarded.
+// - A position with no speed just after a GPS one (REPEAT_MS): the phone
+//   saying where it is again while it stands, as some do: that GPS
+//   position again, so left out (a tram ride of 7 Dec 2026 had 19, one of
+//   them taken for a network fix at Neos Kosmos, its two stretches lost).
 // - A network fix (underground, about 100 m out): pinned at a station from
 //   7 to 50 seconds before the doors open to well into the next tunnel, so
 //   follow.js's placement says when the train came to each station, and no
@@ -26,6 +30,8 @@ import { ROUGH_METRES } from './follow.js';
 
 /** A fix this exact or better, with a speed, is GPS */
 export const GPS_METRES = 30;
+/** A position with no speed this soon after a GPS one is that one again, left out */
+export const REPEAT_MS = 2_000;
 /** GPS within this of a stop's place is at it: platforms are about 100 m long */
 export const STOP_METRES = 60;
 /** Slower than this (m/s), the train stands */
@@ -63,10 +69,11 @@ export const MOST = 40;
  * ride step's place in them, the stops done before measuring began
  * (`before`: none can be timed), when the rider reached the stop boarded at
  * (GPS; -1: by a network fix, so the wait can't be timed) and when the train
- * left it (GPS), each stop it came to, and when it came to the last
- * (`ended`, ms; null before)
+ * left it (GPS), each stop it came to, when it came to the last
+ * (`ended`, ms; null before), and when the last GPS position came (`gps`,
+ * ms; null before)
  * @typedef {{ target: Target, key: string, steps: import('./follow.js').Step[], rideStep: number, before: number,
- *   platform: number | null, departed: number | null, seen: Seen[], ended: number | null }} Measuring
+ *   platform: number | null, departed: number | null, seen: Seen[], ended: number | null, gps: number | null }} Measuring
  */
 
 /** @param {Point} a @param {Point} b */
@@ -109,6 +116,8 @@ export function targetsOf(o, rail) {
  */
 export function measure(m, { steps, state, targets, fix }) {
     if (fix.accuracy != null && fix.accuracy > ROUGH_METRES) return { measuring: m, report: null };
+    // The last GPS position again: nothing new
+    if (m && m.gps !== null && fix.speed == null && fix.at - m.gps <= REPEAT_MS) return { measuring: m, report: null };
     const step = steps[state.step];
     const index = step && (step.kind === 'wait' || step.kind === 'ride') ? state.step : -1;
     const target = index >= 0 && 'ride' in step ? targets[step.ride] ?? null : null;
@@ -129,7 +138,7 @@ export function measure(m, { steps, state, targets, fix }) {
     }
     if (!m && target && step) {
         const rideStep = step.kind === 'wait' ? index + 1 : index;
-        m = { target, key: keyOf(target), steps, rideStep, before: step.kind === 'ride' ? state.stop : 0, platform: null, departed: null, seen: [], ended: null };
+        m = { target, key: keyOf(target), steps, rideStep, before: step.kind === 'ride' ? state.stop : 0, platform: null, departed: null, seen: [], ended: null, gps: null };
     }
     if (!m) return { measuring: null, report };
     const next = fed(m, step?.kind ?? 'arrived', state, fix);
@@ -176,7 +185,7 @@ function fed(m, kind, state, fix) {
     }
     const arrived = seen.at(-1)?.stop === last;
     if (after) ended ??= fix.at;
-    const next = { ...m, platform, departed, seen, ended };
+    const next = { ...m, platform, departed, seen, ended, gps: by === 'gps' ? fix.at : m.gps };
     if (!after) return { m: next, done: false };
     // Past the ride: over at once by a network fix, or once GPS saw the
     // train stand at its last stop, or the rider far on, or long after
