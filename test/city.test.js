@@ -6,6 +6,7 @@ import { readFileSync } from 'fs';
 import { PIRAEUS_EXITS } from './fixtures/piraeus.js';
 import { busDay, changeExit, changeWalk, createPlanner, joinNetwork, MAX_RIDES, stationWalk, streetEnd, trainDay, walkSeconds } from '../tools/subway/client/city.js';
 import { board, suburbanCurated, train } from './fixtures/railway.js';
+import { findWays } from '../tools/subway/client/ways.js';
 
 // The whole city for the trip search (tools/subway/client/city.js): a day of
 // buses.json and of trains.json as the search reads them. The search itself, its walks and the
@@ -68,6 +69,25 @@ test('the search rides the day\'s buses, from the stops a walk away', () => {
     planner.search(from, H8 - 120, { egress: to });
     assert.equal(planner.arrival(to).at > H8 + 1200, true, 'the 08:00 bus, then the walk to the door');
     assert.equal(planner.arrival(to).at < H8 + 1800, true, 'not the 08:10');
+});
+
+test('a bus that can be caught at more than one stop is boarded at the one the rider gets to first, not the first along its route: the same arrival, less walking', () => {
+    // The 040 north from stop 1 (08:00) by stop 2 (08:02) to stop 3; the
+    // rider 390 m south of stop 2, 720 m north of stop 1 at 07:45, so can
+    // walk back to stop 1 in time. The tram ride of 7 Dec: 643 m back to
+    // Evangeliki Scholi for the tram passing Agia Paraskevi, 155 m away
+    const rail = { schema: 1, stations: {}, lines: {} };
+    const planner = createPlanner(joinNetwork(rail, busDay(buses, 3), 3));
+    const here = { lat: 37.9765, lng: 23.7 };
+    const from = planner.near(here, 15 * 60);
+    const to = planner.near({ lat: 37.9899, lng: 23.7 }, 300);
+    const stopAt = code => planner.stops.findIndex(stop => stop.id === `bus:${code}`);
+    assert.ok(walkSeconds(here, planner.stops[stopAt('1')]) < 15 * 60, 'stop 1 within reach');
+    const [way] = findWays(planner, from, to, H8 - 15 * 60);
+    assert.deepEqual(way.legs.map(leg => [leg.line, planner.stops[leg.board].id, leg.boards]), [['040', 'bus:2', H8 + 120]], 'the 08:00, at stop 2');
+    assert.ok(way.walk < walkSeconds(here, planner.stops[stopAt('1')]), 'walking less than to stop 1');
+    planner.search(from, H8 - 15 * 60, { egress: to });
+    assert.equal(way.at, planner.arrival(to).at, 'there as soon as it can be');
 });
 
 // trains.json (decision 41): Sunday the 8th as the fixture's board has it,

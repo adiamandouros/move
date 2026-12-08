@@ -154,8 +154,10 @@ test('metro trains alone stay as they were beside the tram', () => {
 test('the quickest way can take three changes: from Zappeio to Evangelistria, the metro beats two trams', () => {
     const answer = now => planJourney(network, 'zappeio', 'evangelistria', now);
     // 24 minutes sooner than T6 and T7, which still follow it
+    // (the M1 train caught at Monastiraki off the M3, which gets there before
+    // the M2 gets to Omonia: the same train, boarded at the station reached first)
     const [quickest, ...others] = answer(NOW);
-    assert.deepEqual(legs(quickest), ['T6 zappeio>syntagma-tram', 'M2 syntagma>omonia', 'M1 omonia>faliro', 'T7 gipedo-karaiskaki>evangelistria']);
+    assert.deepEqual(legs(quickest), ['T6 zappeio>syntagma-tram', 'M3 syntagma>monastiraki', 'M1 monastiraki>faliro', 'T7 gipedo-karaiskaki>evangelistria']);
     assert.deepEqual(others.map(plan => plan.legs.map(leg => leg.line).join()), ['T6,T7', 'T6,T7']);
     assert.equal(Math.round((others[0].arrives - quickest.arrives) / 60), 24);
     // At 23:30 the trams can't make it tonight; the metro still can

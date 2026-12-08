@@ -40,10 +40,13 @@ export async function pickDecision(page, url = '/trip', [fromName, toName] = ['F
 // for a rider followed from there by "My location" on the decision's T6 (T14)
 export const STAVROU_1 = { lat: 37.9535, lng: 23.7255 };
 
-// Menelaou 45 and 85, 350 m apart on the same street (test/fixtures/places.js),
-// for a rider followed by "My location" (decision 45)
+// Menelaou 45 (test/fixtures/places.js), for a rider followed by "My
+// location" (decision 45)
 export const MENELAOU_45 = { lat: 37.955, lng: 23.707 };
-export const MENELAOU_85 = { lat: 37.955, lng: 23.711 };
+// 500 m south of Menelaou 45: over 300 m from its walk to Kyanous Stavros
+// for any of the buses to Syggrou-Fix, and from those buses' roads; the
+// trip from there shares two of its stops
+export const OFF_THE_WAY = { lat: 37.9505, lng: 23.707 };
 
 // Where the Trip page's searches plan from, each new place once, with the
 // page's (fake) time it was first asked: [{ lat, lng, at }]

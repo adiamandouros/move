@@ -300,8 +300,11 @@ test('a way that can\'t be made from now, as its last bus has gone for the night
 });
 
 test('any bus from near the door: the stops with a bus the rider can catch first, by when it comes, the rest nearest first; at most 10 asked', () => {
-    const fix = point('syggrou-fix');
-    const [row] = shownRows(answered(menelaou, fix, at(12)));
+    // From Menelaou 45 to Tavros, any of 11 stops' buses (each bus at the
+    // stop reached first: from Menelaou to Syggrou-Fix, 7 stops' buses)
+    const from = { lat: 37.955, lng: 23.707 };
+    const fix = point('tavros');
+    const [row] = shownRows(answered(from, fix, at(12)));
     assert.ok(row.bundle && row.stops.length > LIVE_STOPS, `${row.stops.length} stops`);
     const doors = new Set(city.near(fix, 15 * MIN).filter((_, i) => i % 2 === 0));
     const busAt = ({ stop, walk, lines }, after) => {
@@ -315,7 +318,7 @@ test('any bus from near the door: the stops with a bus the rider can catch first
         [codeOf(city.stops[third.stop])]: { buses: [busAt(third, 2 * MIN)] },
         [codeOf(city.stops[second.stop])]: { buses: [busAt(second, -MIN)] },
     };
-    const way = liveWay(city, menelaou, fix, row, 0, at(12), stops);
+    const way = liveWay(city, from, fix, row, 0, at(12), stops);
     const order = way.stops.map(({ stop }) => stop.id);
     const ids = row.stops.map(({ stop }) => city.stops[stop].id);
     assert.deepEqual(order.slice(0, 2), [ids[2], ids[0]], 'the bus soonest first');
@@ -522,8 +525,8 @@ test('OASA has the quicker way\'s bus coming in time, and nothing as quick stayi
 test('not offered: a bus gone before the tram gets there, one as soon staying on, an older answer, or none to be had', () => {
     assert.equal(offered(quickerBus([MIN])).offer, null, 'gone');
     // Staying on, any of its buses will do: sooner than one of them by the timetable isn't enough
-    assert.ok(offered(quickerBus([22 * MIN])).offer);
-    assert.equal(offered(quickerBus([24 * MIN])).offer, null, 'no sooner than the first of the directions\' buses');
+    assert.ok(offered(quickerBus([28 * MIN])).offer);
+    assert.equal(offered(quickerBus([29 * MIN])).offer, null, 'no sooner than the first of the directions\' buses');
     assert.equal(offered(quickerBus([16 * MIN], { stale: true })).offer, null, 'older');
     assert.equal(offered(quickerBus([], { unavailable: true })).offer, null, 'none to be had');
     // A bus at the directions' own stops as soon: staying on is as quick
@@ -599,7 +602,9 @@ test('the switch: its bus\'s stop asked for the ride, offered when OASA has the 
     assert.equal(offer.walk?.minutes ?? 0, ONWARD.walkBefore ? Math.max(1, Math.round(ONWARD.walkBefore / 60)) : 0);
     assert.ok(switching(onwardBus(3 * MIN)).switchTo, 'as late as it saves 3\'');
     assert.equal(switching(onwardBus(4 * MIN)).switchTo, null, 'later: not worth it');
-    assert.equal(switching(onwardBus(-5 * MIN)).switchTo, null, 'gone before the tram gets there');
+    // Due a minute before the rider can be at its stop off the tram
+    const there = AHEAD.way.legs[0].arrives + ONWARD.walkBefore;
+    assert.equal(switching(onwardBus(there - MIN - ONWARD.boards)).switchTo, null, 'gone before the tram gets there');
     assert.equal(switching(onwardBus(0, { stale: true })).switchTo, null, 'an older answer');
     // The directions stay as they are; the decision's own quicker way isn't
     // offered on the tram, where the search ahead has taken over
