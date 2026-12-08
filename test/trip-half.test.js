@@ -494,6 +494,27 @@ for (const lang of ['en', 'el']) {
         assert.doesNotMatch(String(r.renderHalf(network, clear.kind, halfWays(clear, at(12).seconds), fix, { ...at(12), now: at(12).seconds, lifts: { stations: {}, unavailable: true } })), /lift-/);
     });
 
+    test(`${lang}: followed, the step-free notice is of the ways on screen: the first and those on from where the rider is, not the half hour's from the start`, () => {
+        // Syggrou-Fix's lifts, on the half hour's second way (the 040 then
+        // the M2), not its first (any bus)
+        const partial = { stations: { 'syggrou-fix': { status: 'partial', out: [] } }, unavailable: false };
+        const all = halfWays(depends, at(10).seconds);
+        const drawn = more => String(r.renderHalf(network, depends.kind, all, syntagma, { ...at(10), now: at(10).seconds, lifts: partial, ...more }));
+        assert.match(drawn({}), /lift-notice/, 'the half hour\'s others under it: said');
+        // On the way, none on from there (decision 83): the ways from the
+        // start aren't on screen, nor their stations in the notice (Piraeus
+        // on the tram ride of 7 Dec, at 00:15)
+        const none = drawn({ onward: [], following: { kind: 'wait', ride: 0, stop: 0 } });
+        assert.ok(!none.includes(s['trip.other-ways']));
+        assert.doesNotMatch(none, /lift-/);
+        assert.equal(r.stepFreeSummary(network, r.waysShown(all, { onward: [] }), partial), '', 'nor in words');
+        // One on from there by Syggrou-Fix: said
+        const via = drawn({ onward: [{ key: 'via', leg: 0, option: all[1].o, asks: [] }], following: { kind: 'wait', ride: 0, stop: 0 } });
+        assert.match(via, /lift-notice/);
+        assert.deepEqual(r.waysShown(all, { onward: [{ key: 'via', leg: 0, option: all[1].o, asks: [] }] }), [all[0].o, all[1].o]);
+        assert.deepEqual(r.waysShown(all, {}), all.map(way => way.o), 'not followed: the half hour\'s');
+    });
+
     test(`${lang}: the answer for leaving now says the half hour is being checked, while it is`, async () => {
         const { doorToDoor } = await browserModule('tools/trip/client/plan.js', lang);
         const trip = doorToDoor(network, menelaou, syntagma, { ...at(10), date: '2026-10-21' });

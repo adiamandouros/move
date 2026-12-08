@@ -807,6 +807,22 @@ function onwardOthers(rail, onward, clock, checking) {
     return html`${sorted.length > 0 && html`<h2 class="route-option-label">${t('trip.other-ways')}</h2>`}${sorted.map(other => onwardOther(rail, other, clock, other.key === checking))}`;
 }
 
+// The ways the half hour's answer shows (renderHalf): the first card's
+// (`live`'s, or the quicker way `taken`'s), then those under it: on from
+// where the rider is when followed (`onward`, decision 63), else the half
+// hour's others, less the one taken. The step-free notice is of these
+/**
+ * @param {ReturnType<typeof import('./half.js').halfWays>} ways
+ * @param {{ live?: { way: import('./buses.js').LiveWay } | null, taken?: import('./buses.js').HalfRow | null, onward?: import('./searcher.js').OnwardWay[] | null }} shown
+ * @returns {TripOption[]}
+ */
+export function waysShown(ways, { live = null, taken = null, onward = null }) {
+    const [first, ...rest] = ways;
+    const card = live?.way.option ?? (taken ? takenOption(taken, first.departure) : first.o);
+    const under = onward ? onward.map(other => other.option) : rest.filter(({ row }) => row !== taken).map(way => way.o);
+    return [card, ...under];
+}
+
 // The next half hour's answer, in place of the answer for leaving now: the
 // way it stands for first (the clear way, the directions that stay on, or
 // the first by the weights when it depends), then the others. `ways`: from
@@ -863,7 +879,7 @@ export function renderHalf(rail, kind, ways, to, { now, epoch = null, weekday, d
         ${expired && timetableEnded(timetableOpen)}
         ${lost && notice('warn', 'warning', t('trip.picked-lost'), 'mb-3')}
         ${gone && notice('warn', 'warning', t('trip.take-gone'), 'mb-3')}
-        ${stepFree(rail, [shown, ...others.map(way => way.o)], lifts, liftsOpen)}
+        ${stepFree(rail, waysShown(ways, { live, taken, onward }), lifts, liftsOpen)}
         ${lead ? html`<p class="trip-intro">${t('trip.lead')}</p>` : kind === 'depends' && html`<p class="trip-intro">${t('trip.half-depends-intro')}</p>`}
         ${switched
             ? halfCard(rail, { row: { ...first.row, bundle: false }, o: shown }, to, drawn, false, live, { label: switched === 'picked' ? 'picked' : 'quicker', back: true, following })
