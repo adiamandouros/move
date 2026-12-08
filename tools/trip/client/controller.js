@@ -24,15 +24,19 @@
 // the quicker way the live times offer, taken or kept (decision 36); on a
 // ride followed the switch to a way found ahead, counting down (T14); and
 // another way taken from the other ways, checked first when OASA had its
-// bus coming (decision 64).
+// bus coming (decision 64). As the rider boards a bus, where the buses of
+// its lines are is asked too, and the one they move with is their bus
+// (decision 91, bus-positions.js).
 
+import { distanceMeters } from '/js/core/geo.js';
 import { athensNow } from '/tools/subway/network.js';
 import { walkSeconds } from '/tools/subway/city.js';
 import { isIdle } from '/tools/buses/timing.js';
 import { measure, reportOf, targetsOf } from './measure.js';
-import { carry, GAP_MS, leftStart, offDue, placeOn, replanDue, REPLAN_MS, startOver, starting, stepOf, stillDue, waySteps } from './follow.js';
+import { ASK_EVERY_MS, ASKING_MS, busMovedWith, FASTER_THAN_WALKING, routesDue, seenWith, trailWith } from './bus-positions.js';
+import { boardBus, carry, GAP_MS, leftStart, offDue, placeOn, replanDue, REPLAN_MS, startOver, starting, stepOf, stillDue, waySteps } from './follow.js';
 import { halfWays, takenOption } from './half.js';
-import { CHECK_WAIT_MS, checkStop, dueStops, firstBusSaid, hasBus, liveStatus, ownBus, stillCaught, unanswered } from './live.js';
+import { CHECK_WAIT_MS, checkStop, dueStops, firstBusSaid, hasBus, liveStatus, ON_THE_ROAD, ownBus, stillCaught, unanswered } from './live.js';
 import { tickets } from './tickets.js';
 import { leadOf } from './rank.js';
 import { hasTrain, trainsDue, trainsUnanswered } from './trains.js';
@@ -123,8 +127,9 @@ export const SWITCH_SECONDS = 10;
  * someone is in the answer (the keyboard, or a pointer held on the switch),
  * so it isn't drawn again under them.
  * The live times: `stop`: a stop's answer from OASA, for the request with
- * `ticket` (null: none came); `trains`: how late the trains run (null: no
- * answer); `timed`, `others-timed`: the worker's timings; `retime`: the way
+ * `ticket` (null: none came); `bus-positions`: where the buses of the routes
+ * asked are, by route (null: none came), as the rider boards (decision 91);
+ * `trains`: how late the trains run (null: no answer); `timed`, `others-timed`: the worker's timings; `retime`: the way
  * shown to be timed again; `touch`: a tap or a key pressed; `visible`: the
  * page back in sight; `second`: the clock's second gone by (`counting`: the
  * switch is on the page with nobody holding it or on it with the keyboard,
@@ -156,6 +161,7 @@ export const SWITCH_SECONDS = 10;
  *   | { type: 'failed', updated: boolean }
  *   | { type: 'drawing', now: AthensTime, answer: DoorToDoor, speak: boolean, sayHalf: boolean }
  *   | { type: 'stop', code: string, ticket: number, answer: StopLive | null }
+ *   | { type: 'bus-positions', ticket: number, answer: Record<string, import('./bus-positions.js').RouteAnswer> | null, held: boolean }
  *   | { type: 'trains', answer: TrainsLive | null }
  *   | { type: 'timed' } & Extract<Answered, { live: unknown }>['live']
  *   | { type: 'others-timed' } & Extract<Answered, { others: unknown }>['others']
@@ -189,8 +195,9 @@ export const SWITCH_SECONDS = 10;
  * shown), the way shown to be timed again. The live times: `show-live`: say
  * above the answer that they're paused, unavailable or older (`status`,
  * live.js; null: nothing to say); `ask-stop`: ask OASA for a stop, the
- * request saying `opening`, its answer told with `ticket`; `ask-trains`:
- * ask how late the trains run. The rider's choices: `focus`: the keyboard
+ * request saying `opening`, its answer told with `ticket`;
+ * `ask-bus-positions`: ask where the buses of `routes` are, the answer told
+ * with `ticket` (decision 91); `ask-trains`: ask how late the trains run. The rider's choices: `focus`: the keyboard
  * goes on to `on`; `say`: tell a screen reader `what` happened;
  * `keep-picked`: keep the way picked with the trip (kept.js), or none;
  * `buzz`: the switch came up, so the phone buzzes where it can;
@@ -219,6 +226,7 @@ export const SWITCH_SECONDS = 10;
  *       offered: { offer: import('./buses.js').Offer, seconds: number | null } | null, speak: boolean, sayHalf: boolean }
  *   | { do: 'show-live', status: ReturnType<typeof liveStatus> }
  *   | { do: 'ask-stop', code: string, opening: Opening, ticket: number }
+ *   | { do: 'ask-bus-positions', routes: string[], ticket: number }
  *   | { do: 'focus', on: Focus }
  *   | { do: 'say', what: Said }
  *   | { do: 'keep-picked', key: string | null }
@@ -348,8 +356,28 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
     let own = null;
     let aheadAt = -Infinity;
     let hereAt = -Infinity;
+    // The bus the rider moves with (decision 91): asked for one bus ride at
+    // a time, as they board it, by its place in the way's rides (`leg`; null:
+    // none), since when (`since`), the routes asked with their lines, when
+    // last asked and whether it's being asked, and each bus's positions so
+    // far; the rides asked for already, each once; and the rider's fixes of
+    // the last few minutes, to compare with (bus-positions.js)
+    const boarding = { leg: /** @type {number | null} */ (null), since: 0, routes: /** @type {{ route: string, line: string }[]} */ ([]), asked: -Infinity, asking: false,
+        seen: /** @type {import('./bus-positions.js').Seen} */ (new Map()), done: /** @type {Set<number>} */ (new Set()) };
+    /** @type {Fix[]} */
+    let trail = [];
+    // Nothing asked of the bus being boarded any more, nor its answers still to come
+    const boardingOver = () => {
+        latest.drop('bus-positions');
+        Object.assign(boarding, { leg: null, routes: [], asking: false, seen: new Map() });
+    };
+    // Another way: every bus ride of it can be asked for again
+    const boardingAnew = () => {
+        boardingOver();
+        boarding.done.clear();
+    };
     // The ride and the searches for it, for a trip started over or planned again
-    const rideMoved = () => { own = null; aheadAt = -Infinity; hereAt = -Infinity; };
+    const rideMoved = () => { own = null; aheadAt = -Infinity; hereAt = -Infinity; boardingAnew(); };
     // Times measured by riders (decision 84): the rider's answer, whether
     // they've been asked on this page, and the metro or tram ride being
     // measured (measure.js), only once they've said yes
@@ -596,6 +624,67 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
         return { leg: 'ride' in step ? step.ride : 0, kind: step.kind, stop, at: frozen && atMs !== null ? athensNow(new Date(atMs)).seconds : moment.now.seconds, walk,
             ...boarded && { any: { route: boarded.route, from: boarded.from, to: boarded.to } } };
     };
+    // The bus ride of the way the rider is waiting for or on (decision 91):
+    // its place in the way's rides, whether they're still waiting, the stop
+    // they're at (its code; on a last bus that can be any of several, the
+    // one of its stops nearest them, or the one of the ride boarded) and the
+    // lines boarding there; null on any other step
+    /** @returns {{ leg: number, waiting: boolean, code: string, lines: string[] } | null} */
+    const busRide = () => {
+        if (!riding() || !ride.steps || !ride.way?.city) return null;
+        const step = stepOf(ride.steps, ride.state);
+        if (step.kind !== 'wait' && step.kind !== 'ride') return null;
+        const way = ride.way.rides[step.ride];
+        if (!way || !ON_THE_ROAD.has(way.mode)) return null;
+        let { id } = way.board;
+        let { lines } = way;
+        const fix = ride.state.fix;
+        if (step.any?.length && fix) {
+            /** @param {import('./follow.js').Point} p */
+            const away = p => distanceMeters(fix.lat, fix.lng, p.lat, p.lng);
+            const nearest = step.any.reduce((best, r) => away(r.points[0]) < away(best.points[0]) ? r : best);
+            id = step.kind === 'ride' ? boardedAny()?.board ?? id : nearest.board;
+            lines = step.any.filter(r => r.board === id).map(r => r.line);
+        }
+        return id.startsWith('bus:') ? { leg: step.ride, waiting: step.kind === 'wait', code: id.slice('bus:'.length), lines } : null;
+    };
+    // Where the buses are, asked as the rider boards a bus ride (decision
+    // 91): waiting at its stop with a bus of its lines due there within 2
+    // minutes or the phone moving faster than walking, or on it by distance;
+    // the routes of its lines due soonest there, every 30 s, for 5 minutes at
+    // most, each ride once. Over once their bus is known, the time is up or
+    // they're not boarding that ride any more. Nothing while paused or out of sight
+    /** @param {Moment} moment @returns {TripJob[]} */
+    const askBus = moment => {
+        const at = busRide();
+        if (boarding.leg !== null && (at?.leg !== boarding.leg || moment.ms - boarding.since >= ASKING_MS)) boardingOver();
+        if (boarding.leg === null) {
+            if (!at || boarding.done.has(at.leg) || ride.state.known === at.leg) return [];
+            const { routes, soon } = routesDue(times.answers.get(at.code), at.lines, moment.now.seconds);
+            const fast = (ride.state.fix?.speed ?? 0) >= FASTER_THAN_WALKING;
+            if (!routes.length || (at.waiting && !soon && !fast)) return [];
+            boarding.done.add(at.leg);
+            Object.assign(boarding, { leg: at.leg, since: moment.ms, routes, asked: -Infinity, asking: false, seen: new Map() });
+        }
+        if (boarding.asking || times.paused || moment.hidden || moment.ms - boarding.asked < ASK_EVERY_MS) return [];
+        Object.assign(boarding, { asking: true, asked: moment.ms });
+        return [{ do: 'ask-bus-positions', routes: boarding.routes.map(r => r.route), ticket: latest.take('bus-positions') }];
+    };
+    // The bus the rider moves with found (decision 91): their own bus is that
+    // vehicle, and they're on its line's ride (on a last bus that can be any
+    // of several, from the stop nearest where it was first beside them),
+    // kept, the way timed as it and drawn again
+    /** @param {{ route: string, vehicle: string, from: import('./follow.js').Point }} bus @param {boolean} held @param {Moment} moment @returns {TripJob[]} */
+    const busKnown = ({ route, vehicle, from: beside }, held, moment) => {
+        const { leg } = boarding;
+        const line = boarding.routes.find(r => r.route === route)?.line;
+        boardingOver();
+        const fix = ride.state.fix;
+        if (leg === null || !line || !ride.steps || !fix) return [];
+        own = { leg, vehicle };
+        ride.state = boardBus(ride.steps, ride.state, { leg, line, from: beside }, fix, moment.ms);
+        return [...keepFollowed(), ...retime(times.wanted, false, moment), ...ride.state.moved ? redraw(held, moment) : []];
+    };
     // The ride followed, kept with the trip for the page opened again
     // (decision 58): where and for when the way was searched, its steps and
     // where the rider is on them; and the way switched to on a ride, itself,
@@ -643,6 +732,7 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
         // The same way: on one of a last bus's several, the way timed as it
         // (decision 67), or the same rides with the buses its last can be
         const same = ride.carrying || ride.state.any !== null || Boolean(o && ride.way && ridesOf(o) === ridesOf(ride.way));
+        if (!same) boardingAnew();
         const state = restore && steps ? key === restore.key ? restore.state : carry(restore.steps, restore.state, steps)
             : same && ride.steps && steps ? carry(ride.steps, ride.state, steps) : startOver(ride.state);
         if (final) ride.restore = null;
@@ -693,6 +783,7 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
     /** @param {Fix} fix @param {boolean} held @param {Moment} moment @returns {TripJob[]} */
     const placeFix = (fix, held, moment) => {
         if (!ride.steps) return [];
+        trail = trailWith(trail, fix);
         if (!ride.left) {
             if (!from || !leftStart(fix, from)) return [];
             ride.left = true;
@@ -712,7 +803,7 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
             own = vehicle ? { leg: step.ride, vehicle } : null;
         }
         /** @type {TripJob[]} */
-        const jobs = [...measureFix(fix), ...ride.state.moved ? keepFollowed() : [], ...sayRide(moment)];
+        const jobs = [...measureFix(fix), ...ride.state.moved ? keepFollowed() : [], ...sayRide(moment), ...askBus(moment)];
         if (times.paused && ride.state.anchor?.at === nowMs) jobs.push(...touch(moment));
         if (offDue(ride.state, nowMs)) return [...jobs, ...replanIfOff(moment)];
         // The other ways shown searched again (decision 63): at a stop of the
@@ -1093,6 +1184,17 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
             if (chosen.checking?.stop === code) chosen.checking.answered = true;
             return [showLive(), ...timeAgain(moment)];
         },
+        // Where the buses of the routes asked are, as the rider boards
+        // (decision 91): added to those seen, and the bus they move with, once
+        // there is one, is theirs
+        'bus-positions': (event, moment) => {
+            if (!latest.counts('bus-positions', event.ticket)) return [];
+            boarding.asking = false;
+            if (boarding.leg === null || !event.answer) return [];
+            boarding.seen = seenWith(boarding.seen, event.answer);
+            const bus = busMovedWith(boarding.seen, trail);
+            return bus ? busKnown(bus, event.held, moment) : [];
+        },
         trains: (event, moment) => {
             Object.assign(times, { trains: event.answer ?? trainsUnanswered(times.trains), trainsAsked: moment.ms, askingTrains: false });
             return [showLive(), ...timeAgain(moment)];
@@ -1116,7 +1218,7 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
         touch: (_, moment) => touch(moment),
         // Timers wait while the phone is locked: the times catch up at once,
         // and the trip is planned again if the rider has moved or is off the way
-        visible: (event, moment) => [...replanIfMoved(event.position, event.held, moment), ...replanIfOff(moment), ...touch(moment), ...askDue(moment)],
+        visible: (event, moment) => [...replanIfMoved(event.position, event.held, moment), ...replanIfOff(moment), ...touch(moment), ...askDue(moment), ...askBus(moment)],
         // Whether the rider has moved far enough for the trip to be planned
         // again (positions come only when the phone has a new one), or has
         // been off the way long enough; From's status line; the live times
@@ -1124,7 +1226,7 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
         // has touched the page for a while (a ride followed: standing still
         // as long, decision 50)
         second: (event, moment) => {
-            const jobs = [...countDown(event.counting, moment), ...replanIfMoved(event.position, event.held, moment), ...replanIfOff(moment), ...sayRide(moment)];
+            const jobs = [...countDown(event.counting, moment), ...replanIfMoved(event.position, event.held, moment), ...replanIfOff(moment), ...sayRide(moment), ...askBus(moment)];
             if ((!times.way && !times.others.ways.length) || times.paused || moment.hidden) return jobs;
             const idle = riding() ? stillDue(ride.state, times.touched, moment.ms) : isIdle(times.touched, moment.ms);
             if (!idle) return [...jobs, ...askDue(moment)];

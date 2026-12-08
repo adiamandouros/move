@@ -192,8 +192,12 @@ export function createArrivals({ client, routesFile, passes = null, now = Date.n
     // Whether asking for this stop now costs no new request to OASA
     /** @param {string} stop */
     const isCached = stop => inflight.has(stop) || now() - (cache.get(stop)?.at ?? -Infinity) < freshFor();
+    // Whether OASA has named this route at a stop: the only routes whose bus
+    // positions are asked for (decision 91)
+    /** @param {string} route */
+    const knowsRoute = route => Object.hasOwn(routes, route);
 
-    return { stopArrivals, isCached };
+    return { stopArrivals, isCached, knowsRoute };
 }
 
 // One of OASA's codes as a string, whether it came as a number or not
