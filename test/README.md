@@ -41,7 +41,7 @@ Shared pieces:
 |---|---|---|
 | Every commit (`.githooks/pre-commit`) | lint, type checks, Node tests | a few seconds |
 | Every push (`.githooks/pre-push`) | browser tests on one phone, without the checks of every page (`@every-page`) | about half a minute |
-| Every pull request and push to `main` (`checks.yml`) | all of the above in two time zones (Node 20 in UTC, 22 at UTC+14), the coverage floor, and every browser test on phone, desktop and iPhone, each device a job of its own, side by side | a few minutes: the slowest device |
+| Every pull request and push to `main` (`checks.yml`) | all of the above in two time zones (Node 20 in UTC, 22 at UTC+14), the coverage floor, and every browser test on phone, desktop and iPhone, each device a job of its own, side by side, its browser's install and its tests stopped after 20 minutes each | a few minutes: the slowest device |
 | Every night (`nightly.yml`) | the same on `main`, every browser test twice more, and the live site | about half an hour |
 
 `npm install` points git at `.githooks/` (the `prepare` script). To skip a
