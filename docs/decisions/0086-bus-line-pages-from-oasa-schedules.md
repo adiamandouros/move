@@ -119,11 +119,18 @@ to about 850 (about 15 minutes).
 - OASA's day types aren't always a weekday, Saturday and Sunday (seen in the
   first fetch, 3 December 2026): the 051 has Monday to Thursday, Friday,
   Saturday and Sunday, the 142 one for Monday to Saturday, some lines one
-  for all days. Each is read by the days its name says, and a kind of day
-  takes the one that runs on its day (a Wednesday, a Saturday, a Sunday),
-  the closest to it first: a line's own Sunday before all days. A Friday of
-  its own isn't shown: on a Friday the page has Monday to Thursday's buses.
-  Showing it, a fourth kind of day, would change this decision.
+  for all days. Each is read by the days its name says. On a day, OASA runs
+  every day type that runs on it, added up (its schedule of 10 December
+  2026 had the 750's Monday to Thursday and Monday to Friday trips both),
+  and of two for the very same days only the newer (the 724's). A street
+  market's day is often a day type of its own: the line's own code runs
+  part of that day and a code on the market's detour the rest (the 811's
+  Wednesday, the 750's Friday). Each kind of day is one day: Saturday,
+  Sunday, and the weekday whose buses most weekdays share. A weekday with
+  other buses isn't shown: on the 051's Friday, the 811's Wednesday or the
+  831's Monday the page has the line's other weekdays' buses (8 lines in
+  the fetch of 10 December 2026, each named in the build's warnings).
+  Showing them, more kinds of day, would change this decision.
 
 ## Look again when
 
