@@ -634,9 +634,10 @@ requests a night, one a second, with the same retries and saving as it goes),
 plus today's day type once a day. It asks directly, as the relays don't pass
 these calls. `build-schedules.js` makes `data/build/bus-schedules.json` from
 them: each line's trips by direction (bus-lines.json's) and kind of day
-(weekday, Saturday, Sunday: each takes the day type that runs on a Wednesday,
-a Saturday or a Sunday by the days its name says, "ΔΕΥΤΕΡΑ - ΠΕΜΠΤΗ" or
-"ΟΛΕΣ"), and the August feed's for a line OASA has none for yet. A
+(weekday, Saturday, Sunday: each one day of the week, the weekday the one
+whose buses most weekdays share, its buses those of every day type that
+runs on it by the days its name says, "ΔΕΥΤΕΡΑ - ΠΕΜΠΤΗ" or "ΟΛΕΣ", added
+up), and the August feed's for a line OASA has none for yet. A
 direction's trips include its line's other codes' (short workings), and each
 takes one of the direction's ways: a route with its stops and the share of
 the ride to each (from the feed's trips on it and the rides measured, so a

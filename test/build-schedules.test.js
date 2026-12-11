@@ -212,50 +212,98 @@ test('the hours a route\'s name says it runs, but not a route for some days of t
     assert.equal(routeHours('ΣΥΝΤΑΓΜΑ - ΑΕΡΟΛ. ΑΘΗΝΩΝ [EXPRESS]'), null);
 });
 
-test('each kind of day takes the day type closest to it that runs on its day; the rest are said', async () => {
-    const net = await network();
-    /** @param {Record<string, { days: { code: string, el: string, en: string }[], trips: Record<string, [number, number][][]> }>} codes */
-    const build = codes => buildBusSchedules(net, {
-        fetched: AT, today: null,
-        codes: Object.fromEntries(Object.entries(codes).map(([code, line]) => [code, { at: AT, ...line }])),
-    }, null, '20261203');
-    // Its trips there, as [start, ride]
-    const the040 = ({ data }) => {
-        const [there] = data.lines.find(l => l.line === '040').directions;
-        return Object.fromEntries(['weekday', 'saturday', 'sunday'].map(kind => [kind, there[kind].map(([start, ride]) => [start, ride])]));
-    };
+// As OASA named them in the fetch of 10 December 2026: the 811's market day
+// (its own Wednesday, and Monday, Tuesday, Thursday and Friday), the 831's
+// (Monday, and Tuesday to Friday), and the trolleys' weekday that the 724 has
+// beside its own
+const NOT_WEDNESDAY = day('61', 'ΧΕΙΜΕΡΙΝΟ ΔΕ, ΤΡ, ΠΕ, ΠΑ', 'WINTER MONDAY,TUESDAY,THURSDAY,FRIDAY');
+const WEDNESDAY = day('63', 'ΧΕΙΜΕΡΙΝΟ ΤΕΤΑΡΤΗ', 'WINTER WEDNESDAY');
+const MONDAY = day('65', 'ΧΕΙΜΕΡΙΝΟ ΔΕΥΤΕΡΑ', 'WINTER MONDAY');
+const TUE_FRI = day('67', 'ΧΕΙΜΕΡΙΝΟ ΤΡ, ΤΕ, ΠΕ, ΠΑ', 'WINTER TUESDAY,WEDNESDAY,THURSDAY,FRIDAY');
+const TROLLEY_WEEKDAY = day('70', 'ΧΕΙΜΕΡΙΝΟ ΚΑΘΗΜΕΡΙΝH', 'WINTER DAILY');
+const NEWER_WEEKDAY = day('157', 'ΧΕΙΜΕΡΙΝΟ ΚΑΘΗΜΕΡΙΝΗ', 'WINTER DAILY');
 
-    // The 051's: Monday to Thursday the weekday, its Friday left out (the
-    // weekday's buses then); the 142's: Monday to Saturday both the weekday
-    // and Saturday, so no buses on Sunday (it was Sunday's by "EXCEPT SUNDAY")
-    const the051 = build({ 938: { days: [MON_THU, FRIDAY, SATURDAY, SUNDAY], trips: {
-        113: [[[300, 340]], []], 58: [[[310, 350]], []], 59: [[[320, 360]], []], 60: [[[330, 370]], []],
+/** @param {Record<string, { days: { code: string, el: string, en: string }[], trips: Record<string, [number, number, string?][][]> }>} codes */
+const buildWith = async codes => buildBusSchedules(await network(), {
+    fetched: AT, today: null,
+    codes: Object.fromEntries(Object.entries(codes).map(([code, line]) => [code, { at: AT, ...line }])),
+}, null, '20261203');
+// A line's trips in a direction, as [start, ride], by kind of day
+const tripsOf = ({ data }, line, direction = 0) => {
+    const trips = data.lines.find(l => l.line === line).directions[direction];
+    return Object.fromEntries(['weekday', 'saturday', 'sunday'].map(kind => [kind, trips[kind].map(([start, ride]) => [start, ride])]));
+};
+
+test('a day\'s buses are those of every day type running on it, added up', async () => {
+    // The 750's, as OASA ran them on 10 December 2026: Monday to Thursday's
+    // and Monday to Friday's three more trips (it showed those three alone);
+    // a trip in both once, with OASA's note
+    const note = 'ΤΟ ΔΡΟΜΟΛΟΓΙΟ ΕΚΤΕΛΕΙΤΑΙ ΑΠΟ ΣΤΑΣΗ 6.';
+    const the750 = await buildWith({ 938: { days: [WEEKDAY, MON_THU, FRIDAY, SATURDAY, SUNDAY], trips: {
+        54: [[[965, 1025, note], [1070, 1130]], [[1005, 1060]]],
+        113: [[[400, 440], [600, 640], [965, 1025]], [[410, 450]]],
+        58: [[[985, 1045]], []], 59: [[[420, 460]], []], 60: [[[480, 520]], []],
     } } });
-    assert.deepEqual(the040(the051), { weekday: [[300, 40]], saturday: [[320, 40]], sunday: [[330, 40]] });
-    const the142 = build({ 938: { days: [MON_SAT], trips: { 64: [[[300, 340]], []] } } });
-    assert.deepEqual(the040(the142), { weekday: [[300, 40]], saturday: [[300, 40]], sunday: [] });
+    assert.deepEqual(tripsOf(the750, '040'), { weekday: [[400, 40], [600, 40], [965, 60], [1070, 60]], saturday: [[420, 40]], sunday: [[480, 40]] });
+    assert.deepEqual(tripsOf(the750, '040', 1).weekday, [[410, 40], [1005, 55]]);
+    const there = the750.data.lines[0].directions[0];
+    assert.equal(there.ways[there.weekday.find(([start]) => start === 965)[2]].note, note);
 
-    // All days, for the days with none of their own
-    const all = build({ 938: { days: [ALL, SUNDAY], trips: { 61: [[[300, 340]], []], 60: [[[330, 370]], []] } } });
-    assert.deepEqual(the040(all), { weekday: [[300, 40]], saturday: [[300, 40]], sunday: [[330, 40]] });
+    // The 142's: Monday to Saturday both the weekday and Saturday, so no
+    // buses on Sunday (it was Sunday's by "EXCEPT SUNDAY")
+    assert.deepEqual(tripsOf(await buildWith({ 938: { days: [MON_SAT], trips: { 64: [[[300, 340]], []] } } }), '040'),
+        { weekday: [[300, 40]], saturday: [[300, 40]], sunday: [] });
+    // All days, and Sunday's own on Sundays too
+    assert.deepEqual(tripsOf(await buildWith({ 938: { days: [ALL, SUNDAY], trips: { 61: [[[300, 340]], []], 60: [[[330, 370]], []] } } }), '040'),
+        { weekday: [[300, 40]], saturday: [[300, 40]], sunday: [[300, 40], [330, 40]] });
+});
 
-    // Of two the same, the one with more trips; a day type of no days we can
-    // tell, and one no kind takes, are said
-    const { data, warnings } = build({ 938: { days: [day('70', 'ΚΑΘΗΜΕΡΙΝΗ', 'DAILY'), WEEKDAY, FRIDAY, day('72', 'ΑΡΓΙΕΣ')], trips: {
-        70: [[[300, 340]], []],
-        54: [[[300, 340], [330, 370]], [[400, 440]]],
-        58: [[[310, 350]], []],
-        72: [[[500, 540]], []],
+test('the weekday is the one whose buses most weekdays share; the other weekdays are said', async () => {
+    // The 811's: its own code runs all day but on Wednesdays, the market's,
+    // when it runs from 16:15 and the detour (here the Α10's short working,
+    // 1446) runs the morning; it showed Wednesday's all week
+    const the811 = await buildWith({
+        1020: { days: [NOT_WEDNESDAY, WEDNESDAY, SATURDAY], trips: { 61: [[], [[330, 360], [975, 1005]]], 63: [[], [[975, 1005]]], 59: [[], [[420, 450]]] } },
+        1446: { days: [WEDNESDAY], trips: { 63: [[], [[330, 335]]] } },
+    });
+    assert.deepEqual(tripsOf(the811, 'Α10', 1), { weekday: [[330, 30], [975, 30]], saturday: [[420, 30]], sunday: [] });
+    assert.ok(the811.warnings.includes('Weekdays with other buses than their line\'s weekdays, not shown: Α10 Wednesday'), the811.warnings.join('\n'));
+
+    // The 831's: Monday's own, the weekday Tuesday to Friday's
+    const the831 = await buildWith({ 938: { days: [MONDAY, TUE_FRI], trips: { 65: [[[1045, 1085]], []], 67: [[[300, 340], [1045, 1085]], []] } } });
+    assert.deepEqual(tripsOf(the831, '040').weekday, [[300, 40], [1045, 40]]);
+    assert.ok(the831.warnings.includes('Weekdays with other buses than their line\'s weekdays, not shown: 040 Monday'));
+
+    // The 051's Friday, and of as many weekdays alike, Wednesday's
+    const the051 = await buildWith({ 938: { days: [MON_THU, FRIDAY], trips: { 113: [[[300, 340]], []], 58: [[[310, 350]], []] } } });
+    assert.deepEqual(tripsOf(the051, '040').weekday, [[300, 40]]);
+    assert.ok(the051.warnings.includes('Weekdays with other buses than their line\'s weekdays, not shown: 040 Friday'));
+    const halves = await buildWith({ 938: { days: [day('80', 'ΔΕΥΤΕΡΑ - ΤΡΙΤΗ'), day('81', 'ΤΕΤΑΡΤΗ - ΠΕΜΠΤΗ'), FRIDAY], trips: {
+        80: [[[300, 340]], []], 81: [[[310, 350]], []], 58: [[[320, 360]], []],
     } } });
-    assert.deepEqual(data.lines.map(l => l.line), ['040']);
-    // (before 06:00: the night route's)
-    assert.deepEqual(data.lines[0].directions[0].weekday, [[300, 40, 1], [330, 40, 1]]);
-    assert.deepEqual(warnings, [
-        '1 lines timed by OASA\'s schedules, 0 by the August feed',
-        '2 lines with no times, left out: 830, Α10',
-        'OASA\'s day types not understood: ΑΡΓΙΕΣ',
-        'OASA\'s day types left out: ΚΑΘΗΜΕΡΙΝΗ, ΧΕΙΜΕΡΙΝΟ ΠΑΡΑΣΚΕΥΗ',
-    ]);
+    assert.deepEqual(tripsOf(halves, '040').weekday, [[310, 40]]);
+    assert.ok(halves.warnings.includes('Weekdays with other buses than their line\'s weekdays, not shown: 040 Monday/Tuesday/Friday'));
+});
+
+test('of two day types for the same days only the newer runs; one whose days can\'t be told is said', async () => {
+    // The 724's: the trolleys' weekday (70) beside its own (157), which OASA
+    // ran on 10 December 2026; the higher code either way round
+    for (const days of [[TROLLEY_WEEKDAY, NEWER_WEEKDAY], [NEWER_WEEKDAY, TROLLEY_WEEKDAY]]) {
+        const { data, warnings } = await buildWith({ 938: { days: [...days, day('72', 'ΑΡΓΙΕΣ')], trips: {
+            70: [[[300, 340], [330, 370]], []],
+            157: [[[310, 350]], [[400, 440]]],
+            72: [[[500, 540]], []],
+        } } });
+        assert.deepEqual(data.lines.map(l => l.line), ['040']);
+        // (before 06:00: the night route's)
+        assert.deepEqual(data.lines[0].directions[0].weekday, [[310, 40, 1]]);
+        assert.deepEqual(warnings, [
+            '1 lines timed by OASA\'s schedules, 0 by the August feed',
+            '2 lines with no times, left out: 830, Α10',
+            'OASA\'s day types not understood, left out: ΑΡΓΙΕΣ (040)',
+            'OASA\'s day types for the same days as a newer one, left out: ΧΕΙΜΕΡΙΝΟ ΚΑΘΗΜΕΡΙΝH (040)',
+        ]);
+    }
 });
 
 test('today\'s kind of day is OASA\'s, said this morning by the 040\'s day types', async () => {
