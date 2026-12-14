@@ -28,11 +28,34 @@ export function secondsTo(list, stop) {
 // The fastest way with the fewest rides in the last search
 /** @param {Planner} planner @param {number[]} access @param {number[]} egress @returns {Way | null} */
 export function fastest(planner, access, egress) {
+    const first = fastestWith(planner, egress);
+    return first && withWalk(planner, first.stop, first.rides, first.at, access, egress);
+}
+
+// When the fastest way gets to the door, by which of its stops, with how few rides
+/** @param {Planner} planner @param {number[]} egress */
+function fastestWith(planner, egress) {
     const { at } = planner.arrival(egress);
     if (at === null) return null;
     let rides = 1;
     while ((planner.arrival(egress, rides).at ?? Infinity) > at) rides++;
-    return withWalk(planner, planner.arrival(egress, rides).stop, rides, at, access, egress);
+    return { at, rides, stop: planner.arrival(egress, rides).stop };
+}
+
+// The fastest way of the last search, then each as fast with more rides
+// that ties it (a search with `ties`, decision 93): the T6 alone, then the
+// M2 and the T6 on the same tram
+/** @param {Planner} planner @param {number[]} access @param {number[]} egress @returns {Way[]} */
+function fastestAndTies(planner, access, egress) {
+    const first = fastestWith(planner, egress);
+    if (!first) return [];
+    /** @type {Way[]} */
+    const ways = [withWalk(planner, first.stop, first.rides, first.at, access, egress)];
+    for (let rides = first.rides + 1; rides < MAX_RIDES; rides++) {
+        const { at, stop } = planner.arrival(egress, rides);
+        if (at !== null) ways.push(withWalk(planner, stop, rides, at, access, egress));
+    }
+    return ways;
 }
 
 /**
@@ -82,6 +105,9 @@ export function findWays(planner, access, egress, now, { budget = BUDGET, slack 
     const pending = [];
     /** @param {Way} way @param {string[]} lines @param {number[]} places */
     const add = (way, lines, places) => pending.push({ way, lines, places });
+    // The fastest way without `lines` and boarding at none of `places`
+    // after the first ride, and each that ties it, kept with what it was
+    // asked without; the first of them
     /** @param {string[]} lines @param {number[]} places */
     const ask = (lines, places) => {
         const signature = `${[...lines].sort().join()}|${[...places].sort((a, b) => a - b).join()}`;
@@ -89,13 +115,14 @@ export function findWays(planner, access, egress, now, { budget = BUDGET, slack 
         asked.add(signature);
         const banBoard = new Uint8Array(planner.stops.length);
         for (const stop of places) banBoard[stop] = 1;
-        planner.search(access, now, { ban: new Set(lines), banBoard, walkLimit, egress });
-        return fastest(planner, access, egress);
+        planner.search(access, now, { ban: new Set(lines), banBoard, walkLimit, egress, ties: true });
+        const ways = fastestAndTies(planner, access, egress);
+        for (const way of ways) add(way, lines, places);
+        return ways[0] ?? null;
     };
 
     const first = ask([], []);
     if (!first) return [];
-    add(first, [], []);
     for (let rides = 1; rides < MAX_RIDES; rides++) {
         const { at, stop } = planner.arrival(egress, rides);
         if (at !== null) add(withWalk(planner, stop, rides, at, access, egress), [], []);
@@ -112,15 +139,10 @@ export function findWays(planner, access, egress, now, { budget = BUDGET, slack 
         const { way, lines, places } = /** @type {Pending} */ (pending.shift());
         keep(way);
         if (way.at > first.at + slack) continue;
-        for (const line of new Set(way.legs.map(leg => leg.line))) {
-            const next = ask([...lines, line], places);
-            if (next) add(next, [...lines, line], places);
-        }
+        for (const line of new Set(way.legs.map(leg => leg.line))) ask([...lines, line], places);
         for (const leg of way.legs.slice(1)) {
             const around = planner.near(planner.stops[leg.board], SAME_PLACE_SECONDS);
-            const more = [...places, leg.board, ...around.filter((_, i) => i % 2 === 0)];
-            const next = ask(lines, [...new Set(more)]);
-            if (next) add(next, lines, [...new Set(more)]);
+            ask(lines, [...new Set([...places, leg.board, ...around.filter((_, i) => i % 2 === 0)])]);
         }
     }
     for (const { way } of pending) keep(way);

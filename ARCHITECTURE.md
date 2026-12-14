@@ -343,7 +343,9 @@ pages use.
   [decision 47](docs/decisions/0047-trip-suburban-cards.md)) into one network, with walks of up to 10 minutes between stops from the
   straight line (× 1.4, measured against a street router); `ways.js` finds the
   ways a rider could choose from, beyond the search's best with each number
-  of rides; `weights.js` puts them in order by what they cost a rider (agreed
+  of rides, and each that ties it with more rides (the search's `ties`, so
+  the M2 to the same tram as the T6 alone is found:
+  [decision 93](docs/decisions/0093-the-ways-offered.md)); `weights.js` puts them in order by what they cost a rider (agreed
   on 3 November 2026: walking counts 1.5, 3 minutes a change); `answer.js`
   tries every departure of the next half hour, one every 2 minutes, for what
   kind of answer a trip has: one clear way, a decision on the way, or it
