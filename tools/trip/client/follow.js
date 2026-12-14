@@ -1,4 +1,5 @@
 import { distanceMeters } from '/js/core/geo.js';
+import { FASTER_THAN_WALKING } from './bus-positions.js';
 
 // My location follows the rider (DESIGN.md, "Start from here"). Until Plan 7
 // is in: the trip is planned again from where they are once they're
@@ -38,9 +39,30 @@ export const LEFT_METRES = 20;
 // the page untouched as long: timing.js IDLE_MS)
 export const STILL_METRES = 50;
 export const STILL_MS = 10 * 60_000;
+// By speed and direction (decision 92, from the tram rides of 7 Dec 2026).
+// A fix rougher than this never ends a walk: one good to 200 m, underground,
+// ended the walk to the tram at Syntagma while the rider was still on the M3
+export const EXACT_METRES = 50;
+// Off a bus, a trolley or a tram only once at one of its stops, within this,
+// since last moving faster than walking (FASTER_THAN_WALKING, decision 91's
+// 3 m/s): the tram stood within 33 m of its stops, and at lights 83 to 454 m
+// from any, 71 s at most
+export const AT_STOP_METRES = 50;
 
 /** @typedef {{ lat: number, lng: number }} Point */
 /** @typedef {{ lat: number, lng: number, at: number, accuracy?: number | null, speed?: number | null }} Fix speed: m/s, as the phone says (null or none: it doesn't) */
+
+/**
+ * Whether the phone says the rider moves faster than walking; null when it
+ * doesn't say how fast
+ * @param {Fix} fix @returns {boolean | null}
+ */
+export const fast = fix => typeof fix.speed === 'number' && Number.isFinite(fix.speed) && fix.speed >= 0 ? fix.speed >= FASTER_THAN_WALKING : null;
+/**
+ * Exact enough to end a walk: good to EXACT_METRES, or no accuracy given
+ * @param {Fix} fix
+ */
+const exact = fix => fix.accuracy == null || fix.accuracy <= EXACT_METRES;
 
 /**
  * `metres`, or `fix`'s accuracy when that's more
@@ -63,7 +85,8 @@ export const within = (metres, fix) => Math.max(metres, fix.accuracy ?? 0);
 /** @typedef {{ board: string, line: string, points: Point[], past: Point[], route: number, from: number, to: number }} AnyRide one of the rides a last bus can be: the line `line` from the stop `board` (its id); `route`, `from`, `to`: the worker's, to time the way as it (buses.js AnyRide) */
 /**
  * Where the rider is on the way: which step (an index into the steps), at
- * which of a ride's points (`stop`), since when (`at`, ms; null before any
+ * which of a ride's points (`stop`; waiting, the stop they wait at, 0 being
+ * the way's own, decision 92), since when (`at`, ms; null before any
  * fix placed them), since when they've been off the way (`offSince`, ms,
  * null while on it), the last fix that counted, the last place they moved
  * STILL_METRES from, and when (`anchor`), whether the last fix moved them on
@@ -72,9 +95,11 @@ export const within = (metres, fix) => Math.max(metres, fix.accuracy ?? 0);
  * the step's `any`; null before, or on the way's own); and the ride whose
  * bus is known by its position (`known`, its place in the way's rides,
  * decision 91; none before), so distance no longer moves them off it to
- * another of a last bus's rides
+ * another of a last bus's rides; on a bus, a trolley or a tram, whether
+ * they've been at one of its stops since they last moved faster than walking
+ * (`atStop`, decision 92: only then can they have got off)
  * @typedef {{ step: number, stop: number, at: number | null, offSince: number | null, fix: Fix | null, anchor: { lat: number, lng: number, at: number } | null, moved: boolean, off: boolean, any: number | null,
- *   known?: number }} State
+ *   known?: number, atStop?: boolean }} State
  */
 
 /**
@@ -248,6 +273,41 @@ const nearest = (fix, points) => points.reduce((best, p, i) => metres(fix, p) < 
 /** @param {Fix} fix @param {Point} p */
 const near = (fix, p) => metres(fix, p) <= within(NEAR_METRES, fix);
 
+// How far `fix` is from a ride along `points` from its `from`th stop on
+/** @param {Point[]} points @param {number} from @param {Point} fix */
+function lineFrom(points, from, fix) {
+    const rest = points.slice(from);
+    return Math.min(...rest.map((p, i) => i ? segmentMeters(fix, rest[i - 1], p) : metres(fix, p)));
+}
+// Ahead of the ride's `from`th stop: nearer one of its later stops, or
+// nearer the next than that stop is
+/** @param {Point[]} points @param {number} from @param {Point} fix */
+const ahead = (points, from, fix) => from + 1 < points.length
+    && (nearest(fix, points.slice(from)) > 0 || metres(fix, points[from + 1]) < metres(points[from], points[from + 1]));
+/**
+ * The stop of a bus, trolley or tram ride (`points`) a fix boards it at,
+ * waited for at its `from`th stop: moving faster than walking, ahead of that
+ * stop along the ride and within `limit` of it; null when it doesn't. When
+ * the phone doesn't say how fast, by distance: past the stop and not
+ * standing at another (decision 92)
+ * @param {Point[]} points @param {number} from @param {Fix} fix @param {number} limit
+ * @returns {number | null}
+ */
+function boardsAt(points, from, fix, limit) {
+    if (lineFrom(points, from, fix) > limit || !ahead(points, from, fix)) return null;
+    const stop = from + nearest(fix, points.slice(from));
+    const moving = fast(fix);
+    if (moving === false || (moving === null && (stop === from || near(fix, points[stop])))) return null;
+    return stop;
+}
+/**
+ * The stop of a ride (`points`, not its last) the rider stands at by `fix`:
+ * exact, not moving faster than walking, within NEAR_METRES of it; -1 when
+ * none is (decision 92)
+ * @param {Point[]} points @param {Fix} fix
+ */
+const standsAt = (points, fix) => exact(fix) && !fast(fix) ? points.slice(0, -1).findIndex(p => near(fix, p)) : -1;
+
 // How far `fix` is from the step the rider is on: the walk's line, the stop
 // they wait at, the ride from the stop before the one they're at (the
 // nearest ahead, so they may still be on the line into it) to where it
@@ -261,10 +321,7 @@ function offBy(step, stop, fix) {
         // any of them (Road · 15)
         case 'walk': case 'last': return segmentMeters(fix, step.from, step.to);
         case 'wait': return Math.min(metres(fix, step.at), ...(step.any ?? []).map(r => metres(fix, r.points[0])));
-        case 'ride': {
-            const rest = step.points.slice(Math.max(0, stop - 1));
-            return Math.min(...rest.map((p, i) => i ? segmentMeters(fix, rest[i - 1], p) : metres(fix, p)));
-        }
+        case 'ride': return lineFrom(step.points, Math.max(0, stop - 1), fix);
         default: return 0;
     }
 }
@@ -276,15 +333,21 @@ const offLimit = (step, fix) => step.kind === 'wait' || (step.kind === 'ride' &&
 /**
  * Where `fix` (at `nowMs`) puts the rider on the way's `steps`, from where
  * `state` had them: on to the next step once they're at the stop a walk ends
- * at, on the ride once they're nearer one of its later stops than the one
- * they waited at (or walked to, when off the walk would make them off the
- * way but they're on the ride: boarded unseen), along the ride by its
- * nearest stop ahead (never back), off
- * it at its last stop, and arrived at the door. `moved`: whether that changed. `off`: they're
- * off the way: OFF_METRES (OFF_CLOSE_METRES waiting, or on a bus, a trolley
- * or a tram) from every point of their step for OFF_MS, or at
- * once after GAP_MS without a fix, or nearer a stop past where the ride gets
- * off than to it. A fix rougher than ROUGH_METRES changes nothing
+ * at (by a fix good to EXACT_METRES); along a ride by its nearest stop ahead
+ * (never back), off it at its last stop, and arrived at the door.
+ * Boarding a bus, a trolley or a tram (decision 92): once moving faster than
+ * walking along it ahead of the stop waited at (or walked to, close to the
+ * ride and nearer it than the walk; further off, when off the walk would make
+ * them off the way: boarded unseen); standing at another of its stops, they
+ * wait there. A metro or suburban ride by distance alone (underground the
+ * phone says nothing of speed): nearer one of its later stops than the one
+ * waited at, or boarded unseen. `moved`: whether that changed. `off`:
+ * they're off the way: OFF_METRES (OFF_CLOSE_METRES waiting, or on a bus, a
+ * trolley or a tram) from every point of their step for OFF_MS, or at once
+ * after GAP_MS without a fix, or nearer a stop past where the ride gets off
+ * than to it; off a bus, a trolley or a tram only once they've been at one of
+ * its stops since last moving faster than walking (`atStop`), or after GAP_MS
+ * without a fix. A fix rougher than ROUGH_METRES changes nothing
  * @param {Step[]} steps @param {State} state @param {Fix} fix @param {number} nowMs
  * @returns {State}
  */
@@ -293,62 +356,84 @@ export function placeOn(steps, state, fix, nowMs) {
     let { step, stop, any } = state;
     let past = false;
     const gap = Boolean(state.fix && fix.at - state.fix.at > GAP_MS);
+    // Off a walk for long enough to be off the way: after a gap, or for OFF_MS
+    const due = gap || (state.offSince !== null && nowMs - state.offSince >= OFF_MS);
     for (;;) {
         const current = steps[step];
         if (!current) break;
         if (current.kind === 'walk' || current.kind === 'last') {
-            if (near(fix, current.to) || (current.kind === 'walk' && current.any?.some(r => near(fix, r.points[0])))) { step++; continue; }
+            if (exact(fix) && (near(fix, current.to) || (current.kind === 'walk' && current.any?.some(r => near(fix, r.points[0]))))) { step++; continue; }
             const ride = current.kind === 'walk' ? steps[step + 2] : null;
             const onRide = current.kind === 'walk' && ride?.kind === 'ride' && ride.ride === current.ride;
+            if (!onRide) break;
+            const walk = offBy(current, 0, fix);
             // A last bus that can be any of several (Road · 15): boarded
             // whichever of its rides from the walk's own stop the fix is on
             // past its first stop, close to it and nearer it than the walk,
-            // or off the walk after a gap or a minute, Road · 7's rule. A
-            // ride from another of its stops once they've been there: a walk
-            // past a stop along a bus's road looks the same, and off the
-            // walk, dozens of its rides can be within 300 m
-            if (onRide && ride.any) {
-                const walked = offBy(current, 0, fix);
+            // or off the walk after a gap or a minute, Road · 7's rule; not
+            // while moving no faster than walking (decision 92). A ride from
+            // another of its stops once they've been there: a walk past a
+            // stop along a bus's road looks the same, and off the walk,
+            // dozens of its rides can be within 300 m
+            if (ride.any) {
+                if (fast(fix) === false) break;
                 const fromHere = (/** @type {AnyRide} */ r) => metres(r.points[0], ride.points[0]) < 1;
-                const got = (walked <= OFF_METRES ? boardedAny(ride.any, fix, within(OFF_CLOSE_METRES, fix), walked, fromHere) : null)
-                    ?? (walked > OFF_METRES && (gap || (state.offSince !== null && nowMs - state.offSince >= OFF_MS)) ? boardedAny(ride.any, fix, OFF_METRES, Infinity, fromHere) : null);
+                const got = (walk <= OFF_METRES ? boardedAny(ride.any, fix, within(OFF_CLOSE_METRES, fix), walk, fromHere) : null)
+                    ?? (walk > OFF_METRES && due ? boardedAny(ride.any, fix, OFF_METRES, Infinity, fromHere) : null);
                 if (!got) break;
                 step += 2;
                 ({ stop, any } = got);
                 continue;
             }
-            // Still by the walk, but nearer a later stop of the ride than its
-            // first, close to the ride and nearer it than the walk: boarded
-            // with no fix at the stop that counted (a stop's place 20 m from
-            // where people wait, decision 60). Further off: Road · 7's below
-            if (onRide) {
-                const i = nearest(fix, ride.points);
-                const by = offBy(ride, 0, fix);
-                const walk = offBy(current, 0, fix);
-                if (i > 0 && walk <= OFF_METRES && by <= within(OFF_CLOSE_METRES, fix) && by < walk) {
-                    step += 2;
-                    stop = i;
+            // A bus, a trolley or a tram (decision 92): standing at one of
+            // its stops, waiting there; moving faster than walking along it
+            // past the stop, close to it and nearer it than the walk, on it.
+            // Off the walk, within OFF_METRES of it (boarded unseen): moving
+            // faster than walking with the fix before off the walk too, or
+            // off it long enough to be off the way
+            if (ride.close) {
+                const at = standsAt(ride.points, fix);
+                if (at >= 0) {
+                    step++;
+                    stop = at;
                     continue;
                 }
+                const unseen = walk > OFF_METRES && (due || (state.offSince !== null && fast(fix) === true));
+                const on = walk <= OFF_METRES && lineFrom(ride.points, 0, fix) < walk ? boardsAt(ride.points, 0, fix, within(OFF_CLOSE_METRES, fix))
+                    : unseen ? boardsAt(ride.points, 0, fix, OFF_METRES) : null;
+                if (on === null) break;
+                step += 2;
+                stop = on;
+                continue;
+            }
+            // A metro or suburban ride. Still by the walk, but nearer a later
+            // stop of the ride than its first, close to the ride and nearer
+            // it than the walk: boarded with no fix at the stop that counted
+            // (decision 60). Further off: Road · 7's below
+            const i = nearest(fix, ride.points);
+            const by = offBy(ride, 0, fix);
+            if (i > 0 && walk <= OFF_METRES && by <= within(OFF_CLOSE_METRES, fix) && by < walk) {
+                step += 2;
+                stop = i;
+                continue;
             }
             // Off the walk, but on the ride it leads to past its first stop,
             // when that would put them off the way (after a gap, or for
             // OFF_MS): boarded with no fix at the stop (GPS lost on a
             // station's stairs, Road · 7), so on the ride instead
-            const due = gap || (state.offSince !== null && nowMs - state.offSince >= OFF_MS);
-            if (!due || !onRide || offBy(current, 0, fix) <= OFF_METRES
-                || nearest(fix, ride.points) === 0 || offBy(ride, 0, fix) > OFF_METRES) break;
+            if (!due || walk <= OFF_METRES || i === 0 || by > OFF_METRES) break;
             step += 2;
             stop = 0;
             continue;
         }
         if (current.kind === 'wait') {
             // Waiting at any of a last bus's stops (Road · 15): on whichever
-            // of its rides they're on past its first stop
+            // of its rides they're on past its first stop, moving faster
+            // than walking when the phone says (decision 92)
             if (current.any) {
                 // At any of its stops, still waiting: one can be a later stop
                 // of a ride from another (the same line, a stop before)
-                if (current.any.some(r => near(fix, r.points[0]))) break;
+                if (current.any.some(r => near(fix, r.points[0])) || fast(fix) === false) break;
                 const got = boardedAny(current.any, fix, within(OFF_CLOSE_METRES, fix), Infinity, undefined, state.fix);
                 if (!got) break;
                 step++;
@@ -356,6 +441,21 @@ export function placeOn(steps, state, fix, nowMs) {
                 continue;
             }
             const ride = /** @type {Extract<Step, { kind: 'ride' }>} */ (steps[step + 1]);
+            // A bus, a trolley or a tram (decision 92): standing at another of
+            // its stops, waiting there; on it once moving faster than walking
+            // along it ahead of the stop waited at
+            if (ride.close) {
+                const at = standsAt(ride.points, fix);
+                if (at >= 0) {
+                    stop = at;
+                    break;
+                }
+                const on = boardsAt(ride.points, stop, fix, within(OFF_CLOSE_METRES, fix));
+                if (on === null) break;
+                step++;
+                stop = on;
+                continue;
+            }
             const i = nearest(fix, ride.points);
             if (i === 0 || near(fix, current.at)) break;
             step++;
@@ -383,11 +483,22 @@ export function placeOn(steps, state, fix, nowMs) {
     }
     const moved = step !== state.step || stop !== state.stop || any !== state.any;
     const current = steps[step] && shaped(steps[step], any);
-    const away = current ? offBy(current, stop, fix) : 0;
-    const offSince = current && away > offLimit(current, fix) ? state.offSince ?? nowMs : null;
+    const next = steps[step + 1];
+    // Waiting at a later stop of a ride: off the way by the ride from its
+    // own stop to that one (decision 92)
+    const away = !current ? 0 : current.kind === 'wait' && stop > 0 && next?.kind === 'ride' ? lineFrom(next.points.slice(0, stop + 1), 0, fix) : offBy(current, stop, fix);
+    // On a bus, a trolley or a tram: at one of its stops since last moving
+    // faster than walking, so they may have got off (decision 92). Just
+    // boarded by a fix that doesn't say how fast, as may be: by distance
+    // alone, as before
+    const close = current?.kind === 'ride' && current.close;
+    const moving = fast(fix);
+    const atStop = close && moving !== true && ((step === state.step ? Boolean(state.atStop) : moving === null)
+        || [...current.points, ...current.past].some(p => metres(fix, p) <= within(AT_STOP_METRES, fix)));
+    const offSince = current && (!close || atStop || gap) && away > offLimit(current, fix) ? state.offSince ?? nowMs : null;
     const off = past || (offSince !== null && (gap || nowMs - offSince >= OFF_MS));
     const anchor = !state.anchor || metres(fix, state.anchor) >= STILL_METRES ? { lat: fix.lat, lng: fix.lng, at: nowMs } : state.anchor;
-    return { step, stop, at: moved || state.at === null ? nowMs : state.at, offSince, fix, anchor, moved, off, any, ...state.known !== undefined && { known: state.known } };
+    return { step, stop, at: moved || state.at === null ? nowMs : state.at, offSince, fix, anchor, moved, off, any, ...state.known !== undefined && { known: state.known }, ...close && { atStop } };
 }
 
 /**

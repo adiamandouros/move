@@ -66,10 +66,13 @@ export async function watchPlans(page) {
 }
 
 // The rider somewhere else, and the phone saying so at once
-export const moveTo = (page, at) => page.evaluate(at => {
-    window.__setLocation({ at });
+export const moveTo = (page, at, speed = null) => page.evaluate(({ at, speed }) => {
+    window.__setLocation({ at, speed });
     window.__sendPosition();
-}, at);
+}, { at, speed });
+// On a bus or a tram, moving faster than walking: boarded once past the stop
+// waited at (decision 92), where a fix there with no speed is waiting there
+export const RIDING = 8;
 
 // The way the Trip page shows in full, as the worker last timed it (the
 // `live` answers main.js gets): its rides, each with where its stops are

@@ -9,6 +9,7 @@ import { browserModule } from './support/browser-modules.js';
 
 const { AHEAD_MS, HALF_REWORK_SECONDS, NEXT_FIX_MS, SWITCH_SECONDS, tripController } = await browserModule('tools/trip/client/controller.js');
 const { CHECK_WAIT_MS, FRESH_MS } = await browserModule('tools/trip/client/live.js');
+const { walkBetween } = await browserModule('tools/trip/client/plan.js');
 
 // A Wednesday morning in Athens, `seconds` since midnight, the page in sight
 const AT = 8.5 * 3600;
@@ -59,6 +60,8 @@ const mine = point => ({ lat: point.lat, lng: point.lng, title: 'My location' })
 // A fix from the phone at `point`, `seconds` after midnight, 5 m exact
 const fix = (point, seconds = AT) => ({ lat: point.lat, lng: point.lng, at: seconds * 1000, accuracy: 5 });
 const located = (point, seconds, more = {}) => ({ type: 'located', position: fix(point, seconds), typing: false, held: false, ...more });
+// A fix on a bus moving at 8 m/s: boarded once past the stop waited at (decision 92)
+const onBoard = (point, seconds) => ({ type: 'located', position: { ...fix(point, seconds), speed: 8 }, typing: false, held: false });
 
 const did = jobs => jobs.map(job => job.do);
 const asked = jobs => jobs.find(job => job.do === 'search')?.ask;
@@ -548,6 +551,26 @@ test('the way with a train: how late the trains run asked with its stops, once a
     assert.deepEqual(timedAsk(tell({ type: 'trains', answer: late }, clock(AT + 700))).live.trains, late.trains);
 });
 
+test('walking is quicker, followed: its minutes from each fix, with no new search; the same minutes, kept in the answer, out of sight or a rough fix: nothing (decision 92)', () => {
+    const { tell } = fromHere();
+    drawing(tell, { answer: { ...WALK, walk: walkBetween(HERE, MENELAOU) } });
+    const jobs = tell(located(ON, AT + 10), clock(AT + 10));
+    assert.deepEqual(did(jobs), ['render'], 'no search: 10 s after it was planned');
+    const walk = walkBetween(ON, MENELAOU);
+    assert.notEqual(walk.minutes, walkBetween(HERE, MENELAOU).minutes);
+    const { answer, ways, view: drawn, speak } = rendered(jobs);
+    assert.deepEqual([answer.walk, answer.walkFirst, ways, drawn, speak], [walk, true, [], null, false]);
+    assert.deepEqual(tell(located(north(5, ON), AT + 11), clock(AT + 11)), [], 'the same minutes');
+    const on = { lat: 37.962, lng: 23.72 };
+    assert.deepEqual(tell(located(on, AT + 12, { held: true }), clock(AT + 12)), [], 'the keyboard in the answer');
+    assert.deepEqual(tell(located(on, AT + 13), clock(AT + 13, true)), [], 'out of sight');
+    assert.deepEqual(tell({ ...located(on, AT + 14), position: { ...fix(on, AT + 14), accuracy: 250 } }, clock(AT + 14)), [], 'a rough fix');
+    assert.deepEqual(rendered(tell(located(on, AT + 15), clock(AT + 15))).answer.walk, walkBetween(on, MENELAOU));
+    // Not walking any more: nothing of it
+    drawing(tell);
+    assert.equal(rendered(tell(located(ON, AT + 16), clock(AT + 16))), undefined);
+});
+
 test('the way shown with nothing left to time: a timing still to come for the way before doesn\'t count, so its stops aren\'t asked', () => {
     const { trip, tell } = withHalf();
     const way = timedAsk(drawing(tell)).live;
@@ -817,9 +840,24 @@ function atTheStop(due) {
     return p;
 }
 
+test('waiting at a later stop of the bus than the way\'s own: the way timed from there, and still the way followed when the worker sends it boarding there (decision 92)', () => {
+    const { trip, tell } = atTheStop({ buses: [], asked: AT + 40 });
+    const { steps } = trip.followed();
+    const there = timedAsk(tell({ type: 'located', position: { ...fix(STOPS[1], AT + 100), speed: 0 }, typing: false, held: false }, clock(AT + 100))).live;
+    assert.deepEqual([there.step.kind, there.step.stop], ['wait', 1]);
+    const boarding = { ...BUS, rides: [{ ...BUS.rides[0], board: { id: 'bus:60005' }, wayBoard: { id: 'bus:60002' }, along: STOPS.slice(1).map(({ lat, lng }) => [lat, lng]) }] };
+    tell({ type: 'timed', seq: there.seq, way: { ...liveWay(['60005']), option: boarding }, others: null }, clock(AT + 101));
+    assert.deepEqual(drawing(tell, {}, clock(AT + 102)).filter(job => job.do === 'keep-ride'), [], 'the same way: the steps stay');
+    assert.equal(trip.followed().steps, steps);
+    assert.deepEqual([trip.onStep().kind, trip.followed().state.stop], ['wait', 1]);
+    // The bus leaves: on it there
+    tell(onBoard(north(60, STOPS[1]), AT + 160), clock(AT + 160));
+    assert.deepEqual([trip.onStep().kind, trip.followed().state.stop], ['ride', 1]);
+});
+
 test('boarding the bus: the rider\'s own is the one of its lines OASA had due nearest then, sent with the way\'s timing and kept with the ride', () => {
     const { tell } = atTheStop({ buses: [{ route: '1', vehicle: '2041', line: '040', to: null, at: AT + 90 }, { route: '2', vehicle: '9999', line: '550', to: null, at: AT + 95 }], asked: AT + 40 });
-    const jobs = tell(located(STOPS[1], AT + 200), clock(AT + 200));
+    const jobs = tell(onBoard(STOPS[1], AT + 200), clock(AT + 200));
     assert.deepEqual(timedAsk(jobs).live.own, { leg: 0, vehicle: '2041' });
     assert.equal(timedAsk(jobs).live.ahead, true, 'at a stop of the ride: the search ahead');
     // Kept with the ride from the fix that boards it, so a ride taken up
@@ -855,7 +893,7 @@ test('any of these buses, after the answer for leaving now with the same rides: 
     p.tell(located(LEFT, AT + 10), clock(AT + 10));
     p.tell(located(OTHER_STOPS[0], AT + 60), clock(AT + 60));
     assert.equal(p.trip.onStep()?.kind, 'wait');
-    const jobs = p.tell(located(OTHER_STOPS[1], AT + 200), clock(AT + 200));
+    const jobs = p.tell(onBoard(OTHER_STOPS[1], AT + 200), clock(AT + 200));
     assert.deepEqual(timedAsk(jobs).live.step.any, { route: 1, from: 0, to: 2 });
 });
 
@@ -1020,7 +1058,9 @@ test('the ride kept, still being taken up: nothing kept over it until its way is
 
 test('planned again from where the rider is: their own bus forgotten', () => {
     const { tell } = atTheStop({ buses: [{ route: '1', vehicle: '2041', line: '040', to: null, at: AT + 90 }], asked: AT + 40 });
-    assert.deepEqual(timedAsk(tell(located(STOPS[1], AT + 200), clock(AT + 200))).live.own, { leg: 0, vehicle: '2041' });
+    assert.deepEqual(timedAsk(tell(onBoard(STOPS[1], AT + 200), clock(AT + 200))).live.own, { leg: 0, vehicle: '2041' });
+    // Off at its next stop (decision 92: off a bus only at one of its stops), and away
+    tell(located(STOPS[1], AT + 230), clock(AT + 230));
     const { id } = asked(offTheWay(tell, east(600, STOPS[1]), AT + 260));
     tell({ type: 'answer', id, options: [BUS], trains: true, timing, held: false });
     tell({ type: 'half', id, view: view(AT + 330), held: false });
@@ -1074,7 +1114,7 @@ const SWITCH = { key: 'ahead', sooner: 240 };
 function onTheRide(others = null) {
     const p = followed();
     p.tell(located(BOARD, AT + 40), clock(AT + 40));
-    const way = timedAsk(p.tell(located(STOPS[1], AT + 200), clock(AT + 200))).live;
+    const way = timedAsk(p.tell(onBoard(STOPS[1], AT + 200), clock(AT + 200))).live;
     p.tell({ type: 'timed', seq: way.seq, way: { ...liveWay([]), switchTo: SWITCH }, others }, clock(AT + 200));
     return p;
 }
@@ -1387,10 +1427,10 @@ test('waiting with its buses due later: nothing asked, unless the phone moves fa
     assert.deepEqual(busAsks(tell(SECOND, clock(AT + 42))), []);
     const fast = { type: 'located', position: { ...fix(BOARD, AT + 50), speed: 4 }, typing: false, held: false };
     assert.deepEqual(busAsks(tell(fast, clock(AT + 50)))[0]?.routes, ['1']);
-    const boarded = atTheStop(later).tell(located(STOPS[1], AT + 200), clock(AT + 200));
+    const boarded = atTheStop(later).tell(onBoard(STOPS[1], AT + 200), clock(AT + 200));
     assert.deepEqual(busAsks(boarded)[0]?.routes, ['1']);
     // No bus of its lines due there at all: nothing to ask for
-    assert.deepEqual(busAsks(atTheStop({ buses: [due('2', '550', 60)], asked: AT + 40 }).tell(located(STOPS[1], AT + 200), clock(AT + 200))), []);
+    assert.deepEqual(busAsks(atTheStop({ buses: [due('2', '550', 60)], asked: AT + 40 }).tell(onBoard(STOPS[1], AT + 200), clock(AT + 200))), []);
 });
 
 test('the bus moved with: the rider\'s own, in place of the one due nearest as they boarded, kept and timed with the way; they\'re on it; nothing more asked', () => {
@@ -1409,7 +1449,7 @@ test('the bus moved with: the rider\'s own, in place of the one due nearest as t
     assert.equal(trip.onStep().kind, 'ride', 'on it');
     assert.equal(drawn(jobs)?.do, 'draw');
     // Nearer the next stop by distance: still their own, nothing more asked
-    const on = tell(located(STOPS[1], AT + 200), clock(AT + 200));
+    const on = tell(onBoard(STOPS[1], AT + 200), clock(AT + 200));
     assert.deepEqual(timedAsk(on).live.own, { leg: 0, vehicle: '2042' });
     assert.deepEqual(busAsks([...on, ...tell(SECOND, clock(AT + 240))]), []);
 });
@@ -1421,7 +1461,7 @@ test('no bus moved with them: nothing changes, and following goes on by distance
     // Its only bus somewhere else
     assert.deepEqual(tell(busAnswer(ask, positions({ 1: [['2041', north(900, BOARD), AT + 30], ['2041', north(1_100, BOARD), AT + 50]] })), clock(AT + 51)), []);
     assert.equal(trip.onStep().kind, 'wait');
-    const jobs = tell(located(STOPS[1], AT + 200), clock(AT + 200));
+    const jobs = tell(onBoard(STOPS[1], AT + 200), clock(AT + 200));
     assert.equal(trip.onStep().kind, 'ride');
     assert.deepEqual(timedAsk(jobs).live.own, { leg: 0, vehicle: '2041' }, 'the one OASA had due nearest');
 });

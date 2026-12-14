@@ -54,9 +54,12 @@ const CITY_ONLY = new Set([...ON_THE_ROAD, 'suburban']);
  * `on`, those stops themselves, for the list of a bus's stops on the way
  * @typedef {{ line: string, dir?: string, lines: string[], mode: string, board: import('/tools/subway/city.js').Stop, alight: import('/tools/subway/city.js').Stop,
  *   boards: number, arrives: number, stops: number, along: [number, number][], past: [number, number][], on: import('/tools/subway/city.js').Stop[], toward: { el: string, en: string }, walkBefore: Walk | null,
- *   walkNote: { el: string, en: string } | null, next?: number | null, live?: RideLive, train?: string | null, timetable?: number, any?: AnyRide[], boarded?: true }} Ride
+ *   walkNote: { el: string, en: string } | null, next?: number | null, live?: RideLive, train?: string | null, timetable?: number, any?: AnyRide[], boarded?: true,
+ *   wayBoard?: import('/tools/subway/city.js').Stop }} Ride
  * `any`: on a way's last bus that can be any of several, every ride it can be
- * (anyRides); `boarded`: that bus, as the one of them the rider boarded
+ * (anyRides); `boarded`: that bus, as the one of them the rider boarded.
+ * `wayBoard`: where the way boards the ride, when the rider waits at a later
+ * stop of it and it's timed from there (`board`, decision 92)
  */
 /**
  * One of the rides a way's last bus can be when any of several will do
@@ -528,6 +531,10 @@ export function liveWay(planner, from, to, row, departure, now, live, { decision
     if (row.bundle) withAny(option, planner, row.stops, egress);
     if (boarded) option.rides[last].boarded = true;
     option.rides.forEach((ride, i) => { if (said[i]) ride.live = said[i]; });
+    // Waiting at a later stop of the ride: the way is still the one that
+    // boards at its own, by which it's followed (decision 92)
+    const wayBoard = current >= 0 && current <= last ? way.legs[current].board : -1;
+    if (wayBoard >= 0 && legs[current].board !== wayBoard) option.rides[current].wayBoard = planner.stops[wayBoard];
 
     const doors = new Set(egress.filter((_, i) => i % 2 === 0));
     // On a decision, where the quicker way would catch its bus: asked before
@@ -672,6 +679,17 @@ export function hereWays(planner, here, to, row, departure, now, step = null) {
 
 // The ride the rider is on or walking to, by its index among the way's;
 // past them all, one more; -1 when they aren't followed
+/**
+ * `leg` boarding at its `offset`th stop from where it boards, short of where
+ * it gets off: a rider waiting at a later stop of the ride (decision 92)
+ * @template {{ route: number, board: number, boardIndex: number, alightIndex: number }} L
+ * @param {Planner} planner @param {L} leg @param {number} offset @returns {L}
+ */
+function laterBoard(planner, leg, offset) {
+    const boardIndex = Math.min(leg.boardIndex + offset, leg.alightIndex - 1);
+    return { ...leg, board: planner.routes[leg.route].stops[boardIndex], boardIndex };
+}
+
 /** @param {import('/tools/subway/ways.js').Way} way @param {LiveStep | null} step */
 const currentLeg = (way, step) => !step ? -1 : step.kind === 'last' || step.kind === 'arrived' ? way.legs.length : step.leg;
 
@@ -698,8 +716,11 @@ function timedLegs(planner, row, way, now, live, access, { step, own, trains }, 
     let train = null;
     /** @type {number | null} */
     let ownAt = null;
-    for (const [i, leg] of way.legs.entries()) {
+    for (const [i, wayLeg] of way.legs.entries()) {
         const before = legs.at(-1);
+        // Waiting at a later stop of the ride than the way's own (decision
+        // 92): the ride boards there
+        const leg = i === current && step?.kind === 'wait' && step.stop > 0 ? laterBoard(planner, wayLeg, step.stop) : wayLeg;
         // A ride done: as the way had it, nothing asked
         if (i < current) {
             legs.push(leg);
