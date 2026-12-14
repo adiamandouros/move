@@ -118,7 +118,9 @@ test.describe('the trip page', () => {
         test('after a metro ride, each stop to catch any of the buses at says its own way out', async ({ page }) => {
             await page.goto('/trip');
             await page.getByRole('button', { name: 'My location' }).click();
-            await to(page).fill('Μενελάου 105');
+            // (Not 105, 85 or 20 Theseos: there the M3 to Evangelismos for a
+            // bus is found on enough departures to be a decision, decision 93)
+            await to(page).fill('Μενελάου 65');
             await list(page, 'to').first().click();
             const card = page.locator('.trip-card').first();
             await expect(card).toBeVisible();
@@ -447,8 +449,10 @@ test.describe('the trip page', () => {
             expect(asked[0].for).toBe('plan-start');
             expect(asked.slice(1).map(a => a.for)).toEqual(asked.slice(1).map(() => 'plan'));
             expect(new Set(asked.map(a => a.code)).size).toBe(asked.length);
-            // Any of the buses from 7 stops, all asked (10 at most: test/trip-live.test.js)
-            expect(asked.length).toBe(7);
+            // Any of the buses from 7 stops, all asked (10 at most:
+            // test/trip-live.test.js), and the first bus's stop of the other
+            // way, the 137 then any bus, there as early (a tie kept, decision 93)
+            expect(asked.length).toBe(8);
             await expect(page.locator('#trip-live-status')).toBeHidden();
             expect(await axe(page), 'axe-core violations').toEqual([]);
             const walk = await keyboardWalk(page);
@@ -554,14 +558,15 @@ test.describe('the trip page', () => {
             const { asks, run } = await watchRequests(page);
             await pickBoth(page);
             await expect(page.locator('.trip-card').first().locator('.trip-live .time-badge').first()).toBeVisible();
-            // Any of the buses from 7 stops
-            await expect.poll(async () => (await asks()).length).toBe(7);
+            // Any of the buses from 7 stops, and the other way's first bus's
+            // (the 137 then any bus, a tie kept, decision 93)
+            await expect.poll(async () => (await asks()).length).toBe(8);
             await page.waitForFunction(() => window.__pending === 0);
             // A bus due within 10 minutes: its stop again after 30 s; none later than that
             await run(35);
             const again = (await asks()).length;
-            expect(again).toBeGreaterThan(7);
-            expect(again).toBeLessThan(14);
+            expect(again).toBeGreaterThan(8);
+            expect(again).toBeLessThan(16);
             // Out of sight: nothing, however long; back: the stops due, at once.
             // (Minutes at a time from here: a second at a time is for counting requests)
             const skip = async seconds => {
@@ -702,14 +707,16 @@ test.describe('the trip page', () => {
             test.use({ location: { at: MENELAOU_45 } });
 
             // From where the location is, Menelaou 45, to Syggrou-Fix, with
-            // its stops asked and the clock stopped
+            // its stops asked and the clock stopped: any bus's 7 stops, and
+            // the first bus's of the other way, the 137 then any bus, there
+            // as early (a tie kept, decision 93)
             const hereToFix = async (page, run, asks) => {
                 await page.goto('/trip');
                 await expect(page.getByRole('button', { name: 'My location' })).toHaveAttribute('aria-pressed', 'true');
                 await to(page).fill('Συγγρού-Φιξ');
                 await list(page, 'to').first().click();
                 await expect(page.locator('.trip-card').first().locator('.trip-live .time-badge').first()).toBeVisible();
-                await expect.poll(async () => (await asks()).length).toBe(7);
+                await expect.poll(async () => (await asks()).length).toBe(8);
                 await run(1);
             };
 

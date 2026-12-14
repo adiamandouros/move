@@ -25,7 +25,7 @@ export const CHANGE_SECONDS = 180;
  *   board: number, alight: number, boards: number, arrives: number, walkBefore: number }} Leg
  */
 /** @typedef {{ legs: Leg[], walked: number }} Journey */
-/** @typedef {{ ban?: Set<string> | null, banBoard?: Uint8Array | null, walkFactor?: number, walkLimit?: number, egress?: number[] | null }} SearchOptions */
+/** @typedef {{ ban?: Set<string> | null, banBoard?: Uint8Array | null, walkFactor?: number, walkLimit?: number, egress?: number[] | null, ties?: boolean }} SearchOptions */
 /**
  * afterWalk: seconds after a walk before the next ride, on top of the walk.
  * walkSeconds: how long a walk between two stops is said to take (the walks'
@@ -110,9 +110,13 @@ export function createPlanner({ stops, routes: given, walks }, { afterWalk = 0, 
      * somewhere later than the best at the door so far is kept, as it can't
      * beat it: a search in the city takes a third of the time, and arrival()
      * answers the same for that egress, at the same walkFactor or less.
+     * ties: with egress, a ride that gets to one of the door's stops as early
+     * as the round before did, with one ride fewer, is that round's way
+     * there too, so journey() finds it with more rides (decision 93: the M2
+     * and the T6 as early as the T6 alone). Nothing goes on from it
      * @param {number[]} access @param {number} now @param {SearchOptions} [options]
      */
-    function search(access, now, { ban = null, banBoard = null, walkFactor = 1, walkLimit = Infinity, egress = null } = {}) {
+    function search(access, now, { ban = null, banBoard = null, walkFactor = 1, walkLimit = Infinity, egress = null, ties = false } = {}) {
         // Only what's later goes: a way as early may be the one chosen
         let bound = INF;
         toDoor.fill(-1);
@@ -165,6 +169,10 @@ export function createPlanner({ stops, routes: given, walks }, { afterWalk = 0, 
                         if (at < arrivals[k][stop]) {
                             if (toDoor[stop] >= 0) bound = Math.min(bound, at + toDoor[stop]);
                             arrivals[k][stop] = at;
+                            byRoute[k][stop] = r;
+                            byTrip[k][stop] = trip;
+                            boardedAt[k][stop] = board;
+                        } else if (ties && toDoor[stop] >= 0 && at === arrivals[k - 1][stop] && byRoute[k][stop] < 0) {
                             byRoute[k][stop] = r;
                             byTrip[k][stop] = trip;
                             boardedAt[k][stop] = board;

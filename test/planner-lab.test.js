@@ -243,6 +243,28 @@ test('a way doesn\'t get off a line to get back on it', () => {
     assert.ok(ways.every(way => new Set(way.legs.map(leg => leg.line)).size === way.legs.length));
 });
 
+test('a way as early as one with fewer rides is kept, and each that ties it: the M2 and the trolley 5 to the same tram as the T6 alone (decision 93)', () => {
+    // Waiting for the tram at Syntagma on 7 Dec: the T6 from there, or the
+    // M2 or the trolley 5 to where the same tram passes later
+    const routes = [
+        ride('T6', [A, B, D], [minutes(0), minutes(10), minutes(15)]),
+        ride('M2', [A, B], [minutes(0), minutes(6)]),
+        ride('5', [A, B], [minutes(0), minutes(7)]),
+    ];
+    const planner = createPlanner({ stops, routes });
+    // The search alone keeps the T6 alone, there as early with one ride fewer
+    planner.search(from(A), H8, { egress: to(D) });
+    assert.deepEqual(planner.journey(D, 2).legs.map(leg => leg.line), ['T6']);
+    // Asked to, it keeps one as early with more rides at the door
+    planner.search(from(A), H8, { egress: to(D), ties: true });
+    assert.equal(planner.arrival(to(D), 2).at, minutes(15));
+    assert.equal(planner.journey(D, 2).legs.length, 2);
+    assert.deepEqual(planner.journey(D, 1).legs.map(leg => leg.line), ['T6']);
+    const ways = findWays(planner, from(A), to(D), H8);
+    assert.deepEqual(ways.map(way => way.legs.map(leg => leg.line).join('+')).sort(), ['5+T6', 'M2+T6', 'T6']);
+    assert.ok(ways.every(way => way.at === minutes(15)));
+});
+
 test('the same bus caught at two stops is one way, with the least walking', () => {
     const leg = { line: '703', mode: 'bus', board: A, alight: D, boards: H8, arrives: H8, walkBefore: 0 };
     const near = { legs: [leg], walked: 0, at: minutes(20), walk: 300 };
