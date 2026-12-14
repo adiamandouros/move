@@ -411,7 +411,7 @@ version they started with, and it takes over once they're closed
 - The Trip page's way shown in full ([tools/trip/client/live.js](tools/trip/client/live.js))
   asks for at most 10 stops: where its rides by bus board, each followed by
   where it gets off (the bus boarded, found there by its vehicle code, is
-  when the ride ends: [decision 91](docs/decisions/0091-the-bus-the-rider-moves-with.md)),
+  when the ride ends: [decision 92](docs/decisions/0092-following-by-speed.md)),
   then the stops a last bus that can be any of several leaves from. Each is asked again on
   the bus page's tiers, by the first bus the rider can still catch there,
   so a change far down the trip is asked rarely until it nears; nothing
@@ -424,7 +424,13 @@ version they started with, and it takes over once they're closed
   step, the stops passed aren't asked again, the stop they get off is
   asked for their own bus (OASA's vehicle code, `ownBus` in `live.js`), and
   a followed trip pauses for standing still 10 minutes rather than for the
-  page untouched. Underground, a fix rougher than 200 m places nobody yet;
+  page untouched. A walk ends only by a fix good to 50 m; a bus, trolley
+  or tram ride is boarded once the phone says faster than walking (3 m/s)
+  along it, standing at a later stop of it is waiting there (the worker
+  times the ride from that stop), and off it counts only once the rider
+  has been at one of its stops since last moving that fast
+  ([decision 92](docs/decisions/0092-following-by-speed.md)). When walking
+  is quicker, its minutes are worked out from each fix. Underground, a fix rougher than 200 m places nobody yet;
   `/trip?trace` records every fix the page gets, the way followed and where
   each placed the rider, on the phone only, to find out what a rule could
   use (`client/trace.js`, [decision 69](docs/decisions/0069-following-underground-rough-fixes.md)).
@@ -435,12 +441,12 @@ version they started with, and it takes over once they're closed
   DESIGN.md T14). Off
   the way, or with no way to follow yet, the trip is planned again from
   where they are, 20 m on (or the fix's accuracy) and at most every 2 minutes
-  ([decision 91](docs/decisions/0091-the-bus-the-rider-moves-with.md)); its stops
+  ([decision 92](docs/decisions/0092-following-by-speed.md)); its stops
   keep their answers, so only those new to the way are asked at once. Its
   requests carry `&for=plan` (`plan-start` for a search, `plan-moved` for a
   re-plan, `plan-ride` for a stop first asked for the ride they're on).
 - As a followed rider boards a bus of the way, the Trip page asks where
-  the buses of its lines are ([decision 91](docs/decisions/0091-the-bus-the-rider-moves-with.md),
+  the buses of its lines are ([decision 92](docs/decisions/0092-following-by-speed.md), which keeps 91's,
   `tools/trip/client/bus-positions.js`): waiting at its stop with one due
   within 2 minutes or the phone faster than walking, or once on it by
   distance; the routes of its lines due soonest there, at most 4, every
@@ -449,7 +455,7 @@ version they started with, and it takes over once they're closed
   where they were then, is theirs: their own bus, and on a last bus that
   can be any of several, its line's ride (`boardBus` in `follow.js`). It
   only ever confirms: no bus moving with them changes nothing.
-- The Trip page's other ways ([decision 91](docs/decisions/0091-the-bus-the-rider-moves-with.md), which keeps 83's)
+- The Trip page's other ways ([decision 92](docs/decisions/0092-following-by-speed.md), which keeps 91's and 83's)
   each ask for one stop more, where their first bus is caught, on the same
   tiers, so at most 2 more a trip, and none for a way whose only bus can be
   any of several. Their first requests say `plan-other`. To a followed rider
@@ -493,7 +499,7 @@ version they started with, and it takes over once they're closed
 
 These numbers set our load on OASA, and so do the ones for STASY and the
 bus network and schedules below; changes to any of them are agreed first
-([decision 91](docs/decisions/0091-the-bus-the-rider-moves-with.md), which replaced 83, 72, 63, 62, 60, 53, 50, 45, 38, 34, 26, 21 and 7, [decision 81](docs/decisions/0081-home-is-near-you.md) for Home, and [decision 86](docs/decisions/0086-bus-line-pages-from-oasa-schedules.md) for the schedules).
+([decision 92](docs/decisions/0092-following-by-speed.md), which replaced 91, 83, 72, 63, 62, 60, 53, 50, 45, 38, 34, 26, 21 and 7, [decision 81](docs/decisions/0081-home-is-near-you.md) for Home, and [decision 86](docs/decisions/0086-bus-line-pages-from-oasa-schedules.md) for the schedules).
 
 Announcements ([server/info/announcements.js](server/info/announcements.js))
 are fetched from OASA's RSS and STASY's news page at most every 15 minutes,
@@ -805,8 +811,8 @@ hour's answer are the app's, in `tools/subway/client/`.
 - live arrivals have come in recently, or nothing needed them (a quiet
   night, a restart);
 - OASA answered and fast enough over the past hour, and the request budget
-  held, with room to spare ([decision 91](docs/decisions/0091-the-bus-the-rider-moves-with.md)
-  stands by 63's numbers, with 50's, 60's, 62's and its own);
+  held, with room to spare ([decision 92](docs/decisions/0092-following-by-speed.md)
+  stands by 63's numbers, with 50's, 60's, 62's and 91's);
 - every announcement source loaded;
 - last night's data build worked, and its checks of the metro timetable
   found no problems;

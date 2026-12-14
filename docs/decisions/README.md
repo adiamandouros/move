@@ -102,4 +102,5 @@ decisions, or makes one of the same weight, comes with its page.
 | 88 | [A place in a link to the Trip page](0088-a-place-in-a-link-to-the-trip-page.md) | In force |
 | 89 | [A place shared from another app](0089-a-place-shared-from-another-app.md) | In force |
 | 90 | [Shared hosting, with the app kept awake](0090-shared-hosting-awake.md) | In force |
-| 91 | [The trip page knows the bus the rider is on, by the bus they move with](0091-the-bus-the-rider-moves-with.md) | In force |
+| 91 | [The trip page knows the bus the rider is on, by the bus they move with](0091-the-bus-the-rider-moves-with.md) | Replaced by 92 |
+| 92 | [The trip page follows the rider by speed, and off a tram or a bus only at a stop](0092-following-by-speed.md) | In force |

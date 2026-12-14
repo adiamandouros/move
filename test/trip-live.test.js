@@ -246,7 +246,21 @@ test('the rider\'s own bus: of their lines, the one due nearest when they boarde
     // Their bus is another ride's: nothing asked for this one
     assert.deepEqual(liveWay(city, menelaou, SYNTAGMA_STOP, busThenTrain, 0, at(10), {}, { step, own: { leg: 1, vehicle: 'b' } }).asks, []);
     // Still waiting for it: the stop they board at, as before
-    assert.deepEqual(liveWay(city, menelaou, SYNTAGMA_STOP, busThenTrain, 0, at(10), {}, { step: { ...step, kind: 'wait' }, own: null }).asks, [{ stop: BOARD, at: null }, { stop: ALIGHT, at: null }]);
+    assert.deepEqual(liveWay(city, menelaou, SYNTAGMA_STOP, busThenTrain, 0, at(10), {}, { step: { ...step, kind: 'wait', stop: 0 }, own: null }).asks, [{ stop: BOARD, at: null }, { stop: ALIGHT, at: null }]);
+});
+
+test('waiting at a later stop of the ride than the way\'s own: timed from there, its stop asked, the way still the one that boards at its own (decision 92)', () => {
+    const T = 10 * 3600 + 20 * MIN;
+    const wait = { leg: 0, kind: 'wait', stop: 2, at: T, walk: 0 };
+    const later = liveWay(city, menelaou, SYNTAGMA_STOP, busThenTrain, 0, at(10), {}, { step: wait });
+    const there = city.routes[bus.route].stops[bus.boardIndex + 2];
+    const ride = later.option.rides[0];
+    assert.deepEqual([ride.board.id, ride.wayBoard?.id], [city.stops[there].id, city.stops[bus.board].id]);
+    assert.deepEqual(later.asks.map(a => a.stop), [codeOf(city.stops[there]), ALIGHT]);
+    assert.equal(ride.stops, bus.alightIndex - bus.boardIndex - 2, 'two stops fewer');
+    assert.ok(ride.boards >= T, 'a bus there once they are');
+    // At the way's own stop: no other board said
+    assert.equal(liveWay(city, menelaou, SYNTAGMA_STOP, busThenTrain, 0, at(10), {}, { step: { ...wait, stop: 0 } }).option.rides[0].wayBoard, undefined);
 });
 
 test('a stop first asked for the ride the rider is on says so, one first asked for another way shown, and one checked as another way is taken', () => {

@@ -62,6 +62,12 @@ test('the numbers agreed 12 Nov 2026 for following a ride, its distances 20 m si
     assert.equal(follow.STILL_MS, 600_000);
 });
 
+test('the numbers agreed 10 Dec 2026 for following by speed (decision 92): a walk ends by a fix good to 50 m, off a bus, a trolley or a tram only within 50 m of a stop, faster than walking at 3 m/s', () => {
+    assert.equal(follow.EXACT_METRES, 50);
+    assert.equal(follow.AT_STOP_METRES, 50);
+    assert.deepEqual([2.9, 3, 0, -1, null, undefined, NaN].map(speed => follow.fast({ lat: 0, lng: 0, at: 0, speed })), [false, true, false, null, null, null, null]);
+});
+
 test('how far a point is from the straight line between two others, in metres', () => {
     const a = SYNTAGMA;
     const b = north(1_000);
@@ -83,8 +89,9 @@ const bus = { city: true, firstWalk: { minutes: 4, meters: 300 }, lastWalk: { mi
     rides: [{ line: '040', mode: 'bus', along: STOPS.map(pair), past: PAST.map(pair), walkBefore: null }] };
 const steps = waySteps(bus, SYNTAGMA, DOOR, null);
 const fixAt = (point, at, more = {}) => ({ ...point, at, ...more });
-// At the stop a second before `at`, then at `point`: on the bus, at `point`'s stop
-const onBus = (point, at, on = steps) => placeOn(on, placeOn(on, starting(), fixAt(BOARD, at - 1_000), at - 1_000), fixAt(point, at), at);
+// At the stop a second before `at`, then at `point` moving at 8 m/s: on the
+// bus, at `point`'s stop (boarded by speed, decision 92)
+const onBus = (point, at, on = steps) => placeOn(on, placeOn(on, starting(), fixAt(BOARD, at - 1_000), at - 1_000), fixAt(point, at, { speed: 8 }), at);
 
 test('a way with a bus as the steps it\'s followed by: the walk, waiting, the ride, the last walk', () => {
     assert.deepEqual(steps, [
@@ -206,16 +213,19 @@ test('each fix places the rider: along the walk, at the stop, on the bus stop by
     assert.deepEqual([kind(), state.off], ['arrived', false]);
 });
 
-test('a fix at the stop ends the walk and starts the wait in one go; one past the first stop boards at once', () => {
+test('a fix at the stop ends the walk and starts the wait in one go; one past the first stop moving faster than walking boards at once', () => {
     const state = placeOn(steps, starting(), fixAt(BOARD, T), T);
     assert.equal(stepOf(steps, state).kind, 'wait');
-    const boarded = placeOn(steps, state, fixAt(north(1_200, BOARD), T + 60_000), T + 60_000);
+    const boarded = placeOn(steps, state, fixAt(north(1_200, BOARD), T + 60_000, { speed: 8 }), T + 60_000);
     assert.deepEqual([stepOf(steps, boarded).kind, boarded.stop], ['ride', 3]);
 });
 
 test('off the way: over 300 m from every point of the step for a minute; back within it, forgotten', () => {
     let state = onBus(north(850, BOARD), T);
     assert.equal(state.stop, 2);
+    // The bus stands at its stop: they may get off there (decision 92)
+    state = placeOn(steps, state, fixAt(STOPS[2], T + 5_000, { speed: 0 }), T + 5_000);
+    assert.equal(state.atStop, true);
     const aside = east(350, STOPS[2]);
     state = placeOn(steps, state, fixAt(aside, T + 10_000), T + 10_000);
     assert.deepEqual([state.off, state.offSince], [false, T + 10_000]);
@@ -246,9 +256,14 @@ test('on the ride, the line into the stop ahead is on the way: past the middle o
     assert.equal(state.stop, 1);
     state = placeOn(steps, state, fixAt(east(50, north(650, BOARD)), T + 10_000), T + 10_000);
     assert.deepEqual([state.stop, state.offSince, state.off], [2, null, false]);
-    // Off the line into it all the same: off the way
-    state = placeOn(steps, state, fixAt(east(150, north(650, BOARD)), T + 20_000), T + 20_000);
-    assert.equal(state.offSince, T + 20_000);
+    // Off the line into it all the same, but not at a stop since the bus
+    // last moved faster than walking: a bus's way round, still on it (decision 92)
+    const round = placeOn(steps, state, fixAt(east(150, north(650, BOARD)), T + 20_000), T + 20_000);
+    assert.deepEqual([round.offSince, round.atStop], [null, false]);
+    // At its stop since: off the way
+    state = placeOn(steps, state, fixAt(STOPS[2], T + 15_000, { speed: 0 }), T + 15_000);
+    state = placeOn(steps, state, fixAt(east(150, STOPS[2]), T + 20_000), T + 20_000);
+    assert.deepEqual([state.offSince, state.atStop], [T + 20_000, true]);
 });
 
 test('the tram of 7 Dec from Kasomouli to past Aegeou: on the way all along, within 36 m of its stops\' line (off for a minute past Baknana before)', () => {
@@ -267,6 +282,43 @@ test('the tram of 7 Dec from Kasomouli to past Aegeou: on the way all along, wit
     assert.deepEqual(stops.map(i => f.stops[i]), ['neos-kosmos-tram', 'baknana', 'aigaiou', 'agia-fotini'], 'the stop ahead, stop by stop');
 });
 
+// The tram rides of 7 Dec 2026 (decision 92), replayed as the phone sent them
+const trace = name => JSON.parse(readFileSync(new URL(`./fixtures/follow/${name}.json`, import.meta.url), 'utf8'));
+// Each fix placed in turn from `state`: what it ends at, and each change of step or stop with the fix that made it
+function replay(steps, state, fixes, each = () => {}) {
+    const changes = [];
+    for (const fix of fixes) {
+        state = placeOn(steps, state, fix, fix.at);
+        each(state, fix);
+        const kind = stepOf(steps, state).kind;
+        if (kind !== changes.at(-1)?.kind || state.stop !== changes.at(-1)?.stop) changes.push({ kind, stop: state.stop, accuracy: fix.accuracy, speed: fix.speed });
+    }
+    return { state, changes };
+}
+// Athens time, UTC+2 in December
+const when = fix => new Date(fix.at + 2 * 3600_000).toISOString().slice(11, 19);
+
+test('the tram of 7 Dec at Syntagma: fixes good to 100 to 600 m underground never end the walk to it; waiting at its stop; on it as it leaves down Filellinon, 330 m off the line to Zappio, never off the way', () => {
+    const f = trace('t6-syntagma');
+    const { state, changes } = replay(f.steps, starting(), f.fixes, (state, fix) => assert.equal(state.off, false, `${when(fix)}: on the way`));
+    assert.deepEqual(changes.map(c => [c.kind, c.stop]), [['walk', 0], ['wait', 0], ['ride', 0], ['ride', 2]]);
+    // The walk ended by a fix good to 3 m; the tram boarded by one moving at 3 m/s
+    assert.deepEqual(changes.slice(1, 3).map(c => [c.accuracy, c.speed]), [[3, 0.9], [4, 3]]);
+    // Before decision 92, the fix good to 200 m, 100 m from the tram stop, ended the walk
+    const rough = f.fixes.find(fix => fix.accuracy === 200);
+    assert.ok(segmentMeters(rough, f.steps[0].to, f.steps[0].to) <= 200);
+    assert.equal(state.step, 2);
+});
+
+test('the tram of 7 Dec back: waiting at Agia Paraskevi, a later stop than the way\'s, till the tram leaves; on it then; standing 71 s at the lights by Amalias, 453 to 470 m from any stop, never off the way; off it at Syntagma', () => {
+    const f = trace('t6-back');
+    const waiting = replay(f.steps, starting(), f.waiting, (state, fix) => assert.equal(state.off, false, `${when(fix)}: on the way`));
+    assert.deepEqual(waiting.changes.map(c => [c.kind, c.stop]), [['wait', 0], ['wait', 2], ['ride', 2], ['ride', 3], ['ride', 4]]);
+    assert.deepEqual([waiting.changes[2].speed, when(f.waiting.find(fix => fix.speed === waiting.changes[2].speed))], [7.7, '23:33:02'], 'boarded as the tram left');
+    const { state } = replay(f.steps, { ...starting(), step: 1, stop: 10 }, f.zappio, (state, fix) => assert.deepEqual([state.off, state.offSince], [false, null], `${when(fix)}: on the tram`));
+    assert.equal(stepOf(f.steps, state).kind, 'arrived', 'off at Syntagma, where the ride ends');
+});
+
 test('after two minutes without a fix (underground), one fix that doesn\'t fit is enough', () => {
     let state = placeOn(steps, starting(), fixAt(BOARD, T), T);
     assert.equal(stepOf(steps, state).kind, 'wait');
@@ -281,8 +333,10 @@ test('after two minutes without a fix (underground), one fix that doesn\'t fit i
 });
 
 // Road · 7: GPS gone on a station's stairs, the walk to it never ended, and
-// the first fix on the train, minutes later, put the rider off the way
-test('boarded with no fix at the stop: off the walk but on its ride past the first stop, on the ride once that would be off the way; off both, or by the first stop, off the way', () => {
+// the first fix on the train, minutes later, put the rider off the way. By
+// distance alone, on the metro and the suburban railway (decision 92)
+test('boarded with no fix at the station: off the walk but on its train past the first station, on the train once that would be off the way; off both, or by the first station, off the way', () => {
+    const steps = waySteps({ ...bus, rides: [{ ...bus.rides[0], mode: 'metro' }] }, SYNTAGMA, DOOR, null);
     const halfway = placeOn(steps, starting(), fixAt(east(150), T), T);
     assert.equal(stepOf(steps, halfway).kind, 'walk');
     // Underground for 4 minutes, then two stops on: at once
@@ -304,6 +358,25 @@ test('boarded with no fix at the stop: off the walk but on its ride past the fir
     // Off the walk, by the stop it goes to rather than any later: not boarded
     const before = placeOn(steps, halfway, fixAt(north(-350, BOARD), T + 240_000), T + 240_000);
     assert.deepEqual([stepOf(steps, before).kind, before.off], ['walk', true]);
+});
+
+test('on a bus, a trolley or a tram, boarded with no fix at the stop: off the walk, moving faster than walking along the ride, the fix before off the walk too; standing at a stop of it, waiting there; after a gap, slower than walking, off the way (decision 92)', () => {
+    const halfway = placeOn(steps, starting(), fixAt(east(150), T), T);
+    // Two stops on at 8 m/s: the first fix off the walk could be a stray, the second boards
+    let state = placeOn(steps, halfway, fixAt(north(700, BOARD), T + 1_000, { speed: 8 }), T + 1_000);
+    assert.deepEqual([stepOf(steps, state).kind, state.offSince], ['walk', T + 1_000]);
+    state = placeOn(steps, state, fixAt(north(708, BOARD), T + 2_000, { speed: 8 }), T + 2_000);
+    assert.deepEqual([stepOf(steps, state).kind, state.stop, state.off, state.offSince, state.atStop], ['ride', 2, false, null, false]);
+    // Standing at a stop of it, off the walk: waiting there, though a stray
+    const standing = placeOn(steps, halfway, fixAt(STOPS[2], T + 1_000, { speed: 0 }), T + 1_000);
+    assert.deepEqual([stepOf(steps, standing).kind, standing.stop], ['wait', 2]);
+    // After a gap underground, two stops on, slower than walking between stops: off the way
+    const slow = placeOn(steps, halfway, fixAt(north(700, BOARD), T + 240_000, { speed: 1 }), T + 240_000);
+    assert.deepEqual([stepOf(steps, slow).kind, slow.off], ['walk', true]);
+    // The phone not saying how fast, a minute off the walk: by distance, as before
+    let unsaid = placeOn(steps, halfway, fixAt(north(700, BOARD), T + 1_000), T + 1_000);
+    unsaid = placeOn(steps, unsaid, fixAt(north(700, BOARD), T + 61_000), T + 61_000);
+    assert.deepEqual([stepOf(steps, unsaid).kind, unsaid.stop, unsaid.off], ['ride', 2, false]);
 });
 
 test('on the walk to a stop whose place is off where people wait: once the bus leaves, the first fix by its road a stop on boards them (decision 60)', () => {
@@ -365,15 +438,18 @@ test('a rough fix (over 200 m) places nobody and isn\'t remembered', () => {
     const state = placeOn(steps, starting(), fixAt(BOARD, T), T);
     const rough = placeOn(steps, state, fixAt(north(1_250, BOARD), T + 60_000, { accuracy: 250 }), T + 60_000);
     assert.deepEqual([rough.step, rough.stop, rough.moved, rough.off, rough.fix], [state.step, state.stop, false, false, state.fix]);
-    const fine = placeOn(steps, state, fixAt(north(1_250, BOARD), T + 60_000, { accuracy: 199 }), T + 60_000);
+    const fine = placeOn(steps, state, fixAt(north(1_250, BOARD), T + 60_000, { accuracy: 199, speed: 8 }), T + 60_000);
     assert.equal(fine.stop, 3);
 });
 
-test('at a stop within 20 m, or within a less exact fix\'s accuracy', () => {
+test('at a stop within 20 m, or within a less exact fix\'s accuracy; a fix rougher than 50 m never ends a walk (decision 92)', () => {
     const at = (point, accuracy) => stepOf(steps, placeOn(steps, starting(), fixAt(point, T, { accuracy }), T)).kind;
     assert.equal(at(east(285), 5), 'wait');
     assert.equal(at(east(240), 10), 'walk', '60 m short with a fix good to 10 m');
-    assert.equal(at(east(240), 70), 'wait', '60 m short with a fix good to 70 m');
+    assert.equal(at(east(255), 50), 'wait', '45 m short with a fix good to 50 m');
+    assert.equal(at(east(240), 70), 'walk', '60 m short with a fix good to 70 m');
+    assert.equal(at(BOARD, 51), 'walk', 'at the stop with a fix good to 51 m');
+    assert.equal(stepOf(steps, placeOn(steps, { ...starting(), step: 3 }, fixAt(DOOR, T, { accuracy: 80 }), T)).kind, 'last', 'nor the walk to the door');
 });
 
 test('left the start at 20 m; standing still 10 minutes with the page untouched as long pauses', () => {

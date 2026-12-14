@@ -34,8 +34,9 @@ import { walkSeconds } from '/tools/subway/city.js';
 import { isIdle } from '/tools/buses/timing.js';
 import { measure, reportOf, targetsOf } from './measure.js';
 import { ASK_EVERY_MS, ASKING_MS, busMovedWith, FASTER_THAN_WALKING, routesDue, seenWith, trailWith } from './bus-positions.js';
-import { boardBus, carry, GAP_MS, leftStart, offDue, placeOn, replanDue, REPLAN_MS, startOver, starting, stepOf, stillDue, waySteps } from './follow.js';
+import { boardBus, carry, GAP_MS, leftStart, offDue, placeOn, replanDue, REPLAN_MS, ROUGH_METRES, startOver, starting, stepOf, stillDue, waySteps } from './follow.js';
 import { halfWays, takenOption } from './half.js';
+import { walkBetween } from './plan.js';
 import { CHECK_WAIT_MS, checkStop, dueStops, firstBusSaid, hasBus, liveStatus, ON_THE_ROAD, ownBus, stillCaught, unanswered } from './live.js';
 import { tickets } from './tickets.js';
 import { leadOf } from './rank.js';
@@ -292,6 +293,10 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
     /** @type {{ from: Place | null, to: Place | null, at: number }} */
     let planned = { from, to, at: 0 };
     let moving = false;
+    // Walking is quicker: the answer drawn, and where it's to, for its
+    // minutes from each fix (decision 92); null otherwise
+    /** @type {{ now: AthensTime, answer: DoorToDoor, to: Place } | null} */
+    let walking = null;
     // The buses can't be had: their searches couldn't be started or failed
     // ('updated': most likely an older copy of them, with a newer Wayhop waiting)
     /** @type {boolean | 'updated'} */
@@ -473,9 +478,10 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
     const riding = () => Boolean(following && to && ride.left && ride.steps);
     /** @param {import('./buses.js').Point} position @returns {Place} */
     const here = position => ({ lat: position.lat, lng: position.lng, title: hereTitle });
-    // A way's rides, by the stops each boards and gets off at
+    // A way's rides, by the stops each boards and gets off at (the way's
+    // own while the rider waits at a later stop of a ride, decision 92)
     /** @param {import('./plan.js').TripOption} o */
-    const ridesOf = o => o.city ? o.rides.map(r => `${r.board.id}>${r.alight.id}`).join() : o.plan.legs.map(leg => `${leg.from}>${leg.to}`).join();
+    const ridesOf = o => o.city ? o.rides.map(r => `${(r.wayBoard ?? r.board).id}>${r.alight.id}`).join() : o.plan.legs.map(leg => `${leg.from}>${leg.to}`).join();
     // The way followed, told apart by its rides and, when its last bus can
     // be any of several, by every ride that can be (decision 67): the answer
     // for leaving now's way can ride between the same stops as the half
@@ -744,6 +750,9 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
         const final = restore && (key === restore.key || forTrip(half));
         if (key === ride.key) {
             if (final) ride.restore = null;
+            // As timed now: waiting at a later stop of a ride, it boards
+            // there, where their own bus is asked for (decision 92)
+            if (o && ride.way) ride.way = o;
             // The way switched to that was kept with the ride, taken up (resume)
             if (o && !ride.targets) ride.targets = targetsOf(o, railOn(date));
             return [];
@@ -786,6 +795,17 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
         if (!position || !replanDue({ lat: from.lat, lng: from.lng, at: planned.at }, position, moment.ms)) return [];
         from = here(position);
         return render({ moved: true }, moment);
+    };
+    // Walking is quicker, and My location follows the rider: the walk's
+    // minutes from each fix, with no new search (decision 92); in sight, not
+    // while the keyboard is in the answer, as for a refresh
+    /** @param {Fix} position @param {boolean} held @param {Moment} moment @returns {TripJob[]} */
+    const walkOn = (position, held, moment) => {
+        if (!walking || walking.to !== to || moment.hidden || held || (position.accuracy != null && position.accuracy > ROUGH_METRES)) return [];
+        const walk = walkBetween(position, walking.to);
+        if (walk.minutes === walking.answer.walk.minutes) return [];
+        walking = { ...walking, answer: { ...walking.answer, walk } };
+        return [{ do: 'render', now: walking.now, answer: walking.answer, ways: [], view: null, offered: null, speak: false, sayHalf: false }];
     };
     // Off the way (decision 50), by a fix or by the minute going by since
     // the first fix off it: planned again from where the rider is, as a new
@@ -867,6 +887,7 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
     const drawing = ({ now, answer, speak, sayHalf }, moment) => {
         /** @type {TripJob[]} */
         const jobs = [];
+        walking = answer.walkFirst && to ? { now, answer, to } : null;
         const shown = halfNow();
         const plain = !answer.walkFirst && !answer.options[0]?.morning;
         const all = shown && plain ? halfWays(shown.view, now.seconds) : [];
@@ -1297,7 +1318,7 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
                 return [];
             }
             if (ride.steps) return placeFix(event.position, event.held, moment);
-            return replanIfMoved(event.position, event.held, moment);
+            return [...walkOn(event.position, event.held, moment), ...replanIfMoved(event.position, event.held, moment)];
         },
         // Blocked, it can't follow anything. Said only when someone pressed it
         // and is waiting for it

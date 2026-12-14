@@ -158,6 +158,25 @@ test('a tram ride by GPS: the wait for it, each stretch doors to doors, how long
     assert.deepEqual(r.wait, { stop: 'a', s: 120, by: 'gps' }, 'from reaching the stop to the tram leaving it');
 });
 
+test('waiting at a later stop of the tram than the way\'s own (decision 92, the T6 of 7 December at Agia Paraskevi): measured from there, the wait at it, the stretches after it', () => {
+    const f = JSON.parse(readFileSync(new URL('./fixtures/follow/t6-back.json', import.meta.url), 'utf8'));
+    const { points } = f.steps[1];
+    const target = { line: 'T6', dir: 'syntagma', stops: points.map((_, i) => `s${i}`), points };
+    let state = starting();
+    let m = null;
+    for (const fix of f.waiting) {
+        state = placeOn(f.steps, state, fix, fix.at);
+        const next = measure(m, { steps: f.steps, state, targets: [target], fix });
+        assert.equal(next.report, null, 'nothing sent while the ride goes on');
+        m = next.measuring;
+    }
+    assert.equal(m.before, 2, 'from Agia Paraskevi');
+    const r = reportOf(m);
+    assert.equal(r.wait.stop, 's2');
+    assert.ok(r.wait.s >= 600 && r.wait.s <= 625, `from 23:22:41 to the tram leaving at about 23:33: ${r.wait.s} s`);
+    assert.deepEqual(r.stretches.map(({ from, to }) => [from, to]), [['s3', 's4']], 'the stop after it to the next; none from where the rider waited');
+});
+
 test('a run to the doors isn\'t the tram leaving, nor a walk on the platform; a stop at traffic lights between stops isn\'t a stop', () => {
     const fixes = tramRide();
     // A jog at 3 m/s on the platform, under MOVING_SPEED

@@ -67,7 +67,7 @@ export const MOST = 40;
 /**
  * A ride being measured: which (`target`, `key`), the steps it's on and its
  * ride step's place in them, the stops done before measuring began
- * (`before`: none can be timed), when the rider reached the stop boarded at
+ * (`before`: none can be timed; waiting, the stop waited at), when the rider reached the stop boarded at
  * (GPS; -1: by a network fix, so the wait can't be timed) and when the train
  * left it (GPS), each stop it came to, when it came to the last
  * (`ended`, ms; null before), and when the last GPS position came (`gps`,
@@ -136,9 +136,13 @@ export function measure(m, { steps, state, targets, fix }) {
         report = reportOf(m);
         m = null;
     }
+    // Waiting at another stop of the ride (decision 92): measured from there,
+    // as nothing is yet but the wait (stops seen while waiting are the
+    // rider's, not the train's)
+    if (m && step?.kind === 'wait' && state.step === m.rideStep - 1 && state.stop !== m.before) m = null;
     if (!m && target && step) {
         const rideStep = step.kind === 'wait' ? index + 1 : index;
-        m = { target, key: keyOf(target), steps, rideStep, before: step.kind === 'ride' ? state.stop : 0, platform: null, departed: null, seen: [], ended: null, gps: null };
+        m = { target, key: keyOf(target), steps, rideStep, before: state.stop, platform: null, departed: null, seen: [], ended: null, gps: null };
     }
     if (!m) return { measuring: null, report };
     const next = fed(m, step?.kind ?? 'arrived', state, fix);
@@ -167,7 +171,7 @@ function fed(m, kind, state, fix) {
     if (by === 'gps') {
         const speed = fix.speed ?? 0;
         // The train leaving the stop boarded at
-        if (departed === null && !seen.length && speed >= MOVING_SPEED && metres(fix, points[0]) <= AWAY_METRES && (riding || waiting)) departed = fix.at;
+        if (departed === null && !seen.length && speed >= MOVING_SPEED && metres(fix, points[m.before]) <= AWAY_METRES && (riding || waiting)) departed = fix.at;
         // Standing at a stop past the last one seen: come to it; at the last one seen: still there
         const ahead = points.slice(Math.max(reached, 1)).reduce((best, p, i) => metres(fix, p) < metres(fix, points[best]) ? Math.max(reached, 1) + i : best, Math.max(reached, 1));
         const at = metres(fix, points[ahead]) <= STOP_METRES;
@@ -210,7 +214,7 @@ export function reportOf(m) {
     const stops = m.seen.filter(s => s.by === 'gps' && s.left && s.stop < last)
         .map(s => ({ stop: ids[s.stop], s: Math.round((s.leave - s.arrive) / 1000), by: s.by })).slice(0, MOST);
     const wait = m.platform !== null && m.platform >= 0 && m.departed !== null && m.departed > m.platform
-        ? { stop: ids[0], s: Math.round((m.departed - m.platform) / 1000), by: /** @type {By} */ ('gps') } : null;
+        ? { stop: ids[m.before], s: Math.round((m.departed - m.platform) / 1000), by: /** @type {By} */ ('gps') } : null;
     if (!stretches.length && !stops.length && !wait) return null;
     const first = m.departed ?? m.seen[0]?.arrive ?? /** @type {number} */ (m.platform);
     const when = athensNow(new Date(first));

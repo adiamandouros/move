@@ -1,6 +1,6 @@
 # 91. The trip page knows the bus the rider is on, by the bus they move with
 
-Decided 2026-12-07 · In force
+Decided 2026-12-07 · Replaced by [92](0092-following-by-speed.md)
 
 ## Situation
 
