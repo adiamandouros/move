@@ -260,10 +260,11 @@ test.describe('the trip page', () => {
     });
 
     test('the tram, unless it\'s hidden on the Subway page: then the metro alone, the trip kept planned again on it', async ({ page }) => {
+        // (To the park, Άλσος, every way now walks as long as walking there: decision 93)
         await page.goto('/trip');
         await from(page).fill('Σταύρου 1');
         await list(page, 'from').first().click();
-        await to(page).fill('Άλσος');
+        await to(page).fill('Μενελάου 45');
         await list(page, 'to').first().click();
         await expect(page.locator('.trip-card').first()).toBeVisible();
         await expect(page.locator('#trip-result .line-t6').first()).toBeVisible();

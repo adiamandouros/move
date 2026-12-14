@@ -126,16 +126,53 @@ test('along the coast, the tram instead of an hour\'s walk to the metro', () => 
     assert.equal(tram.walkFirst, false);
     assert.deepEqual(tram.options[0].plan.legs.map(leg => leg.line), ['T7']);
     assert.ok(tram.options[0].minutes <= 30, `${tram.options[0].minutes}`);
-    // The metro alone, as when the tram is hidden: walk to the metro for most of an hour
+    // The metro alone, as when the tram is hidden: walking to the metro
+    // takes most of an hour, longer than walking along the coast, so none is
+    // offered and walking is the answer (decision 93)
     const metro = doorToDoor(rail, from, to, NOW);
-    assert.ok(metro.options.every(o => o.plan.legs.every(leg => !network.lines[leg.line].tram)));
-    assert.ok(metro.options[0].start.walk.minutes > 45);
+    assert.deepEqual(metro.options, []);
+    assert.equal(metro.walkFirst, true);
+    assert.equal(metro.walk.minutes, 41);
 });
 
 test('the same way is offered once, however it\'s walked to: from the stop, or from the station beside it', () => {
     for (const [from, to] of [[menelaou, syntagma], [syntagma, { lat: 0, lng: 0, station: 'kasomouli' }], [{ lat: 37.958, lng: 23.73 }, { lat: 37.9595, lng: 23.7185 }]]) {
         const ways = doorToDoor(network, from, to, NOW).options.map(o => `${o.plan.legs[0].from} ${o.plan.legs.map(leg => leg.line)}`);
         assert.deepEqual(ways, [...new Set(ways)]);
+    }
+});
+
+// Walking to Viantos from Neos Kosmos on the tram ride of 7 Dec 2026, where
+// the phone was at 21:49:57, 21:51:57 and 21:53:57 (decision 93)
+const viantos = { lat: 37.93927, lng: 23.71169 };
+const walkingAt = (hms, from) => doorToDoor(network, from, viantos, { ...NOW, seconds: hms.split(':').reduce((s, n) => s * 60 + Number(n), 0) });
+const lines = o => o.plan.legs.map(leg => `${leg.line} ${leg.from}>${leg.to}`).join(' + ');
+
+test('the same tram caught from another stop is one way, the one that walks the least (decision 93)', () => {
+    // Was the 22:08 T6 from Agia Fotini (2′ on foot), Aigaiou (7′) and Megalou Alexandrou (10′)
+    const { options, walkFirst } = walkingAt('21:49:57', { lat: 37.94757, lng: 23.71578 });
+    assert.equal(walkFirst, true);
+    assert.deepEqual(options.map(lines), ['T6 agia-fotini>agia-paraskevi-tram']);
+    assert.equal(options[0].start.walk.minutes, 2);
+});
+
+test('a way that walks as long as walking all the way is never offered (decision 93)', () => {
+    // 10′ on foot from the door: the T6 from Agia Paraskevi back to Mideias - Mykalis walked 7′ + 4′
+    const nearer = walkingAt('21:51:57', { lat: 37.94389, lng: 23.71414 });
+    assert.equal(nearer.walk.minutes, 10);
+    assert.deepEqual(nearer.options.map(lines), ['T6 megalou-alexandrou>agia-paraskevi-tram']);
+    // 2′ from the door: the three ways walked 5′ to 9′, so walking is the answer alone
+    const there = walkingAt('21:53:57', { lat: 37.94010, lng: 23.71290 });
+    assert.equal(there.walk.minutes, 2);
+    assert.deepEqual(there.options, []);
+    assert.equal(there.walkFirst, true);
+    // Nor, with the buses, any way of the city's search
+    for (const to of [syntagma, viantos, { lat: 37.9535, lng: 23.736 }]) {
+        const { options, walk } = doorToDoor(network, menelaou, to, NOW, withBuses(to));
+        for (const o of options) {
+            const walks = o.city ? [o.firstWalk, o.lastWalk, ...o.rides.map(ride => ride.walkBefore)] : [o.start.walk, o.end.walk];
+            assert.ok(walks.reduce((sum, w) => sum + (w?.meters ?? 0), 0) < walk.meters, `${o.minutes}′ walks as long as walking ${walk.minutes}′`);
+        }
     }
 });
 
@@ -251,7 +288,8 @@ test('the half hour: a departure every 2 minutes, one at a time, and what kind o
     assert.deepEqual(step.value.departures, Array.from({ length: 16 }, (_, i) => NOW.seconds + i * 120));
     assert.equal(step.value.kind, 'depends', 'by the 040, or by M2 from Syggrou-Fix');
     const near = NEAR_MINUTES * 60;
-    assert.deepEqual(step.value, answer(city, city.near(menelaou, near), city.near(syntagma, near), NOW.seconds), 'the lab\'s answer, as it is');
+    assert.deepEqual(step.value, answer(city, city.near(menelaou, near), city.near(syntagma, near), NOW.seconds, { walkMost: walkSeconds(menelaou, syntagma) }),
+        'the lab\'s answer, none walking as long as walking there (decision 93)');
     const fix = { lat: rail.stations['syggrou-fix'].coords[0], lng: rail.stations['syggrou-fix'].coords[1] };
     const noon = { ...NOW, seconds: 12 * 3600 };
     const clear = answer(city, city.near(menelaou, near), city.near(fix, near), noon.seconds);

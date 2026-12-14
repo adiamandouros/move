@@ -105,12 +105,14 @@ function later(now, minutes) {
     return seconds < DAY ? { ...now, seconds } : { ...nextDay(now), seconds: seconds - DAY };
 }
 
-// The minutes on foot of a metro or tram option: to the station and from the
-// last, to and from a stop beside one, and between stations on the way
-/** @param {Rail} rail @param {Near} start @param {Near} end @param {import('/tools/subway/network.js').PlannedRoute} plan */
-const walkedMinutes = (rail, start, end, plan) => (start.walk?.minutes ?? 0) + (end.walk?.minutes ?? 0)
-    + (plan.walkFirst ?? 0) + (plan.walkLast ?? 0)
+// The minutes on foot of a metro or tram option between its stations: to
+// and from a stop beside one, and between stations on the way
+/** @param {Rail} rail @param {import('/tools/subway/network.js').PlannedRoute} plan */
+const stationWalks = (rail, plan) => (plan.walkFirst ?? 0) + (plan.walkLast ?? 0)
     + plan.legs.reduce((sum, leg, i) => sum + (i && plan.legs[i - 1].to !== leg.from ? (rail.walks ?? {})[plan.legs[i - 1].to][leg.from] : 0), 0);
+// ...and with the walk to the first station and from the last
+/** @param {Rail} rail @param {Near} start @param {Near} end @param {import('/tools/subway/network.js').PlannedRoute} plan */
+const walkedMinutes = (rail, start, end, plan) => (start.walk?.minutes ?? 0) + (end.walk?.minutes ?? 0) + stationWalks(rail, plan);
 
 /** @param {Rail} rail @param {Near} start @param {Near} end @param {AthensTime} now @param {Place} from @param {Place} to */
 function option(rail, start, end, now, from, to) {
@@ -149,12 +151,20 @@ function soonest(rail, pairs, now) {
     return [...at].sort((a, b) => a[1] - b[1]).map(([pair]) => pair);
 }
 
-/** @param {MetroOption} o */
-const linesOf = o => o.plan.legs.map(leg => leg.line).join();
-// From the same station or stop on the same lines, however it's walked to
-// (the city's search keeps its ways apart itself)
+/** @param {TripOption} o */
+const linesOf = o => (o.city ? o.rides : o.plan.legs).map(ride => ride.line).join();
+// The same trains, trams or buses, however they're caught: from the same
+// station or stop on the same lines, however it's walked to, or on the same
+// lines getting to the door the same minute, from another stop (decision 93,
+// as the city's search folds its own ways)
 /** @param {TripOption} a @param {TripOption} b */
-const sameWay = (a, b) => !a.city && !b.city && a.plan.legs[0].from === b.plan.legs[0].from && linesOf(a) === linesOf(b);
+const sameWay = (a, b) => linesOf(a) === linesOf(b)
+    && (Math.round(a.arrives / 60) === Math.round(b.arrives / 60) || (!a.city && !b.city && a.plan.legs[0].from === b.plan.legs[0].from));
+// An option's metres on foot, all its walks added up
+/** @param {Rail} rail @param {TripOption} o */
+const walkedMeters = (rail, o) => o.city
+    ? [o.firstWalk, o.lastWalk, ...o.rides.map(ride => ride.walkBefore)].reduce((sum, walk) => sum + (walk?.meters ?? 0), 0)
+    : (o.start.walk?.meters ?? 0) + (o.end.walk?.meters ?? 0) + stationWalks(rail, o.plan) * METERS_PER_MINUTE;
 // An option's walk from the door and to it, in minutes
 /** @param {TripOption} o */
 const endWalks = o => o.city ? [o.firstWalk?.minutes ?? 0, o.lastWalk?.minutes ?? 0] : [o.start.walk?.minutes ?? 0, o.end.walk?.minutes ?? 0];
@@ -178,18 +188,21 @@ export function doorToDoor(rail, from, to, now, { buses = [] } = {}) {
     // Every trip between the nearest stations, and the quickest few others
     const nearest = pairs.filter(({ start, end }) => start.nearest && end.nearest);
     const tried = [...nearest, ...soonest(rail, pairs.filter(pair => !nearest.includes(pair)), now).slice(0, SEARCHED_PAIRS)];
+    const walk = walkBetween(from, to);
+    // Never one that walks as long as walking all the way (decision 93)
     const found = [
         ...tried.map(({ start, end }) => option(rail, start, end, now, from, to)).filter(o => o !== null),
         ...buses,
-    ];
+    ].filter(o => walkedMeters(rail, o) < walk.meters);
     // The morning's first trains only if no trip can be made tonight
     const tonight = found.filter(o => !o.morning);
-    const options = (tonight.length ? tonight : found)
-        .sort((a, b) => a.cost - b.cost || a.arrives - b.arrives || a.changes - b.changes)
-        // Ways that read the same: the first
-        .filter((o, i, all) => !all.slice(0, i).some(other => sameWay(other, o)))
-        .slice(0, MAX_OPTIONS);
-    const walk = walkBetween(from, to);
+    const pool = (tonight.length ? tonight : found)
+        .sort((a, b) => a.cost - b.cost || a.arrives - b.arrives || a.changes - b.changes);
+    const meters = new Map(pool.map(o => [o, walkedMeters(rail, o)]));
+    // The same ways: the one that walks the least, else the first
+    /** @param {TripOption} a @param {TripOption} b */
+    const better = (a, b) => /** @type {number} */ (meters.get(a)) - /** @type {number} */ (meters.get(b)) || pool.indexOf(a) - pool.indexOf(b);
+    const options = pool.filter(o => !pool.some(other => other !== o && sameWay(other, o) && better(other, o) < 0)).slice(0, MAX_OPTIONS);
     const best = options[0];
     return {
         options, walk,

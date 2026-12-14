@@ -22,8 +22,10 @@ const { aheadWays, cityPlanner, halfHour, halfView, hereWays, LIVE_STOPS, liveWa
 const live = await browserModule('tools/trip/client/live.js');
 const { halfWays } = await browserModule('tools/trip/client/half.js');
 const { withTram } = await browserModule('tools/subway/client/network.js');
+const { walkSeconds } = await browserModule('tools/subway/client/city.js');
+const { findWays, fold } = await browserModule('tools/subway/client/ways.js');
 const { latinName } = await browserModule('public/js/core/text.js');
-const { rowKey } = await browserModule('tools/subway/client/answer.js');
+const { answer, rowKey } = await browserModule('tools/subway/client/answer.js');
 const network = withTram(rail);
 const city = cityPlanner(rail, buses, 3);
 
@@ -316,10 +318,12 @@ test('a way that can\'t be made from now, as its last bus has gone for the night
 
 test('any bus from near the door: the stops with a bus the rider can catch first, by when it comes, the rest nearest first; at most 10 asked', () => {
     // From Menelaou 45 to Tavros, any of 11 stops' buses (each bus at the
-    // stop reached first: from Menelaou to Syggrou-Fix, 7 stops' buses)
+    // stop reached first: from Menelaou to Syggrou-Fix, 7 stops' buses), in
+    // the lab's answer: the Trip page's offers none that walks as long as
+    // walking there, 9 of them (decision 93)
     const from = { lat: 37.955, lng: 23.707 };
     const fix = point('tavros');
-    const [row] = shownRows(answered(from, fix, at(12)));
+    const [row] = shownRows(answer(city, city.near(from, 16 * MIN), city.near(fix, 16 * MIN), 12 * 3600));
     assert.ok(row.bundle && row.stops.length > LIVE_STOPS, `${row.stops.length} stops`);
     const doors = new Set(city.near(fix, 15 * MIN).filter((_, i) => i % 2 === 0));
     const busAt = ({ stop, walk, lines }, after) => {
@@ -678,6 +682,23 @@ test('walking or waiting: the ways from where the rider is, leaving now, one of 
     assert.ok(way.asks.length <= 1);
     // Nowhere near a stop: none
     assert.deepEqual(hereWays(city, { lat: 38.3, lng: 23.2 }, station('syntagma'), busThenTrain, 0, at(10)), []);
+});
+
+test('walking or waiting: no way from where the rider is that walks as long as walking there, nor in the half hour (decision 93)', () => {
+    // Menelaou 45 to Tavros: buses from stops on the way, that walk as much as walking does
+    const here = { lat: 37.955, lng: 23.707 };
+    const tavros = point('tavros');
+    const most = walkSeconds(here, tavros);
+    const near = 16 * MIN;
+    const all = fold(findWays(city, city.near(here, near, -1, 'in'), city.near(tavros, near, -1, 'out'), 12 * 3600));
+    assert.ok(all.filter(way => way.walk >= most).length > 5, 'the search finds them');
+    const found = hereWays(city, here, tavros, busThenTrain, 0, at(12));
+    assert.ok(found.length > 0, 'others still');
+    assert.ok(found.every(({ way }) => way.walk < most), found.map(({ key, way }) => `${key} ${way.walk}`).join(' / '));
+    const half = answered(here, tavros, at(12));
+    assert.ok(half.rows.length > 0);
+    assert.ok(half.rows.every(row => row.best.every(way => !way || way.walk < most)));
+    assert.equal(half.rows.find(row => row.bundle).stops.length, 2, 'any bus from 2 stops, not 11');
 });
 
 test('off the 040, walking to the M2: what\'s left of the way followed (the M2 from there) isn\'t another way, as the T6 after the M3 was on 7 Dec', () => {

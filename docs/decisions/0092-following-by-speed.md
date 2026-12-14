@@ -1,6 +1,6 @@
 # 92. The trip page follows the rider by speed, and off a tram or a bus only at a stop
 
-Decided 2026-12-14 · In force
+Decided 2026-12-14 · Replaced by [93](0093-the-ways-offered.md)
 
 ## Situation
 
