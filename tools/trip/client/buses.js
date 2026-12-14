@@ -1,5 +1,5 @@
 import { answering, quickerWay, rowKey, TIE_SECONDS } from '/tools/subway/answer.js';
-import { AFTER_WALK_SECONDS, busDay, CHANGE_SECONDS, createPlanner, joinNetwork, METERS_PER_MINUTE, streetEnd } from '/tools/subway/city.js';
+import { AFTER_WALK_SECONDS, busDay, CHANGE_SECONDS, createPlanner, joinNetwork, METERS_PER_MINUTE, streetEnd, walkSeconds } from '/tools/subway/city.js';
 import { findWays, fold, secondsTo } from '/tools/subway/ways.js';
 import { cost, weighed } from '/tools/subway/weights.js';
 import { NEAR_MINUTES } from './plan.js';
@@ -321,12 +321,13 @@ function cityOption(planner, way, { access, egress, from, to }, now, lines = way
 /**
  * The half hour's answer (answer.js): every departure in the next 30 minutes,
  * one every 2, a departure at a time. What kind of answer the trip has: one
- * clear way, a decision on the way, or it depends (roadmap Plan 7)
+ * clear way, a decision on the way, or it depends (roadmap Plan 7). None
+ * that walks as long as walking all the way (decision 93)
  * @param {Planner} planner @param {Point} from @param {Point} to @param {{ seconds: number }} now
  */
 export function halfHour(planner, from, to, now) {
     const [access, egress] = ends(planner, from, to);
-    return answering(planner, access, egress, now.seconds);
+    return answering(planner, access, egress, now.seconds, { walkMost: walkSeconds(from, to) });
 }
 
 // How many ways the half hour's answer shows, as the answer for leaving now does (plan.js),
@@ -656,7 +657,8 @@ function timedOther(planner, from, to, row, way, now, live, { step = null, own =
  * soonest there first, but the way shown in full, `row`'s for `departure`:
  * neither it nor what's left of it from the ride they walk to or wait for
  * (`step`), which from there is the same way (the T6 alone, waiting for it
- * after the M3, on the tram ride of 7 Dec 2026)
+ * after the M3, on the tram ride of 7 Dec 2026), nor one that walks as long
+ * as walking there from here (decision 93)
  * @param {Planner} planner @param {Point} here @param {Point} to
  * @param {import('/tools/subway/answer.js').Row} row @param {number} departure @param {{ seconds: number }} now
  * @param {LiveStep | null} [step]
@@ -670,9 +672,11 @@ export function hereWays(planner, here, to, row, departure, now, step = null) {
     const itself = new Set([way, left].flatMap(each => each ? [rowKey(planner, each)] : []));
     /** @type {Map<string, Ahead>} */
     const found = new Map();
+    // None that walks as long as walking there from here (decision 93)
+    const most = walkSeconds(here, to);
     for (const each of fold(findWays(planner, access, egress, now.seconds))) {
         const key = rowKey(planner, each);
-        if (!itself.has(key) && !found.has(key)) found.set(key, { key, way: each, leg: -1 });
+        if (each.walk < most && !itself.has(key) && !found.has(key)) found.set(key, { key, way: each, leg: -1 });
     }
     return [...found.values()];
 }

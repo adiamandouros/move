@@ -70,7 +70,12 @@ export function rowKey(planner, way) {
 /** @param {number[]} sorted @param {number} q */
 const quantile = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
 
-/** @typedef {{ window?: number, step?: number, walkLimit?: number, badDay?: Planner }} Options */
+/**
+ * walkMost: seconds on foot a way must walk less than to be offered: the
+ * walk from the door to the door, as a way that walks as long as that is
+ * never one (decision 93)
+ * @typedef {{ window?: number, step?: number, walkLimit?: number, badDay?: Planner, walkMost?: number }} Options
+ */
 
 /**
  * The rows of every departure from `now` to the end of the window, the best
@@ -92,7 +97,7 @@ export function answer(planner, access, egress, now, options) {
  * @param {Planner} planner @param {number[]} access @param {number[]} egress @param {number} now @param {Options} [options]
  * @returns {Generator<void, Answer>}
  */
-export function* answering(planner, access, egress, now, { window = WINDOW_SECONDS, step = STEP_SECONDS, walkLimit, badDay = planner } = {}) {
+export function* answering(planner, access, egress, now, { window = WINDOW_SECONDS, step = STEP_SECONDS, walkLimit, badDay = planner, walkMost = Infinity } = {}) {
     /** @type {number[]} */
     const departures = [];
     for (let at = now; at <= now + window; at += step) departures.push(at);
@@ -103,6 +108,7 @@ export function* answering(planner, access, egress, now, { window = WINDOW_SECON
     const byKey = new Map();
     for (const [d, at] of departures.entries()) {
         for (const found of fold(findWays(planner, access, egress, at, { walkLimit }))) {
+            if (found.walk >= walkMost) continue;
             const way = { ...found, cost: cost(badDay, found, at, access, egress) };
             const key = rowKey(planner, way);
             let row = byKey.get(key);
