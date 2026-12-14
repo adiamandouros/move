@@ -81,6 +81,20 @@ import { aheadWays, busOptions, cityPlanner, halfHour, halfView, hereWays, liveW
  *   | { id: number, error: true }} Answered
  */
 
+// Later than this after the way followed, another way isn't shown to the
+// rider at all, nor asked for (decision 93: 60 stays, 61 goes)
+export const LATEST_MINUTES = 60;
+
+/**
+ * Whether another way, timed to get there at `arrives`, is shown to a rider
+ * followed along a way that gets there at `theirs` (seconds from midnight):
+ * on a ride, only when it's sooner than staying on, as one slower is just a
+ * detour off it (decision 83); walking or waiting, unless it's more than
+ * LATEST_MINUTES after, in whole minutes as on the Subway page (decision 93)
+ * @param {number} arrives @param {number} theirs @param {boolean} riding
+ */
+export const shownToRider = (arrives, theirs, riding) => riding ? arrives < theirs : Math.floor(arrives / 60) - Math.floor(theirs / 60) <= LATEST_MINUTES;
+
 /**
  * @param {{ loadBuses: () => Promise<import('../../../types/data.js').Buses>,
  *   loadTrains?: () => Promise<import('../../../types/data.js').Trains | null>, post: (message: Answered) => void,
@@ -177,8 +191,7 @@ export function searcher({ loadBuses, loadTrains = async () => null, post, pause
                 const found = current.ahead?.of === of && current.ahead.found && !declined.includes(current.ahead.found.key) ? current.ahead.found : null;
                 way = full ? liveWay(current.planner, current.from, current.to, full, at, now, stops, { ...options, ahead: found }) : null;
                 // The other ways shown to the rider, but the switch's, each
-                // timed; on a ride, only those there sooner than staying on
-                // (decision 83): one slower is just a detour off it
+                // timed, as shownToRider says
                 if (way && current.onward?.of === followed) {
                     const { ways, here: from } = current.onward;
                     const switchTo = way.switchTo?.key;
@@ -188,7 +201,7 @@ export function searcher({ loadBuses, loadTrains = async () => null, post, pause
                         if (others.length >= OTHERS) break;
                         if (each.key === switchTo) continue;
                         const timed = onwardWay(current.planner, each.leg < 0 && from ? from : current.from, current.to, each, now, stops, { step, own, trains });
-                        if (timed && (!riding || timed.option.arrives < way.option.arrives)) others.push(timed);
+                        if (timed && shownToRider(timed.option.arrives, way.option.arrives, riding)) others.push(timed);
                     }
                 }
             } catch { /* the way as the half hour has it */ }

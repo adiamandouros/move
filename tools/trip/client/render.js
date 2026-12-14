@@ -1,7 +1,7 @@
 import { distanceMeters } from '/js/core/geo.js';
 import { closableNotice, externalLink, format, formatHtml, html, icon, localName, notice, walkingUrl } from '/js/core/html.js';
 import { language, localHref, t } from '/js/core/i18n.js';
-import { liftNotice, liftSummary, metroStations, ridePlatforms, stepFreeGaps } from '/js/core/lifts.js';
+import { liftNotice, liftSummary, metroStations, ridePlatforms, stepFreeGaps, stepFreeMark } from '/js/core/lifts.js';
 import { busPlate, exitSign, linePill, pillList, stationSign } from '/js/core/lines.js';
 import { clockTime, diagramLegend, diagramSymbols } from '/js/core/metro.js';
 import { latinName } from '/js/core/text.js';
@@ -9,7 +9,7 @@ import { aboutTime, epochAt, minutesBadge, minutesLeft, minutesMark, minutesWord
 import { changeExit } from '/tools/subway/city.js';
 import { legPositions } from '/tools/subway/network.js';
 import { arrivalRows, headerBadge, nextBus, stopRow, viewHref } from '/tools/buses/render.js';
-import { legCard, ticketNote } from '/tools/subway/render.js';
+import { legCard, SLOWER_MINUTES, ticketNote } from '/tools/subway/render.js';
 import { stripParts, wayStrip } from '/tools/subway/strip.js';
 import { asLate, wayLegs } from './legs.js';
 import { takenOption } from './half.js';
@@ -537,13 +537,13 @@ const walkShort = o => formatHtml(t('trip.walk-short'), { minutes: walkMinutes(w
 
 // Another way, on one line
 /** @param {Rail} rail @param {TripOption} o */
-function otherCard(rail, o) {
+function otherCard(rail, o, mark = /** @type {import('/js/core/html.js').Html | ''} */ ('')) {
     const pills = o.city ? o.rides.map(ride => pill(rail, ride)) : o.plan.legs.map(leg => linePill(leg.line, rail.lines[leg.line].name, 'm'));
     const from = o.city ? stopName(rail, o.rides[0].board) : stationName(rail, o.plan.legs[0].from);
     return html`<div class="trip-card">
         <div class="trip-card-head">
             ${!o.morning && html`<h3 class="trip-total trip-total-small">${totalMinutes(o)}</h3>`}
-            <span class="trip-arrives">${when(o)}</span>
+            <span class="trip-arrives">${when(o)}</span>${mark}
         </div>
         ${tripStrip(rail, o, true)}
         <p class="trip-other">${walkToFirst(o) > 0 && html`${walkShort(o)} · `}${pills} ${format(t('trip.from-station'), { station: from })}</p>
@@ -597,6 +597,18 @@ export function stepFreeSummary(rail, ways, lifts) {
     return liftSummary(lifts, ids, id => stationName(rail, id), gaps);
 }
 
+// While the rider is followed, the notice is their way's alone, and another
+// way says at the end of its heading what the notice would have said of it
+// (decision 93): the step-free symbol, in the warning's colour where a
+// station can't be reached step-free, and the notice's first line for a
+// screen reader; nothing when it would say nothing
+/** @param {Rail} rail @param {TripOption} o @param {Lifts | null} lifts */
+function stepFreeIcon(rail, o, lifts) {
+    const { ids, gaps } = access(rail, [o]);
+    const mark = stepFreeMark(lifts, ids, id => stationName(rail, id), gaps);
+    return mark ? html`<span class="trip-step-free trip-step-free-${mark.tone}">${icon('step-free')}<span class="sr-only">, ${mark.summary}</span></span>` : '';
+}
+
 // Above the answer, what it's missing (decision 43): the buses' times, or
 // the suburban railway's for today (decision 41). An error; but a newer
 // Wayhop waiting to take over ('updated', main.js) is how to read it, about
@@ -613,7 +625,9 @@ function missing(noBuses, noTrains) {
 // the searches, with a newer Wayhop waiting to take over (main.js).
 // noTrains: the suburban railway has no times for today. checking: the next
 // half hour is being worked out, and may take its place (renderHalf). lifts,
-// liftsOpen: for the step-free notice; timetableOpen: whether the warning
+// liftsOpen: for the step-free notice, of the first way alone while the
+// rider is followed (`following`), the others marked (decision 93);
+// timetableOpen: whether the warning
 // that the timetable has ended is open. `now`: seconds from midnight, for the
 // minutes, `epoch` the same moment since 1970, for them to count down by
 // themselves (decision 61; none, as on the server, and they don't); `weekday` (0 = Sunday) and `date` in Athens, for the trains of
@@ -631,11 +645,13 @@ export function renderTrip(rail, { options, walk, walkFirst, longWalk }, to, { n
     const [best, ...others] = options;
     const trainsStopped = best?.morning;
     const drawn = { now, epoch, weekday, date, stations };
+    // Followed, the notice is the way followed's, the others marked (decision 93)
+    const mine = following && best ? [best] : options;
     return html`
         ${missing(noBuses, noTrains)}
         ${expired && timetableEnded(timetableOpen)}
         ${trainsStopped && notice('info', 'night', t('trip.no-trains'), 'mb-3')}
-        ${stepFree(rail, options, lifts, liftsOpen)}
+        ${stepFree(rail, mine, lifts, liftsOpen)}
         ${walkFirst && !trainsStopped && walkCard(walk, to)}
         ${best && (walkFirst && !trainsStopped
             ? html`<h2 class="route-option-label">${t('trip.other-ways')}</h2>${otherCard(rail, best)}`
@@ -643,7 +659,7 @@ export function renderTrip(rail, { options, walk, walkFirst, longWalk }, to, { n
         ${checking && html`<p class="trip-other" id="trip-checking">${t('trip.half-checking')}</p>`}
         ${longWalk && !walkFirst && longWalkNotice()}
         ${others.length > 0 && !(walkFirst && !trainsStopped) && html`<h2 class="route-option-label">${t('trip.other-ways')}</h2>`}
-        ${others.map(o => otherCard(rail, o))}`;
+        ${others.map(o => otherCard(rail, o, following ? stepFreeIcon(rail, o, lifts) : ''))}`;
 }
 
 // That the metro timetable has ended: one closed line until opened
@@ -761,8 +777,9 @@ function firstBusLive(o, clock) {
 /**
  * @param {Rail} rail @param {{ row: Pick<HalfRow, 'key' | 'bundle' | 'lines'>, o: BusOption }} way @param {{ option: BusOption } | null} [timed]
  * @param {Clock} [clock] @param {boolean} [take] @param {boolean} [checking]
+ * @param {import('/js/core/html.js').Html | ''} [mark] at the end of its heading: what the step-free notice would say of it (stepFreeIcon)
  */
-function halfOther(rail, { row, o }, timed = null, clock = { seconds: 0, epoch: null }, take = false, checking = false) {
+function halfOther(rail, { row, o }, timed = null, clock = { seconds: 0, epoch: null }, take = false, checking = false, mark = '') {
     const shown = timed?.option ?? o;
     const rides = row.bundle ? shown.rides.slice(0, -1) : shown.rides;
     const pills = [...rides.map(ride => pill(rail, ride)), row.bundle && pillList(row.lines.map(line => busPlate(line, 'm')))];
@@ -777,7 +794,7 @@ function halfOther(rail, { row, o }, timed = null, clock = { seconds: 0, epoch: 
     if (take) {
         return html`<button type="button" class="trip-card trip-take" data-way="${row.key}" aria-disabled="${checking ? 'true' : 'false'}">
             <span class="trip-take-what">
-                <span class="trip-card-head"><span class="sr-only">${t('trip.take-way')} </span><span class="trip-total trip-total-small">${total}</span>${arrives}</span>
+                <span class="trip-card-head"><span class="sr-only">${t('trip.take-way')} </span><span class="trip-total trip-total-small">${total}</span>${arrives}${mark}</span>
                 ${tripStrip(rail, shown, true)}
                 <span class="trip-other">${line}</span>
             </span>
@@ -787,7 +804,7 @@ function halfOther(rail, { row, o }, timed = null, clock = { seconds: 0, epoch: 
     return html`<div class="trip-card">
         <div class="trip-card-head">
             <h3 class="trip-total trip-total-small">${total}</h3>
-            ${arrives}
+            ${arrives}${mark}
         </div>
         ${tripStrip(rail, shown, true)}
         <p class="trip-other">${line}</p>
@@ -797,28 +814,55 @@ function halfOther(rail, { row, o }, timed = null, clock = { seconds: 0, epoch: 
 // Another way shown to a rider followed along the way (decision 63), on from
 // where they are: as another way OASA times, its rides from where it leaves
 // the one they're on, never one that can be any of several; a button that
-// takes it, by its key (decision 64), `checking` while its bus is checked
-/** @param {Rail} rail @param {{ key: string, option: BusOption }} other @param {Clock} clock @param {boolean} checking */
-const onwardOther = (rail, { key, option }, clock, checking) => halfOther(rail, { row: { key, bundle: false, lines: [] }, o: option }, { option }, clock, true, checking);
+// takes it, by its key (decision 64), `checking` while its bus is checked;
+// marked when the step-free notice would name a station of it (decision 93)
+/**
+ * @param {Rail} rail @param {{ key: string, option: BusOption }} other @param {Clock} clock @param {boolean} checking
+ * @param {Lifts | null} lifts
+ */
+const onwardOther = (rail, { key, option }, clock, checking, lifts) => halfOther(rail, { row: { key, bundle: false, lines: [] }, o: option }, { option }, clock, true, checking, stepFreeIcon(rail, option, lifts));
 
-/** @param {Rail} rail @param {{ key: string, option: BusOption }[]} onward @param {Clock} clock @param {string | null} checking */
-function onwardOthers(rail, onward, clock, checking) {
+// The other ways shown to a followed rider, the soonest there first. One
+// that gets there more than SLOWER_MINUTES after theirs (`arrives`), in
+// whole minutes as on the Subway page, starts closed, saying how much
+// slower, as the rider left it (`open`, by key). One much later than that
+// isn't among them (shownToRider in searcher.js, decision 93)
+/**
+ * @param {Rail} rail @param {{ key: string, option: BusOption }[]} onward @param {Clock} clock @param {string | null} checking
+ * @param {{ arrives: number, open: Record<string, boolean>, lifts: Lifts | null }} followed
+ */
+function onwardOthers(rail, onward, clock, checking, { arrives, open, lifts }) {
+    /** @param {{ option: BusOption }} other */
+    const slower = ({ option }) => Math.floor(option.arrives / 60) - Math.floor(arrives / 60);
     const sorted = [...onward].sort((a, b) => a.option.arrives - b.option.arrives);
-    return html`${sorted.length > 0 && html`<h2 class="route-option-label">${t('trip.other-ways')}</h2>`}${sorted.map(other => onwardOther(rail, other, clock, other.key === checking))}`;
+    const shown = sorted.map(other => {
+        const card = onwardOther(rail, other, clock, other.key === checking, lifts);
+        const minutes = slower(other);
+        if (minutes <= SLOWER_MINUTES) return card;
+        // A native disclosure: a button for screen readers and the keyboard
+        return html`<details class="route-details trip-slower" data-slower="${other.key}"${open[other.key] && html` open`}>
+            <summary class="route-slower">${icon('more', 'route-chevron')}<span class="route-show">${t('trip.show-way')}</span><span class="route-hide">${t('trip.hide-way')}</span><span>· ${formatHtml(t('trip.slower'), { minutes: minutesMark(minutes, t) })}</span></summary>
+            ${card}
+        </details>`;
+    });
+    return html`${sorted.length > 0 && html`<h2 class="route-option-label">${t('trip.other-ways')}</h2>`}${shown}`;
 }
 
-// The ways the half hour's answer shows (renderHalf): the first card's
-// (`live`'s, or the quicker way `taken`'s), then those under it: on from
-// where the rider is when followed (`onward`, decision 63), else the half
-// hour's others, less the one taken. The step-free notice is of these
+// The ways the half hour's answer shows (renderHalf) that the step-free
+// notice is of: the first card's (`live`'s, or the quicker way `taken`'s),
+// then those under it: on from where the rider is when followed (`onward`,
+// decision 63), else the half hour's others, less the one taken. While the
+// rider is followed along the way (`following`), the first card's alone
+// (decision 93)
 /**
  * @param {ReturnType<typeof import('./half.js').halfWays>} ways
- * @param {{ live?: { way: import('./buses.js').LiveWay } | null, taken?: import('./buses.js').HalfRow | null, onward?: import('./searcher.js').OnwardWay[] | null }} shown
+ * @param {{ live?: { way: import('./buses.js').LiveWay } | null, taken?: import('./buses.js').HalfRow | null, onward?: import('./searcher.js').OnwardWay[] | null, following?: unknown }} shown
  * @returns {TripOption[]}
  */
-export function waysShown(ways, { live = null, taken = null, onward = null }) {
+export function waysShown(ways, { live = null, taken = null, onward = null, following = null }) {
     const [first, ...rest] = ways;
     const card = live?.way.option ?? (taken ? takenOption(taken, first.departure) : first.o);
+    if (following) return [card];
     const under = onward ? onward.map(other => other.option) : rest.filter(({ row }) => row !== taken).map(way => way.o);
     return [card, ...under];
 }
@@ -853,7 +897,11 @@ export function waysShown(ways, { live = null, taken = null, onward = null }) {
 // the half hour's own is first again; `checking`, the key of the way whose
 // bus is being checked as it's taken; `gone`, the way tapped wasn't taken,
 // as its bus has gone; `lead`, the first way leads by OASA's live times in
-// the half hour's place (decision 72), said above it in place of "It depends"
+// the half hour's place (decision 72), said above it in place of "It depends".
+// Followed (decision 93): the step-free notice is the first card's, the
+// others marked, and of the ways on from where the rider is, one much slower
+// starts closed unless they opened it (`slowerOpen`, by key: the ones they
+// opened or closed)
 /**
  * @param {Rail} rail @param {string} kind @param {ReturnType<typeof import('./half.js').halfWays>} ways @param {Place} to
  * @param {{ now: number, epoch?: number | null, weekday: number, date: string, expired?: boolean, longWalk?: boolean,
@@ -862,9 +910,9 @@ export function waysShown(ways, { live = null, taken = null, onward = null }) {
  *   othersTimed?: Map<HalfRow, import('./searcher.js').OtherWay>, onward?: import('./searcher.js').OnwardWay[] | null, take?: boolean,
  *   picked?: boolean, lead?: boolean, lost?: boolean, checking?: string | null, gone?: boolean, noTrains?: boolean,
  *   trains?: Record<string, import('./trains.js').TrainLate> | null, lifts?: Lifts | null, liftsOpen?: boolean, stations?: Record<string, boolean>,
- *   stops?: Set<string>, timetableOpen?: boolean, legend?: boolean, following?: Following | null }} shown
+ *   stops?: Set<string>, timetableOpen?: boolean, legend?: boolean, following?: Following | null, slowerOpen?: Record<string, boolean> }} shown
  */
-export function renderHalf(rail, kind, ways, to, { now, epoch = null, weekday, date, expired = false, longWalk = false, live = null, offer = false, taken = null, switching = null, switched = /** @type {false | 'quicker' | 'picked'} */ (false), othersTimed = new Map(), onward = null, take = false, picked = false, lead = false, lost = false, checking = /** @type {string | null} */ (null), gone = false, noTrains = false, trains = null, lifts = null, liftsOpen = true, timetableOpen = false, stations = {}, stops = new Set(), legend: legendShown = true, following = null }) {
+export function renderHalf(rail, kind, ways, to, { now, epoch = null, weekday, date, expired = false, longWalk = false, live = null, offer = false, taken = null, switching = null, switched = /** @type {false | 'quicker' | 'picked'} */ (false), othersTimed = new Map(), onward = null, take = false, picked = false, lead = false, lost = false, checking = /** @type {string | null} */ (null), gone = false, noTrains = false, trains = null, lifts = null, liftsOpen = true, timetableOpen = false, stations = {}, stops = new Set(), legend: legendShown = true, following = null, slowerOpen = {} }) {
     const [first, ...rest] = ways;
     // The other ways, in the half hour's order until OASA times one, then
     // the soonest there first
@@ -879,7 +927,7 @@ export function renderHalf(rail, kind, ways, to, { now, epoch = null, weekday, d
         ${expired && timetableEnded(timetableOpen)}
         ${lost && notice('warn', 'warning', t('trip.picked-lost'), 'mb-3')}
         ${gone && notice('warn', 'warning', t('trip.take-gone'), 'mb-3')}
-        ${stepFree(rail, waysShown(ways, { live, taken, onward }), lifts, liftsOpen)}
+        ${stepFree(rail, waysShown(ways, { live, taken, onward, following }), lifts, liftsOpen)}
         ${lead ? html`<p class="trip-intro">${t('trip.lead')}</p>` : kind === 'depends' && html`<p class="trip-intro">${t('trip.half-depends-intro')}</p>`}
         ${switched
             ? halfCard(rail, { row: { ...first.row, bundle: false }, o: shown }, to, drawn, false, live, { label: switched === 'picked' ? 'picked' : 'quicker', back: true, following })
@@ -889,7 +937,7 @@ export function renderHalf(rail, kind, ways, to, { now, epoch = null, weekday, d
         ${switching ? quickerCard(rail, switching.offer, switching.seconds) : offer && live?.way.offer && quickerCard(rail, live.way.offer)}
         ${legend(rail, shown, drawn, legendShown)}
         ${longWalk && longWalkNotice()}
-        ${onward ? onwardOthers(rail, onward, { seconds: now, epoch }, checking) : html`
+        ${onward ? onwardOthers(rail, onward, { seconds: now, epoch }, checking, { arrives: shown.arrives, open: slowerOpen, lifts }) : html`
             ${others.length > 0 && html`<h2 class="route-option-label">${t('trip.other-ways')}</h2>`}
             ${others.map(way => halfOther(rail, way, othersTimed.get(way.row) ?? null, { seconds: now, epoch }, take, take && way.row.key === checking))}`}`;
 }

@@ -467,7 +467,11 @@ version they started with, and it takes over once they're closed
   they're the ways on from where they are: on a ride, what the search ahead
   finds (`aheadWays`, the switch's the first of them); walking or waiting,
   the ways from there (`hereWays`), at most once a minute; each timed by its
-  next bus (`onwardWay`). A way taken ([decision 64](docs/decisions/0064-other-ways-can-be-taken.md))
+  next bus (`onwardWay`). One more than 5 minutes after theirs starts
+  closed, one over an hour after isn't drawn, and the step-free notice is
+  of their way alone, the others marked (`onwardOthers` and `stepFreeIcon`
+  in `render.js`, [decision 93](docs/decisions/0093-the-ways-offered.md)); a
+  closed way's first bus is asked for all the same. A way taken ([decision 64](docs/decisions/0064-other-ways-can-be-taken.md))
   whose bus OASA had coming has that stop asked again on the tap when its
   answer is 30 s old or more, one request at most, said `plan-take`. One
   quicker by OASA's live times comes first in the half hour's way's place

@@ -362,3 +362,22 @@ test('the platforms with steps only, from the data: each once, with where their 
     const thiseio = { line: 'M1', dir: 'piraeus', station: 'thiseio' };
     assert.deepEqual(stepFreeGaps(rail, [thiseio, ...stationPlatforms(rail, 'thiseio')]), [{ station: 'thiseio', toward: 'Piraeus' }]);
 });
+
+test('what the step-free notice would be, in a word, for a way the rider isn\'t on: its tone and its first line, or nothing (decision 93)', async () => {
+    const en = await browserModule('public/js/core/lifts.js', 'en');
+    const el = await browserModule('public/js/core/lifts.js', 'el');
+    const name = id => ({ syntagma: 'Syntagma', omonia: 'Omonia' })[id] ?? id;
+    const partial = { stations: { syntagma: { status: 'partial', out: ['A'] } }, unavailable: false };
+    assert.deepEqual(en.stepFreeMark(partial, ['syntagma', 'omonia'], name), { tone: 'info', summary: 'Step-free access: Syntagma' });
+    const closed = { stations: { syntagma: { status: 'partial', out: [] }, omonia: { status: 'closed', out: [] } }, unavailable: false };
+    assert.deepEqual(en.stepFreeMark(closed, ['syntagma', 'omonia'], name), { tone: 'warn', summary: 'Step-free access: Syntagma, Omonia' });
+    // A platform with steps only: a warning, though every lift works
+    assert.deepEqual(el.stepFreeMark({ stations: {}, unavailable: false }, ['omonia'], name, [{ station: 'omonia', toward: 'Kifisia' }]).tone, 'warn');
+    // Nothing to say, or no lift status: nothing
+    assert.equal(en.stepFreeMark({ stations: {}, unavailable: true }, ['syntagma'], name), null);
+    assert.equal(en.stepFreeMark(null, ['syntagma'], name), null);
+    // As the notice's own first line and tone
+    const notice = String(en.liftNotice(closed, ['syntagma', 'omonia'], name));
+    assert.match(notice, /notice-warn closable-notice lift-notice/);
+    assert.ok(notice.includes('Step-free access: Syntagma, Omonia'));
+});
