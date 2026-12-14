@@ -17,7 +17,7 @@ import { suburbanCurated, train } from './fixtures/railway.js';
 
 const rail = JSON.parse(readFileSync(new URL('browser/data/rail.json', import.meta.url), 'utf8'));
 const buses = JSON.parse(readFileSync(new URL('browser/data/buses.json', import.meta.url), 'utf8'));
-const { searcher } = await browserModule('tools/trip/client/searcher.js');
+const { LATEST_MINUTES, searcher, shownToRider } = await browserModule('tools/trip/client/searcher.js');
 const { aheadWays, busOptions, cityPlanner, halfHour, hereWays, liveWay, onwardWay, OTHERS, otherWay, routeCodes, searchAhead, shownRows } = await browserModule('tools/trip/client/buses.js');
 
 // A Wednesday in the timetable, 10:00
@@ -387,4 +387,20 @@ test('with the suburban railway hidden on the Subway page, trains.json isn\'t lo
     await shown.handle({ id: 1, from: athensStation, to: airportStation, now: { ...NOW, date: DATE }, half: false });
     assert.equal(asked, 1);
     assert.equal(shown.posted[0].trains, true);
+});
+
+test('which other ways a followed rider is shown: on a ride, only those sooner than staying on; walking or waiting, all but those over an hour after theirs (decisions 83 and 93)', () => {
+    const theirs = 12 * 3600 + 30;
+    assert.equal(LATEST_MINUTES, 60);
+    // On a ride: sooner only
+    assert.equal(shownToRider(theirs - 1, theirs, true), true);
+    assert.equal(shownToRider(theirs, theirs, true), false);
+    assert.equal(shownToRider(theirs + 600, theirs, true), false);
+    // Walking or waiting: slower too, up to an hour, in whole minutes (60 stays, 61 goes)
+    assert.equal(shownToRider(theirs + 600, theirs, false), true);
+    assert.equal(shownToRider(12 * 3600 + 60 * 60 + 59, theirs, false), true, '60′ after');
+    assert.equal(shownToRider(12 * 3600 + 61 * 60, theirs, false), false, '61′ after');
+    // The night bus an hour after the M3, coming back on 7 Dec (00:29 and 01:29): shown, a minute more not
+    assert.equal(shownToRider(25 * 3600 + 29 * 60, 24 * 3600 + 29 * 60, false), true);
+    assert.equal(shownToRider(25 * 3600 + 30 * 60, 24 * 3600 + 29 * 60, false), false);
 });

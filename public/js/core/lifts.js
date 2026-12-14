@@ -127,11 +127,11 @@ export function stepFreeGaps(rail, platforms) {
  */
 export function liftNotice(lifts, ids, nameOf, gaps = [], open = true) {
     const error = unavailable(lifts, ids) && notice('danger', 'error', t('lifts.unavailable'), 'lift-error mb-3');
+    const mark = stepFreeMark(lifts, ids, nameOf, gaps);
+    if (!mark) return error || '';
     const stations = affected(lifts, ids);
-    if (!stations.length && !gaps.length) return error || '';
     // The stations affected are among these
     const known = lifts?.stations ?? {};
-    const closed = gaps.length > 0 || stations.some(id => known[id].status === 'closed');
     const steps = gaps.map(({ station, toward }) => html`<p>${formatHtml(t('lifts.no-step-free'), { station: html`<strong>${nameOf(station)}</strong>`, toward })}</p>`);
     const lines = stations.map(id => {
         const { status, out } = known[id];
@@ -141,8 +141,27 @@ export function liftNotice(lifts, ids, nameOf, gaps = [], open = true) {
     // With only platforms that have steps, that lifts can stop working too,
     // and where to see which have
     const caution = !stations.length && html`<p class="lift-caution">${liftCaution(language, t)}</p>`;
+    return html`${error}${closableNotice(mark.tone, 'step-free', mark.summary, html`${steps}${lines}${caution}`, 'lift-notice mb-3', open)}`;
+}
+
+// What the step-free notice for these stations would be, in a word: its
+// tone, a warning when one can't be reached step-free, else for
+// information, and its first line, which names them ("Step-free access:
+// Kifisia, Aigaleo"); null when it would say nothing. For a way the rider
+// isn't on, which shows it beside its heading (the Trip page, decision 93).
+// Arguments as liftNotice's
+/**
+ * @param {Lifts | null} lifts @param {string[]} ids @param {(id: string) => string} nameOf
+ * @param {{ station: string, toward: string }[]} [gaps]
+ * @returns {{ tone: 'warn' | 'info', summary: string } | null}
+ */
+export function stepFreeMark(lifts, ids, nameOf, gaps = []) {
+    const stations = affected(lifts, ids);
+    if (!stations.length && !gaps.length) return null;
+    const known = lifts?.stations ?? {};
+    const closed = gaps.length > 0 || stations.some(id => known[id].status === 'closed');
     const names = [...new Set([...gaps.map(g => g.station), ...stations])].map(nameOf).join(', ');
-    return html`${error}${closableNotice(closed ? 'warn' : 'info', 'step-free', format(t('lifts.summary'), { stations: names }), html`${steps}${lines}${caution}`, 'lift-notice mb-3', open)}`;
+    return { tone: closed ? 'warn' : 'info', summary: format(t('lifts.summary'), { stations: names }) };
 }
 
 // The same in a sentence, for screen readers (plain text): '' when there's none

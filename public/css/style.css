@@ -2233,6 +2233,26 @@ body {
     color: var(--bs-body-color);
 }
 
+/* Another way's step-free mark while the rider is followed (decision 93):
+   at the right end of its heading, after when it gets there; the warning's
+   colour where a station can't be reached step-free */
+.trip-card-head:has(> .trip-step-free) {
+    justify-content: flex-start;
+}
+
+.trip-card-head:has(> .trip-step-free) > .trip-arrives {
+    margin-left: auto;
+}
+
+.trip-step-free {
+    display: inline-flex;
+    align-self: center;
+}
+
+.trip-step-free-warn {
+    color: var(--wh-warn);
+}
+
 /* A stop's name is one long word at times (ΔΗΜΗΤΡΑΚΟΠΟΥΛΟΥ): it breaks
    where it can't fit the card (DESIGN.md, Large text) */
 .trip-other {

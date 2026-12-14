@@ -183,18 +183,24 @@ function start(metro) {
     };
     const inAnswer = () => held || keyboardIn(result);
     // The cards' stations on the way the rider opened or closed (by leg),
-    // and the bus stops they opened (by code), kept through the refreshes
-    // while the trip goes to the same place, a start that follows My
-    // location included (decisions 46 and 48)
-    /** @type {{ to: unknown, legs: Record<string, boolean>, stops: Set<string> }} */
-    let opened = { to: null, legs: {}, stops: new Set() };
+    // the bus stops they opened (by code), and the much slower other ways
+    // they opened or closed while followed (by key, decision 93), kept
+    // through the refreshes while the trip goes to the same place, a start
+    // that follows My location included (decisions 46 and 48)
+    /** @type {{ to: unknown, legs: Record<string, boolean>, stops: Set<string>, ways: Record<string, boolean> }} */
+    let opened = { to: null, legs: {}, stops: new Set(), ways: {} };
     const openedFor = () => {
-        if (opened.to !== trip.to) opened = { to: trip.to, legs: {}, stops: new Set() };
+        if (opened.to !== trip.to) opened = { to: trip.to, legs: {}, stops: new Set(), ways: {} };
         return opened;
     };
     const openedLegs = () => openedFor().legs;
     const openedStops = () => openedFor().stops;
     watchLegStations(result, openedLegs);
+    // A click on a summary (also Enter or Space) comes before the toggle
+    result.addEventListener('click', e => {
+        const details = /** @type {Element} */ (e.target).closest?.('details[data-slower]');
+        if (details && /** @type {Element} */ (e.target).closest('summary')) openedFor().ways[details.getAttribute('data-slower') ?? ''] = !details.hasAttribute('open');
+    });
     // A stop's row as the rider opens or closes it, so a redraw while it
     // slides keeps what they chose
     /** @param {Event} e */
@@ -278,7 +284,7 @@ function start(metro) {
         const known = lifts();
         const shown = view
             ? renderHalf(drawnOn(date), view.kind, ways, to, { now: clock, epoch, expired, longWalk: isLongWalk(ways[0].o), ...view,
-                noTrains: trip.noTrains, trains: trip.lateness(), lifts: known, liftsOpen: liftsOpen(), following: trip.onStep(), ...cards })
+                noTrains: trip.noTrains, trains: trip.lateness(), lifts: known, liftsOpen: liftsOpen(), following: trip.onStep(), slowerOpen: openedFor().ways, ...cards })
             : renderTrip(drawnOn(date), answer, to, { now: clock, epoch, expired, noBuses: trip.noBuses, noTrains: trip.noTrains && !trip.noBuses, checking: Boolean(searches) && !trip.halfHour(), lifts: known, liftsOpen: liftsOpen(), following: trip.onStep(), ...cards });
         setHtml(result, html`${shown}${TIMING && timingBox(trip.timing)}`);
         // A new answer's strips draw themselves once (decision 82); a refresh's don't
@@ -286,7 +292,9 @@ function start(metro) {
         if (offered) announce(offered.seconds !== null ? `${quickerSummary(offered.offer)} ${switchIn(offered.seconds)}` : quickerSummary(offered.offer));
         if (speak) {
             const said = ways.length ? halfReady(ways) : answer.options[0] ? routeSummary(answer.options[0]) : t('trip.walk-quicker');
-            const access = stepFreeSummary(rail, ways.length ? waysShown(ways, view ?? {}) : answer.options, known);
+            // Followed, of the way followed alone (decision 93)
+            const following = trip.onStep();
+            const access = stepFreeSummary(rail, ways.length ? waysShown(ways, { ...view, following }) : following ? answer.options.slice(0, 1) : answer.options, known);
             announce(access ? `${said} ${access}` : said);
         }
         if (sayHalf) announce(halfReady(ways));

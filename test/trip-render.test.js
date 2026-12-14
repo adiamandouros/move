@@ -539,6 +539,27 @@ for (const lang of ['en', 'el']) {
         assert.doesNotMatch(String(drawTrip(rail, trip, syntagma, { lifts: lifts({ kerameikos: { status: 'closed', out: [] } }) })), /lift-/);
     });
 
+    test(`${lang}: followed, the step-free notice is the way followed's, and each other way it would name is marked at the end of its heading (decision 93)`, () => {
+        // Each way: M1 to Monastiraki, then M3 to Syntagma
+        const trip = doorToDoor(rail, menelaou, syntagma, NOW);
+        assert.ok(trip.options.length > 1);
+        const [, ...others] = trip.options;
+        const at = (station, status) => lifts({ [station]: { status, out: [] } });
+        const followed = String(drawTrip(rail, trip, syntagma, { lifts: at('monastiraki', 'partial'), following: { kind: 'walk', ride: 0 } }));
+        check(followed);
+        assert.match(followed, /notice-info closable-notice lift-notice/, 'the way followed uses Monastiraki');
+        assert.equal(followed.match(/trip-step-free trip-step-free-info/g)?.length, others.length, 'each other way marked');
+        assert.ok(spoken(followed).includes(`, ${format(s['lifts.summary'], { stations: named('monastiraki') })}`), 'said with its way');
+        assert.equal(String(drawTrip(rail, trip, syntagma, { lifts: at('monastiraki', 'closed'), following: { kind: 'walk', ride: 0 } })).match(/trip-step-free-warn/g)?.length, others.length);
+        // Not followed: the notice of every way, none marked
+        assert.doesNotMatch(String(drawTrip(rail, trip, syntagma, { lifts: at('monastiraki', 'partial') })), /trip-step-free/);
+        // A station on the others only: no notice, only their marks
+        const mine = { ...trip, options: [trip.options[0], { ...others[0], plan: { ...others[0].plan, legs: others[0].plan.legs.map(leg => ({ ...leg, to: leg.to === 'monastiraki' ? 'omonia' : leg.to, from: leg.from === 'monastiraki' ? 'omonia' : leg.from })) } }] };
+        const only = String(drawTrip(rail, mine, syntagma, { lifts: at('omonia', 'closed'), following: { kind: 'walk', ride: 0 } }));
+        assert.doesNotMatch(only, /lift-notice/);
+        assert.match(only, /trip-step-free-warn/);
+    });
+
     test(`${lang}: a way with a bus: the stations of its metro ride; by bus alone, nothing, even with no lift status`, () => {
         // By the 040 alone, then two ways by bus and M2 from Syggrou-Fix
         const trip = doorToDoor(network, menelaou, syntagma, NOW, { buses: busOptions(city, menelaou, syntagma, NOW) });

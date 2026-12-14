@@ -325,7 +325,13 @@ stations that can't be reached step-free (`warn`) or have lifts out but can
 still be reached (`info`), with the step-free symbol in both, closable to
 its first line, which names them. On the Subway page, on a station's page,
 and on the Trip page, after its messages, for every station the ways shown
-board or get off at. No source line under it. A lift status over 30
+board or get off at; to a rider followed along the way, only the stations
+of theirs, and another way with a station the notice would name shows the
+step-free symbol, as the notice has it, at the right end of its heading:
+in `--wh-warn` where a station can't be reached step-free, in the text's
+colour where lifts are out but it can, said as the notice's first line
+("Step-free access: Syntagma") with the way (`stepFreeMark`, decision 93).
+No source line under it. A lift status over 30
 minutes old, or none, is an error above it ("Lift status isn't up to date
 right now, so some lifts out of service may not be shown"), for an answer
 with a metro station, with any outages already known still listed under it
@@ -638,7 +644,11 @@ rules, with a picture of a way shown in full.
   switch is offering. On a ride, only ways there sooner than staying on,
   and each says where it leaves the ride first, "Off the M3 at Chalandri ·
   Walk ~1' · …", its strip the rest of that ride in the line's colour
-  (decision 83).
+  (decision 83). Walking or waiting, one more than 5 minutes after theirs
+  starts closed, as the Subway page's slower routes do: one line, the
+  chevron, "Show way · 9′ slower" (`route-slower`'s look), a native
+  disclosure, that opens to its card and stays as the rider left it; more
+  than 60 minutes after, none (decision 93).
 - **A way quicker by OASA's live times** (decision 72) takes the first
   card's place before the rider leaves: "Quicker right now, by OASA's live
   times." above it, where "It depends on when you leave." would be, and its

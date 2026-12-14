@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'fs';
 import { browserModule, strings } from './support/browser-modules.js';
-import { markupProblems, nothingUnder, notices } from './support/markup.js';
+import { markupProblems, nothingUnder, notices, spoken } from './support/markup.js';
 import { buildTrains } from '../server/data/build-suburban.js';
 import { suburbanCurated, train } from './fixtures/railway.js';
 import { aboutTime, minutesBadge, minutesMark } from '../public/js/core/times.js';
@@ -20,7 +20,7 @@ const buses = JSON.parse(readFileSync(new URL('browser/data/buses.json', import.
 const { cityPlanner, halfHour, halfView, liveWay, otherWay, PAST_STOPS, routeCodes, shownRows } = await browserModule('tools/trip/client/buses.js');
 const { planTrip, withTram } = await browserModule('tools/subway/client/network.js');
 const { halfWays } = await browserModule('tools/trip/client/half.js');
-const { walkingUrl } = await browserModule('public/js/core/html.js');
+const { format, localName, walkingUrl } = await browserModule('public/js/core/html.js');
 const { latinName } = await browserModule('public/js/core/text.js');
 const network = withTram(rail);
 const city = cityPlanner(rail, buses, 3);
@@ -494,25 +494,66 @@ for (const lang of ['en', 'el']) {
         assert.doesNotMatch(String(r.renderHalf(network, clear.kind, halfWays(clear, at(12).seconds), fix, { ...at(12), now: at(12).seconds, lifts: { stations: {}, unavailable: true } })), /lift-/);
     });
 
-    test(`${lang}: followed, the step-free notice is of the ways on screen: the first and those on from where the rider is, not the half hour's from the start`, () => {
+    test(`${lang}: followed, the step-free notice is the way followed's alone; another way on from where the rider is that it would name is marked at the end of its heading (decision 93)`, () => {
         // Syggrou-Fix's lifts, on the half hour's second way (the 040 then
         // the M2), not its first (any bus)
         const partial = { stations: { 'syggrou-fix': { status: 'partial', out: [] } }, unavailable: false };
         const all = halfWays(depends, at(10).seconds);
         const drawn = more => String(r.renderHalf(network, depends.kind, all, syntagma, { ...at(10), now: at(10).seconds, lifts: partial, ...more }));
-        assert.match(drawn({}), /lift-notice/, 'the half hour\'s others under it: said');
+        const following = { kind: 'wait', ride: 0, stop: 0 };
+        assert.match(drawn({}), /lift-notice/, 'not followed: of the half hour\'s others under it too');
+        assert.doesNotMatch(drawn({}), /trip-step-free/, 'and no way marked');
         // On the way, none on from there (decision 83): the ways from the
         // start aren't on screen, nor their stations in the notice (Piraeus
         // on the tram ride of 7 Dec, at 00:15)
-        const none = drawn({ onward: [], following: { kind: 'wait', ride: 0, stop: 0 } });
+        const none = drawn({ onward: [], following });
         assert.ok(!none.includes(s['trip.other-ways']));
         assert.doesNotMatch(none, /lift-/);
-        assert.equal(r.stepFreeSummary(network, r.waysShown(all, { onward: [] }), partial), '', 'nor in words');
-        // One on from there by Syggrou-Fix: said
-        const via = drawn({ onward: [{ key: 'via', leg: 0, option: all[1].o, asks: [] }], following: { kind: 'wait', ride: 0, stop: 0 } });
-        assert.match(via, /lift-notice/);
-        assert.deepEqual(r.waysShown(all, { onward: [{ key: 'via', leg: 0, option: all[1].o, asks: [] }] }), [all[0].o, all[1].o]);
+        assert.equal(r.stepFreeSummary(network, r.waysShown(all, { onward: [], following }), partial), '', 'nor in words');
+        // One on from there by Syggrou-Fix: not in the notice, which is the
+        // rider's way's, but marked, in the text's colour as its lifts are
+        // only partly out, and said with the way
+        const via = [{ key: 'via', leg: -1, option: all[1].o, asks: [] }];
+        const marked = drawn({ onward: via, following });
+        check(marked);
+        assert.doesNotMatch(marked, /lift-notice/);
+        const card = marked.slice(marked.indexOf('data-way="via"'));
+        assert.match(card, /<span class="trip-step-free trip-step-free-info"><svg class="icon" aria-hidden="true"><use href="[^"]*#step-free"><\/use><\/svg><span class="sr-only">, ([^<]+)<\/span><\/span>/);
+        assert.ok(spoken(card).includes(format(s['lifts.summary'], { stations: localName(network.stations['syggrou-fix'].name, lang) })));
+        assert.ok(card.indexOf('trip-step-free') < card.indexOf('way-strip'), 'in its heading, above its strip');
+        assert.equal(r.stepFreeSummary(network, r.waysShown(all, { onward: via, following }), partial), '', 'not in the notice\'s words');
+        // Where it can't be reached step-free: in the warning's colour
+        assert.match(drawn({ onward: via, following, lifts: { stations: { 'syggrou-fix': { status: 'closed', out: [] } }, unavailable: false } }), /trip-step-free trip-step-free-warn/);
+        // Nothing to say of it: no mark
+        assert.doesNotMatch(drawn({ onward: via, following, lifts: { stations: {}, unavailable: false } }), /trip-step-free/);
+        assert.deepEqual(r.waysShown(all, { onward: via, following }), [all[0].o], 'followed: the first card\'s alone');
+        assert.deepEqual(r.waysShown(all, { onward: via }), [all[0].o, all[1].o]);
         assert.deepEqual(r.waysShown(all, {}), all.map(way => way.o), 'not followed: the half hour\'s');
+    });
+
+    test(`${lang}: followed, another way more than 5′ after the rider's starts closed, saying how much slower, opened as they left it (decision 93)`, () => {
+        const all = halfWays(depends, at(10).seconds);
+        const mine = all[0].o.arrives;
+        const later = (key, minutes) => ({ key, leg: -1, option: { ...all[1].o, arrives: Math.floor(mine / 60) * 60 + minutes * 60 }, asks: [] });
+        const onward = [later('a', 5), later('c', 60), later('b', 9)];
+        const drawn = more => String(r.renderHalf(network, depends.kind, all, syntagma, { ...at(10), now: at(10).seconds, onward, following: { kind: 'wait', ride: 0, stop: 0 }, ...more }));
+        const view = drawn({});
+        check(view);
+        // 5′ later: as before; 9′ and 60′ later: closed (61′: not among
+        // them, shownToRider in trip-searcher.test.js)
+        assert.ok(!view.includes('data-slower="a"') && view.includes('data-way="a"'));
+        const closed = key => new RegExp(`<details class="route-details trip-slower" data-slower="${key}">\\s*<summary class="route-slower">`);
+        assert.match(view, closed('b'));
+        assert.match(view, closed('c'));
+        const after = view.slice(view.indexOf('data-slower="b"'));
+        const summary = after.slice(0, after.indexOf('</summary>'));
+        assert.ok(summary.includes(s['trip.show-way']) && summary.includes(s['trip.hide-way']), 'shown or hidden, as it is');
+        assert.ok(summary.includes(`· ${s['trip.slower'].replace('{minutes}', mark(9))}`), 'how much slower');
+        assert.ok(view.indexOf('data-way="a"') < view.indexOf('data-slower="b"') && view.indexOf('data-slower="b"') < view.indexOf('data-slower="c"'), 'the soonest there first');
+        // Opened by the rider: drawn open
+        assert.match(drawn({ slowerOpen: { b: true } }), /data-slower="b" open>/);
+        // Not followed (the half hour's others): never closed
+        assert.doesNotMatch(String(r.renderHalf(network, depends.kind, all, syntagma, { ...at(10), now: at(10).seconds })), /trip-slower/);
     });
 
     test(`${lang}: the answer for leaving now says the half hour is being checked, while it is`, async () => {

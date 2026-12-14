@@ -1324,6 +1324,54 @@ test.describe('the trip page', () => {
             expect(await axe(page), 'axe-core violations').toEqual([]);
         });
 
+        // Decision 93
+        test('on foot, another way much slower than the rider\'s starts closed, says how much, opens from the keyboard and stays open', async ({ page }) => {
+            // The soonest way found from where the rider is, made 9′ later than theirs
+            await page.addInitScript(() => {
+                const listen = Worker.prototype.addEventListener;
+                Worker.prototype.addEventListener = function (type, fn, ...rest) {
+                    const heard = type !== 'message' ? fn : event => {
+                        const live = event.data?.live;
+                        if (live?.others?.length && live.way) {
+                            const mine = Math.floor(live.way.option.arrives / 60) * 60;
+                            live.others[0].option.arrives = mine + 9 * 60;
+                        }
+                        return fn.call(this, event);
+                    };
+                    return listen.call(this, type, heard, ...rest);
+                };
+            });
+            const { asks, run } = await watchRequests(page);
+            const liveWay = await watchLive(page);
+            const onward = await watchOnward(page);
+            const { bus } = await hereToPark(page, run, asks, liveWay);
+            const walking = { lat: MENELAOU_45.lat + (bus[0].lat - MENELAOU_45.lat) / 3, lng: MENELAOU_45.lng + (bus[0].lng - MENELAOU_45.lng) / 3 };
+            await moveTo(page, walking);
+            await run(1);
+            await expect.poll(async () => (await onward())?.length ?? -1).toBeGreaterThan(0);
+            const [soonest] = await onward();
+            const slower = page.locator('#trip-result details.trip-slower');
+            await expect(slower).toHaveCount(1);
+            await expect(slower).toHaveAttribute('data-slower', soonest.key);
+            await expect(slower).not.toHaveAttribute('open');
+            await expect(slower.locator('summary')).toContainText('Show way');
+            await expect(slower.locator('summary')).toContainText(/9.* slower/);
+            await expect(slower.locator('button.trip-take')).toBeHidden();
+            // From the keyboard
+            await slower.locator('summary').focus();
+            await page.keyboard.press('Enter');
+            await expect(slower).toHaveAttribute('open', '');
+            await expect(slower.locator('button.trip-take')).toBeVisible();
+            // Drawn again, the keyboard gone from the answer: still open
+            await slower.evaluate(element => { element.dataset.before = '1'; });
+            await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur());
+            await run(65);
+            await expect(page.locator('#trip-result details.trip-slower[data-before]')).toHaveCount(0);
+            await expect(slower).toHaveAttribute('open', '');
+            await page.clock.resume();
+            expect(await axe(page), 'axe-core violations').toEqual([]);
+        });
+
         // Road · 3: Android's browser focuses a button that's tapped, and the
         // answer, kept from redrawing under the keyboard, never drew again
         test('a tap in the answer doesn\'t stop it: the step still marked as the rider moves, and the trip planned again off the way drawn', async ({ page }) => {
