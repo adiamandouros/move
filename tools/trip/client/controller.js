@@ -433,8 +433,11 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
     // itself, as the worker last sent it, to keep with the ride
     // (`switchedWay`); and the ways the rider kept theirs over, never offered
     // again. The way the rider took from the other ways, by its key
-    // (`picked`, decision 64), shown first while the half hour has it;
-    // `lost`, it went, so the half hour's own is first again, which is said.
+    // (`picked`, decision 64), shown first while the half hour has it, and
+    // whether it was taken or shown on this visit (`pickSeen`); `lost`, it
+    // went, so the half hour's own is first again, which is said, until the
+    // rider leaves or the next half hour comes (decision 97). One kept from
+    // an earlier visit that's gone before it's shown is forgotten unsaid.
     // The way that leads by OASA's live times, by its key (`lead`, decision
     // 72), first in place of the half hour's own; null, the half hour's.
     // The way tapped whose bus is being checked (`checking`: its key, what it
@@ -448,7 +451,7 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
         /** @type {{ key: string, left: number } | null} */ countdown: null,
         /** @type {string | null} */ switched: null, switchedBy: /** @type {'quicker' | 'picked' | null} */ (null),
         /** @type {import('./buses.js').Ahead | null} */ switchedWay: null, declined: /** @type {Set<string>} */ (new Set()),
-        /** @type {string | null} */ picked: null, lost: false, lead: /** @type {string | null} */ (null),
+        /** @type {string | null} */ picked: null, pickSeen: false, lost: false, lead: /** @type {string | null} */ (null),
         /** @type {{ key: string, said: import('./buses.js').RideLive | undefined, stop: string, answered: boolean, onward: boolean, keyboard: boolean, position: Fix | null, ticket: number } | null} */ checking: null,
         gone: false, focusNext: false,
     };
@@ -466,7 +469,7 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
     // A new trip, or the searches failing: nothing of the choices before
     const choicesOver = () => {
         Object.assign(chosen, { choice: null, offered: false, countdown: null, switched: null, switchedBy: null, switchedWay: null,
-            declined: new Set(), picked: null, lost: false, lead: null, checking: noCheck(), gone: false });
+            declined: new Set(), picked: null, pickSeen: false, lost: false, lead: null, checking: noCheck(), gone: false });
     };
     // The trip planned again from where the rider moved to (decision 45):
     // the way before's choice and switch go; the ways kept over and the way
@@ -895,11 +898,15 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
         const all = shown && plain ? halfWays(shown.view, now.seconds) : [];
         const rows = shown?.view.rows ?? [];
         // The way the rider took from the other ways first, while the half
-        // hour has it (decision 64); gone, the half hour's own, said once
+        // hour has it (decision 64); gone, the half hour's own, said once,
+        // unless it was kept from an earlier visit and never shown on this
+        // one, or the rider has left (decision 97)
         const pickedWay = chosen.picked ? all.find(way => way.row.key === chosen.picked) : null;
+        if (pickedWay) chosen.pickSeen = true;
         if (chosen.picked && all.length && !pickedWay) {
-            Object.assign(chosen, { picked: null, lost: true });
-            jobs.push({ do: 'keep-picked', key: null }, { do: 'say', what: 'lost' });
+            const said = chosen.pickSeen && !ride.left;
+            Object.assign(chosen, { picked: null, pickSeen: false, lost: said });
+            jobs.push({ do: 'keep-picked', key: null }, ...said ? [/** @type {TripJob} */ ({ do: 'say', what: 'lost' })] : []);
         }
         // The way that leads by OASA's live times (decision 72), worked out
         // before the rider leaves and while they haven't chosen: from what
@@ -992,7 +999,7 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
         const view = ways.length && shown ? {
             kind: shown.view.kind, live: timed, offer: !choice, taken: takenRow,
             switching: switching && chosen.countdown ? { offer: switching, seconds: chosen.countdown.left } : null, switched: switched ? chosen.switchedBy ?? 'quicker' : false,
-            othersTimed, onward, take: !onWay, picked: Boolean(pickedWay) && pickedWay !== all[0], lead: Boolean(leadWay), lost: chosen.lost,
+            othersTimed, onward, take: !onWay, picked: Boolean(pickedWay) && pickedWay !== all[0], lead: Boolean(leadWay), lost: chosen.lost && !ride.left,
             checking: chosen.checking?.key ?? null, gone: chosen.gone,
             leaveBy: lastChance && first.row === lastChance && !switched ? shown.view.leaveBy : null,
         } : null;
@@ -1056,13 +1063,13 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
     /** @param {{ key: string, leg: number }} way @param {boolean} keyboard @param {Fix | null} position @param {Moment} moment @returns {TripJob[]} */
     const takeNow = ({ key, leg }, keyboard, position, moment) => {
         if (!riding()) {
-            Object.assign(chosen, { picked: key, lost: false, choice: null });
+            Object.assign(chosen, { picked: key, pickSeen: true, lost: false, choice: null });
             return [{ do: 'keep-picked', key }, { do: 'draw-answer', always: true }, keyboard ? { do: 'focus', on: 'heading' } : { do: 'say', what: 'picked' }];
         }
         if (leg >= 0) return switchTo(key, keyboard, 'picked');
         const at = ride.state.fix ?? position;
         if (!at) return [];
-        Object.assign(chosen, { picked: key, lost: false, focusNext: keyboard });
+        Object.assign(chosen, { picked: key, pickSeen: true, lost: false, focusNext: keyboard });
         return [{ do: 'keep-picked', key }, ...keyboard ? [] : [/** @type {TripJob} */ ({ do: 'say', what: 'picked' })], ...moveTo(at, moment)];
     };
     // The way tapped, as drawn: before the rider has left, the half hour's
@@ -1211,6 +1218,8 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
             if (!latest.counts('half', event.id) || !askedHalf) return [];
             half = { id: event.id, from: askedHalf.from, to: askedHalf.to, view: event.view };
             timing.half = event.view;
+            // The way picked lost is said till the next half hour (decision 97)
+            chosen.lost = false;
             if (!forTrip(found) || (event.held && !chosen.focusNext)) return [{ do: 'timing' }];
             const say = !moving;
             moving = false;

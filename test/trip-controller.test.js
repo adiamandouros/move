@@ -1309,6 +1309,70 @@ test('the way picked kept with the trip: first again in the trip\'s first answer
     assert.deepEqual(answer(asked(tell({ type: 'to', place: FIX })).id), ['bus', '550']);
 });
 
+// Decision 97, from the ride of 14 Dec 2026: a way picked earlier that
+// evening, kept with the trip, was gone when the page was opened again, and
+// "can't be caught any more" stayed for half an hour
+const keptPick = () => {
+    const p = page();
+    p.tell({ type: 'kept', from: SYNTAGMA, to: MENELAOU, picked: '550' });
+    const { id } = asked(p.tell({ type: 'open' }));
+    p.tell({ type: 'answer', id, options: OPTIONS, trains: true, timing, held: false });
+    return { ...p, id };
+};
+const said = jobs => jobs.filter(job => ['keep-picked', 'say'].includes(job.do));
+
+test('the way picked kept from an earlier visit, gone before it\'s shown: forgotten without a word (decision 97)', () => {
+    const { tell, id } = keptPick();
+    tell({ type: 'half', id, view: view(), held: false });
+    const opened = drawing(tell);
+    assert.deepEqual(said(opened), [{ do: 'keep-picked', key: null }]);
+    assert.deepEqual({ keys: keys(opened), lost: rendered(opened).view.lost }, { keys: ['bus'], lost: false });
+});
+
+test('the way picked kept from an earlier visit, shown, then gone: said, as a way picked on this visit is (decision 97)', () => {
+    const { tell, id } = keptPick();
+    tell({ type: 'half', id, view: twoWays(), held: false });
+    assert.deepEqual(keys(drawing(tell)), ['550', 'bus']);
+    const next = asked(tell({ type: 'refresh', held: false }, clock(AT + HALF_REWORK_SECONDS))).id;
+    tell({ type: 'answer', id: next, options: OPTIONS, trains: true, timing, held: false });
+    tell({ type: 'half', id: next, view: view(AT + HALF_REWORK_SECONDS), held: false });
+    const lost = drawing(tell, { now: clock(AT + HALF_REWORK_SECONDS).now });
+    assert.deepEqual(said(lost), [{ do: 'keep-picked', key: null }, { do: 'say', what: 'lost' }]);
+    assert.equal(rendered(lost).view.lost, true);
+});
+
+test('the way picked lost: said above the answer till the next half hour comes, or the rider leaves (decision 97)', () => {
+    const lostWay = () => {
+        const p = withHalf(undefined, twoWays());
+        drawing(p.tell);
+        p.tell({ type: 'take', key: '550', keyboard: false, position: null });
+        const { id } = asked(p.tell({ type: 'refresh', held: false }, clock(AT + HALF_REWORK_SECONDS)));
+        p.tell({ type: 'answer', id, options: OPTIONS, trains: true, timing, held: false });
+        p.tell({ type: 'half', id, view: view(AT + HALF_REWORK_SECONDS), held: false });
+        assert.equal(rendered(drawing(p.tell, { now: clock(AT + HALF_REWORK_SECONDS).now })).view.lost, true);
+        return p;
+    };
+    // The next half hour
+    const { tell } = lostWay();
+    const at = AT + 2 * HALF_REWORK_SECONDS;
+    const { id } = asked(tell({ type: 'refresh', held: false }, clock(at)));
+    tell({ type: 'answer', id, options: OPTIONS, trains: true, timing, held: false });
+    tell({ type: 'half', id, view: view(at), held: false });
+    assert.equal(rendered(drawing(tell, { now: clock(at).now })).view.lost, false);
+});
+
+test('the way picked gone once the rider has left: nothing said, the way followed is theirs (decision 97)', () => {
+    const { tell } = followed();
+    const way = timedAsk(tell({ type: 'retime' }, clock(AT + 20))).live;
+    tell({ type: 'timed', seq: way.seq, way: liveWay([]), others: [{ key: '550', leg: -1, option: OTHER, asks: [] }] }, clock(AT + 20));
+    const { id } = asked(tell({ type: 'take', key: '550', keyboard: false, position: null }, clock(AT + 21)));
+    tell({ type: 'answer', id, options: [BUS], trains: true, timing, held: false });
+    tell({ type: 'half', id, view: view(AT + 21), held: false });
+    const gone = drawing(tell, { now: clock(AT + 21).now }, clock(AT + 22));
+    assert.deepEqual(said(gone), [{ do: 'keep-picked', key: null }]);
+    assert.equal(rendered(gone).view.lost, false);
+});
+
 // ── Times measured by riders (decision 84) ──────────────────────────────────
 
 // The bus way's stops as a tram's, T6 toward Syntagma, and the page told the
