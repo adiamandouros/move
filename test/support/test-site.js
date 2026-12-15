@@ -212,25 +212,20 @@ export const site = ({ env = {}, ...overrides } = {}) => createApp({
 const noBusPositions = (req, res) => res.json({ routes: Object.fromEntries(String(req.query.routes ?? '').split(',').map(route => [route, { buses: [], updated: Date.now(), stale: false }])) });
 const withArrivals = handler => express().get('/api/arrivals', handler).get('/api/bus-positions', noBusPositions).use(site());
 const QUICKER_STOP = '340016';
-// Where the search ahead gets the rider off that T6 for the 218, on it as it
-// leaves at 12:15 (T14, decision 50): each of its lines due in 10 minutes and
-// 25, in time to be 3' or more sooner than staying on
-const AHEAD_STOP = '340104';
-const aheadArrivals = code => timetableArrivalsAt(code).map((arrival, i) => ({ ...arrival, minutes: 10 + i % 2 * 15 }));
 const codesOf = req => String(req.query.stops ?? '').split(',');
 // As timetableArrivalsAt, but each bus 8 minutes later, 12 or more away, so
 // the Trip page asks a stop again only each minute or two (live.js); and a
 // stop checked as another way is taken (&for=plan-take, decision 64) no
-// longer has the 550's first bus: it has gone (scenario 'trip-gone')
-const GONE_LINE = '550';
+// longer has the Α2's first bus: it has gone (scenario 'trip-gone')
+const GONE_LINE = 'Α2';
 const laterArrivalsAt = (code, take) => timetableArrivalsAt(code)
     .map(arrival => ({ ...arrival, minutes: arrival.minutes + 8 }))
     .filter(arrival => !(take && arrival.line === GONE_LINE && arrival.vehicle.endsWith('-0')));
-// As timetableArrivalsAt, but every bus 40 minutes later save the 550's:
-// from Μενελάου 45 to Syntagma at noon, the half hour's any bus from near
-// the door is far off while the 550 to the M2 comes as usual, so that way
-// leads by OASA's live times (scenario 'trip-lead', decision 72)
-const LEAD_LINE = '550';
+// As timetableArrivalsAt, but every bus 40 minutes later save the Α2's:
+// from Μενελάου 65 to Evangelismos at noon, the half hour's any bus from
+// near the door is far off while the Α2 to the M3 comes as usual, so that
+// way leads by OASA's live times (scenario 'trip-lead', decision 72)
+const LEAD_LINE = 'Α2';
 const leadArrivalsAt = code => timetableArrivalsAt(code).map(arrival => arrival.line === LEAD_LINE ? arrival : { ...arrival, minutes: arrival.minutes + 40 });
 export const down = async () => { throw new Error('fake OASA: down'); };
 
@@ -252,14 +247,14 @@ export const scenarios = () => ({
         updated: Date.now(),
         stale: false,
     }])) })),
-    // Every bus 12 minutes or more away, the 550's first gone once a stop is
+    // Every bus 12 minutes or more away, the Α2's first gone once a stop is
     // checked as another way is taken (laterArrivalsAt)
     'trip-gone': withArrivals((req, res) => res.json({ stops: Object.fromEntries(codesOf(req).map(code => [code, {
         arrivals: laterArrivalsAt(code, req.query.for === 'plan-take').sort((a, b) => a.minutes - b.minutes),
         updated: Date.now(),
         stale: false,
     }])) })),
-    // Every bus far off but the 550's (leadArrivalsAt)
+    // Every bus far off but the Α2's (leadArrivalsAt)
     'trip-lead': withArrivals((req, res) => res.json({ stops: Object.fromEntries(codesOf(req).map(code => [code, {
         arrivals: leadArrivalsAt(code).sort((a, b) => a.minutes - b.minutes),
         updated: Date.now(),
@@ -272,11 +267,11 @@ export const scenarios = () => ({
         stale: false,
     }])) })),
     // As 'trip-live', but only the quicker way's stop has buses coming, on
-    // the way from Σταύρου 1 to Μενελάου 45 at noon (Agia Foteini, off the
-    // T6 sooner): the Trip page offers it (decision 36); and the stop the
-    // search ahead finds off the T6, for a rider followed on it (T14)
+    // the way from Σταύρου 1 to Kallithea station at 10:00 (Agia Foteini, off
+    // the T6 sooner): the Trip page offers it (decision 36), and the search
+    // ahead finds the same off the T6, for a rider followed on it (T14)
     'trip-quicker': withArrivals((req, res) => res.json({ stops: Object.fromEntries(codesOf(req).map(code => [code, {
-        arrivals: code === QUICKER_STOP ? timetableArrivalsAt(code).sort((a, b) => a.minutes - b.minutes) : code === AHEAD_STOP ? aheadArrivals(code) : [],
+        arrivals: code === QUICKER_STOP ? timetableArrivalsAt(code).sort((a, b) => a.minutes - b.minutes) : [],
         updated: Date.now(),
         stale: false,
     }])) })),

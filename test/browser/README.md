@@ -43,9 +43,9 @@ the run's `playwright-report` artifact.
   has each bus ride its route, 2 minutes a stop, as the same vehicle all the
   way, so the trip page finds the bus boarded where the rider gets off;
   `trip-gone` is `trip-live` with every bus 12 minutes or more away (a
-  stop asked again only each minute or two), and the 550's first bus gone
+  stop asked again only each minute or two), and the Α2's first bus gone
   from a stop checked as another way is taken (`&for=plan-take`); `trip-lead`
-  is `trip-live` with every bus but the 550's 40 minutes later, so another
+  is `trip-live` with every bus but the Α2's 40 minutes later, so another
   way leads by OASA's live times (decision 72). No scenario has bus
   positions (`/api/bus-positions`, decision 91): every route answers with no
   buses, and a spec that needs them answers that request itself with

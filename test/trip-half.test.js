@@ -346,11 +346,11 @@ for (const lang of ['en', 'el']) {
         assert.ok(!view.includes(s['trip.half-best']));
         assert.ok(view.includes(s['trip.other-ways']));
         for (const row of depends.rows.slice(1)) assert.ok(view.includes(`<h3 class="trip-total trip-total-small">${range(row.range)}</h3>`), row.range.join());
-        // The first, any bus from near the door; the next, the 040 then the M2, from where it's caught
+        // The first, any bus from near the door; the next, the Α2 then the M2, from where it's caught
         assert.ok(depends.rows[0].bundle && !depends.rows[1].bundle);
         assert.ok(view.includes(s['trip.any-bus']));
         const second = ways[1].o;
-        assert.deepEqual(second.rides.map(ride => ride.line), ['040', 'M2']);
+        assert.deepEqual(second.rides.map(ride => ride.line), ['Α2', 'M2']);
         assert.ok(view.includes(s['trip.walk-short'].replace('{minutes}', mark(second.firstWalk.minutes, { about: true }))), 'walking there, "~" an estimate');
     });
 
@@ -371,33 +371,33 @@ for (const lang of ['en', 'el']) {
 
     test(`${lang}: another way OASA times says its minutes and when it gets there, and its bus's badge; the soonest there first; none OASA has, said so`, () => {
         const ways = halfWays(depends, at(10).seconds);
-        // The 040 then the M2, timed with OASA's 040 well after the timetable's
+        // The Α2 then the M2, timed with OASA's Α2 well after the timetable's
         const row = shownRows(answered(menelaou, syntagma, at(10)))[1];
         const [bus] = row.best[0].legs;
         const code = city.stops[bus.board].id.replace('bus:', '');
-        const [route] = routeCodes(city, ['040'], bus.board, new Set([bus.alight])).keys();
+        const [route] = routeCodes(city, [bus.line], bus.board, new Set([bus.alight])).keys();
         const late = at(10).seconds + 25 * 60;
-        const timedWay = JSON.parse(JSON.stringify(otherWay(city, menelaou, syntagma, row, 0, at(10), { [code]: { buses: [{ route, line: '040', at: late }] } })));
+        const timedWay = JSON.parse(JSON.stringify(otherWay(city, menelaou, syntagma, row, 0, at(10), { [code]: { buses: [{ route, line: bus.line, at: late }] } })));
         const othersTimed = new Map([[depends.rows[1], timedWay]]);
         const view = String(r.renderHalf(network, depends.kind, ways, syntagma, { ...at(10), now: at(10).seconds, othersTimed }));
         check(view);
         const { option } = timedWay;
         assert.ok(view.includes(`<h3 class="trip-total trip-total-small">${mark(option.minutes, { about: true })}</h3>`), 'its minutes, from now');
         assert.ok(view.includes(s['trip.arrive'].replace('{time}', clock(option.arrives))));
-        assert.ok(view.includes(`<span class="trip-live">${String(minutesBadge(25, key => s[key], { at: null, exact: false }))}</span>`), 'the 040\'s badge, as OASA has it');
-        // Later now than the Β2 way, by the half hour's: after it
+        assert.ok(view.includes(`<span class="trip-live">${String(minutesBadge(25, key => s[key], { at: null, exact: false }))}</span>`), 'the Α2\'s badge, as OASA has it');
+        // Later now than the 040 way, by the half hour's: after it
         const others = view.slice(view.indexOf(s['trip.other-ways']));
         assert.ok(option.arrives > ways[2].o.arrives);
-        assert.ok(others.indexOf('Β2') < others.indexOf('040'), 'the soonest there first');
+        assert.ok(others.indexOf('040') < others.indexOf('Α2'), 'the soonest there first');
 
-        const gone = JSON.parse(JSON.stringify(otherWay(city, menelaou, syntagma, row, 0, at(10), { [code]: { buses: [{ route, line: '040', at: at(10).seconds + 60 }] } })));
+        const gone = JSON.parse(JSON.stringify(otherWay(city, menelaou, syntagma, row, 0, at(10), { [code]: { buses: [{ route, line: bus.line, at: at(10).seconds + 60 }] } })));
         const none = String(r.renderHalf(network, depends.kind, ways, syntagma, { ...at(10), now: at(10).seconds, othersTimed: new Map([[depends.rows[1], gone]]) }));
         check(none);
         assert.ok(none.includes(` · ${s['trip.live-none']}</p>`));
         // Untimed, in the half hour's order, with their ranges
         const untimed = String(r.renderHalf(network, depends.kind, ways, syntagma, { ...at(10), now: at(10).seconds }));
         const after = untimed.slice(untimed.indexOf(s['trip.other-ways']));
-        assert.ok(after.indexOf('040') < after.indexOf('Β2'));
+        assert.ok(after.indexOf('Α2') < after.indexOf('040'));
         assert.ok(!untimed.includes('trip-live'));
     });
 
@@ -441,7 +441,7 @@ for (const lang of ['en', 'el']) {
         const head = view.slice(0, view.indexOf(s['trip.other-ways']));
         assert.ok(head.includes(`<h2 class="trip-total" tabindex="-1">${range(depends.rows[1].range)}</h2>`));
         assert.ok(head.includes(`<span class="trip-arrives">${s['trip.picked']}</span>`));
-        assert.ok(head.includes('040'), 'its rides in full');
+        assert.ok(head.includes('Α2'), 'its rides in full');
         assert.deepEqual(takes(view), [depends.rows[0].key, ...depends.rows.slice(2).map(row => row.key)]);
         // Not picked: no such words
         assert.ok(!String(r.renderHalf(network, depends.kind, ways, syntagma, { ...at(10), now: at(10).seconds, take: true })).includes(s['trip.picked']));
@@ -464,7 +464,7 @@ for (const lang of ['en', 'el']) {
         const head = view.slice(0, view.indexOf(s['trip.other-ways']));
         assert.ok(head.includes(`<h2 class="trip-total" tabindex="-1">${mark(33, { about: true })}</h2>`), head.slice(0, 600));
         assert.ok(head.includes(`<span class="trip-arrives">${s['trip.arrive'].replace('{time}', clock(arrives))}</span>`));
-        assert.ok(head.includes('040'), 'its rides in full');
+        assert.ok(head.includes('Α2'), 'its rides in full');
         // Not timed yet: its range; on a clear answer, not "best on most departures"
         const untimed = String(r.renderHalf(network, depends.kind, leading, syntagma, { ...at(10), now: at(10).seconds, lead: true }));
         assert.ok(untimed.includes(`<h2 class="trip-total" tabindex="-1">${range(depends.rows[1].range)}</h2>`));
@@ -484,7 +484,7 @@ for (const lang of ['en', 'el']) {
     });
 
     test(`${lang}: a bus that's one line has its time by the clock, as an estimate; the train after it is a card, its first badge the train the way is timed on`, () => {
-        // The 040 then the M2 first
+        // The Α2 then the M2 first
         const view = { ...depends, rows: depends.rows.slice(1) };
         const ways = halfWays(view, at(10).seconds);
         const html = String(r.renderHalf(network, view.kind, ways, syntagma, { ...at(10), now: at(10).seconds }));
@@ -497,11 +497,11 @@ for (const lang of ['en', 'el']) {
     });
 
     test(`${lang}: a bus by the timetable has its badge and the next one's at the right of its heading, counted from now; none an hour or more away`, () => {
-        // The 040 then the M2 first
+        // The Α2 then the M2 first
         const view = { ...depends, rows: depends.rows.slice(1) };
         const ways = halfWays(view, at(10).seconds);
         const [bus] = ways[0].o.rides;
-        assert.ok(bus.next > bus.boards, 'the timetable has the next 040');
+        assert.ok(bus.next > bus.boards, 'the timetable has the next Α2');
         const drawn = now => String(r.renderHalf(network, view.kind, ways, syntagma, { now, weekday: 3 }));
         const badges = (...minutes) => `<span class="trip-step-badges">${minutes.map((m, i) => String(minutesBadge(m, key => s[key], { said: i ? s['trip.next-in'] : undefined }))).join('')}</span>`;
         const minutesTo = (at, now) => Math.floor((at - now) / 60);
@@ -549,7 +549,7 @@ for (const lang of ['en', 'el']) {
         steps.lines.M2.directions.anthoupoli.stops.find(stop => stop.station === 'larissa-station').stepFree = 'no';
         const gap = String(r.renderHalf(steps, byRail.kind, ways, larissa, { ...at(12), now: at(12).seconds, lifts: { stations: {}, unavailable: false } }));
         assert.ok(gap.includes(s['lifts.no-step-free'].split('{station}')[1].split('{toward}')[0]), 'the platform with steps only');
-        // The rider took the quicker way (the 040 then the M2) over the
+        // The rider took the quicker way (the Α2 then the M2) over the
         // directions (any bus): its stations
         const two = { ...depends, rows: depends.rows.slice(0, 2) };
         const taken = String(r.renderHalf(network, two.kind, halfWays(two, at(10).seconds), syntagma, { ...at(10), now: at(10).seconds, taken: two.rows[1], lifts: { stations: { 'syggrou-fix': { status: 'partial', out: [] } }, unavailable: true } }));
@@ -560,7 +560,7 @@ for (const lang of ['en', 'el']) {
     });
 
     test(`${lang}: followed, the step-free notice is the way followed's alone; another way on from where the rider is that it would name is marked at the end of its heading (decision 93)`, () => {
-        // Syggrou-Fix's lifts, on the half hour's second way (the 040 then
+        // Syggrou-Fix's lifts, on the half hour's second way (the Α2 then
         // the M2), not its first (any bus)
         const partial = { stations: { 'syggrou-fix': { status: 'partial', out: [] } }, unavailable: false };
         const all = halfWays(depends, at(10).seconds);

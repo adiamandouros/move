@@ -108,4 +108,5 @@ decisions, or makes one of the same weight, comes with its page.
 | 94 | [The trip page follows the rider onto a tram or a bus only towards its next stop, and off it 500 m from all of it](0094-boarding-towards-the-next-stop.md) | Replaced by 95 |
 | 95 | [The trip page: while followed, a slower way shown as its card, saying how much slower](0095-slower-ways-as-cards.md) | Replaced by 96 |
 | 96 | [The trip page: near the end of service, the last chance to get there sooner first, "Leave by …"](0096-the-last-chance.md) | Replaced by 97 |
-| 97 | [The trip page: a way picked that's gone said only while it matters, and not at all when it's from an earlier visit](0097-a-lost-pick-said-briefly.md) | In force |
+| 97 | [The trip page: a way picked that's gone said only while it matters, and not at all when it's from an earlier visit](0097-a-lost-pick-said-briefly.md) | Replaced by 98 |
+| 98 | [The trip page: each way of the half hour timed on every departure, and a decision on the way only when it stays on the first way](0098-every-departure-timed.md) | In force |

@@ -5,7 +5,7 @@
 // the phone measures, and the server's side: test/trip-measure.test.js and
 // test/rider-times.test.js
 import { axe, expect, keyboardWalk, onlyOn, test } from './fixtures.js';
-import { list, MENELAOU_45, moveTo, STAVROU_1, to, watchLive } from './trip-page.js';
+import { DECISION_TIME, list, MENELAOU_45, moveTo, STAVROU_1, to, watchLive } from './trip-page.js';
 
 // Following a ride is a phone's. With OASA down: its live times have no part
 // in riders' times, and with them another way can lead (decision 72) as the
@@ -13,7 +13,7 @@ import { list, MENELAOU_45, moveTo, STAVROU_1, to, watchLive } from './trip-page
 // so the ride followed and sent wasn't the T6. Without them, the way shown
 // in full is the timetable's, the T6
 test.beforeEach(onlyOn('phone'));
-test.use({ location: { at: STAVROU_1 }, scenario: 'oasa-down' });
+test.use({ location: { at: STAVROU_1 }, scenario: 'oasa-down', now: DECISION_TIME });
 
 const question = page => page.locator('#trip-ask');
 const toggle = page => page.getByRole('switch', { name: 'Send my metro and tram times' });
@@ -28,13 +28,13 @@ async function watchSent(page) {
     return sent;
 }
 
-// From Σταύρου 1, where the location is, to Μενελάου 45: the way shown in
-// full takes the T6 (trip-page.js); the rider walks to its stop. Its stops
+// From Σταύρου 1, where the location is, to Kallithea station at 10:00: the
+// way shown in full takes the T6 (trip-page.js); the rider walks to its stop. Its stops
 async function atTheTram(page) {
     const liveWay = await watchLive(page);
     await page.goto('/trip');
     await expect(page.getByRole('button', { name: 'My location' })).toHaveAttribute('aria-pressed', 'true');
-    await to(page).fill('Μενελάου 45');
+    await to(page).fill('Καλλιθέα');
     await list(page, 'to').first().click();
     // Planned once buses.json is in: on GitHub's busy phone runner (3 Dec
     // 2026) it came after more than the usual 5 s
@@ -100,7 +100,7 @@ test('"Yes": the ride\'s times sent in one request within 15 minutes of it, then
     expect(sent).toEqual([]);
     await page.clock.fastForward('16:00');
     await expect.poll(() => sent.length).toBe(1);
-    expect(sent[0]).toMatchObject({ line: 'T6', day: 'weekday', hour: 12, stretches: [], stops: [] });
+    expect(sent[0]).toMatchObject({ line: 'T6', day: 'weekday', hour: 10, stretches: [], stops: [] });
     // From the first fix on the platform after "Yes" to the tram leaving
     expect(sent[0].wait).toMatchObject({ s: 40, by: 'gps' });
     expect(Object.keys(sent[0]).sort()).toEqual(['day', 'dir', 'hour', 'line', 'stops', 'stretches', 'wait']);

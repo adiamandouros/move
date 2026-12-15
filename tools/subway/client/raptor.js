@@ -328,7 +328,8 @@ export function createPlanner({ stops, routes: given, walks }, { afterWalk = 0, 
     /**
      * The same rides on this timetable, for someone at the first stop at
      * `start`: each the first trip of its line from where it boards, once in
-     * from the ride before and walked from it, to where it gets off. next:
+     * from the ride before and walked from it, to where it gets off, on the
+     * route that trip is of (route, boardIndex, alightIndex). next:
      * when the line's trip after it boards there, null if there's none. Null
      * if a ride can't be made. The timetable can be another than the search's,
      * with the same stops.
@@ -355,7 +356,7 @@ export function createPlanner({ stops, routes: given, walks }, { afterWalk = 0, 
                 const trip = firstTrip(route, position, ready);
                 if (trip >= route.trips) continue;
                 const arrives = route.times[trip * route.width + to];
-                if (!best || arrives < best.arrives) best = { ...leg, boards: route.times[trip * route.width + position], arrives, next: null };
+                if (!best || arrives < best.arrives) best = { ...leg, route: route.given, boardIndex: position, alightIndex: to, boards: route.times[trip * route.width + position], arrives, next: null };
             }
             if (!best) return null;
             for (const [route, position] of taking) {

@@ -338,10 +338,11 @@ test('two ways each first often enough, on different first rides: it depends', (
 
 // The M3 from A every 10 minutes, on to C, where the M2 goes to D. At B, a
 // bus to D is quicker for the first train only
-const decisionAt = (busLine = '420', mode = 'bus', [leaves, arrives] = [9, 19], first = ride('M3', [A, B, C], ...[0, 10, 20].map(t => [minutes(t), minutes(t + 5), minutes(t + 10)]))) => createPlanner({ stops, routes: [
+const decisionAt = (busLine = '420', mode = 'bus', [leaves, arrives] = [9, 19], first = ride('M3', [A, B, C], ...[0, 10, 20].map(t => [minutes(t), minutes(t + 5), minutes(t + 10)])), more = []) => createPlanner({ stops, routes: [
     first,
     ride('M2', [C, D], ...[0, 10, 20].map(t => [minutes(t + 13), minutes(t + 23)])),
     { ...ride(busLine, [B, D], [minutes(leaves), minutes(arrives)]), mode },
+    ...more,
 ] });
 
 test('the same train, and a bus that\'s sometimes much quicker: a decision on the way, the directions staying on', () => {
@@ -363,6 +364,14 @@ test('the same bus can be the first ride of a decision too', () => {
     assert.equal(decision.stayOn.key, '750 C M2');
     assert.equal(decision.getOff.key, '750 at B, a bus');
     assert.equal(decision.reaches, minutes(5));
+});
+
+test('a decision only stays on the first way by the weights: behind a bus there as soon with no change, staying on the M3 is no decision, and the bus is first (decision 98)', () => {
+    const direct = ride('X1', [A, D], ...[0, 10, 20].map(t => [minutes(t), minutes(t + 23)]));
+    const { kind, rows, clear } = answer(decisionAt('420', 'bus', [9, 19], undefined, [direct]), from(A), to(D), H8, FIVE);
+    assert.deepEqual(rows.slice(0, 3).map(row => row.key), ['a bus from the start', 'M3 C M2', 'M3 at B, a bus']);
+    assert.equal(kind, 'clear');
+    assert.equal(clear, rows[0]);
 });
 
 test('a way never much worse needs no decision, and a train onward is decided before leaving', () => {
@@ -424,6 +433,17 @@ test('the same rides on another timetable: the first trip of each line, once in 
     assert.equal(late.ride(legs, minutes(1)), null, 'the bus has gone');
 });
 
+test('the same rides on another trip of the line, on another of its routes: the ride is on that route, from and to where along it its trip stops', () => {
+    // The M5 all stops at 08:00, then only an express, which skips B
+    const planner = createPlanner({ stops, routes: [
+        ride('M5', [A, B, D], [minutes(0), minutes(5), minutes(10)]),
+        ride('M5', [A, D], [minutes(10), minutes(14)]),
+    ] });
+    const leg = { line: 'M5', mode: 'metro', route: 0, boardIndex: 0, alightIndex: 2, board: A, alight: D, boards: H8, arrives: minutes(10), walkBefore: 0 };
+    assert.deepEqual(planner.ride([leg], H8).map(({ route, boardIndex, alightIndex, boards }) => [route, boardIndex, alightIndex, boards]), [[0, 0, 2, H8]]);
+    assert.deepEqual(planner.ride([leg], minutes(1)).map(({ route, boardIndex, alightIndex, boards }) => [route, boardIndex, alightIndex, boards]), [[1, 0, 1, minutes(10)]]);
+});
+
 test('what a way costs: its bad-day arrival, walking at 1.5, 3 minutes a change, and a tight walked change\'s risk', () => {
     const planner = createPlanner({ stops, routes: [
         ride('M3', [A, C], [minutes(0), minutes(5)]),
@@ -470,6 +490,24 @@ test('the weights only put rows in order: a way 3 minutes quicker with a 10-minu
     assert.deepEqual(rows.map(row => row.range), [[24, 24], [21, 21]]);
     assert.equal(kind, 'clear');
     assert.equal(clear, rows[0], 'both within a tie of the quickest: the first in order');
+});
+
+test('a way the search leaves out for a departure is timed on it all the same, by its own rides; left out only where they can\'t be ridden (decision 98)', () => {
+    // M8 found by leaving out the M1, M9 by leaving out the M8 too; leaving
+    // at 08:05 the M8 is more than half an hour behind, so the search looks
+    // no further, and the M9 isn't found
+    const planner = createPlanner({ stops, routes: [
+        ride('M1', [A, D], ...[0, 5, 10, 15, 20].map(t => [minutes(t), minutes(t + 20)])),
+        ride('M8', [A, D], [minutes(1), minutes(25)], [minutes(6), minutes(59)]),
+        ride('M9', [A, D], [minutes(2), minutes(30)], [minutes(7), minutes(62)]),
+    ] });
+    assert.ok(!fold(findWays(planner, from(A), to(D), minutes(5))).some(way => way.legs[0].line === 'M9'), 'the search leaves it out at 08:05');
+    const { rows } = answer(planner, from(A), to(D), H8, FIVE);
+    const m9 = rows.find(row => row.key === 'M9');
+    assert.deepEqual(m9.best.map(way => way?.at ?? null), [minutes(30), minutes(62), null, null, null]);
+    assert.equal(m9.best[1].legs[0].boards, minutes(7), 'its own next trip');
+    assert.ok(Number.isFinite(m9.best[1].cost), 'what it costs then, by the weights');
+    assert.deepEqual(m9.range, [30, 57]);
 });
 
 test('a way found on few departures goes to the end, whatever it costs when it\'s there', () => {
@@ -700,17 +738,15 @@ test('to Peristeri, leaving at 08:30: one clear way, M3 to Aigaleo, then any of 
     assert.ok(clear.every <= 360, `a bus every ${clear.every} s`);
 });
 
-test('to Kolonos, leaving at 08:30: stay on the M3, offered a bus off it if it comes in time, no longer the 420 from Aigaleo', () => {
-    const { kind, decision } = answerAt(KOLONOS);
-    assert.equal(kind, 'decision');
-    assert.ok(!decision.lines.includes('420'), decision.lines.join());
-    assert.equal(decision.getOff.way.legs[0].line, 'M3');
-    assert.equal(decision.stayOn.way.legs[0].line, 'M3');
-    assert.ok(walkSeconds(lab.stops[decision.getOff.way.legs[0].alight], lab.stops[decision.stop]) <= 600, 'the bus\'s stop is a walk from the station');
-    assert.ok(decision.ready < decision.latest);
-    assert.equal(lab.stops[decision.stayOn.way.legs[0].alight], at('rail:syntagma'), 'the directions stay on to Syntagma');
-    assert.equal(quickerWay(decision, [], decision.ready).offer, false, 'no bus predicted: nothing offered');
-    assert.equal(quickerWay(decision, [{ line: decision.lines[0], at: decision.ready }], decision.ready).offer, true);
+test('to Kolonos, leaving at 08:30: clearly by M3 and M2 through Syntagma, no longer the 420 from Aigaleo; staying on the M3 for a bus there is no decision, as it isn\'t first by the weights (decision 98)', () => {
+    const { kind, clear, rows } = answerAt(KOLONOS);
+    assert.equal(kind, 'clear');
+    assert.equal(clear.key, 'M3 Σύνταγμα M2');
+    // Offered still, behind the first ways by the weights, as the decision's
+    // directions it was first
+    const stayOn = rows.findIndex(row => row.key === 'M3 at Σύνταγμα, a bus');
+    assert.ok(stayOn > 0, rows.map(row => row.key).join(' | '));
+    assert.ok(rows[0].cost < rows[stayOn].cost);
 });
 
 test('to Kallithea, leaving at 08:30: the way ends with any of several buses', () => {

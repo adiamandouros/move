@@ -96,7 +96,7 @@ test('the same trip asked again leaves its half hour going; another trip\'s stop
     await runOut();
     await Promise.all([third, fourth]);
     assert.deepEqual(posted.map(message => [message.id, 'half' in message ? 'half' : 'now']), [[3, 'now'], [4, 'now'], [4, 'half']]);
-    assert.equal(posted.at(-1).half.kind, 'clear', 'to Syggrou-Fix at noon: any of the buses from the start');
+    assert.equal(posted.at(-1).half.kind, 'clear', 'to Syggrou-Fix at ten: any of the buses from the start');
 });
 
 test('buses that can\'t be loaded: the latest trip is told, and nothing is searched', async () => {
@@ -166,17 +166,17 @@ test('the other ways shown are timed with live times as the page asks, each for 
 });
 
 test('on a decision, the directions are timed with the quicker way, and once it\'s taken, the quicker way is timed instead', async () => {
-    // From Σταύρου 1 to Μενελάου 45 at noon: the T6 and a bus, or off sooner for one (decision 36)
+    // From Σταύρου 1 to Kallithea station at 10:00: the T6 and a bus, or off sooner for one (decisions 36, 98)
     const from = { lat: 37.9535, lng: 23.7255 };
-    const to = { lat: 37.955, lng: 23.707 };
-    const noon = { weekday: 3, seconds: 12 * 3600 };
+    const to = { lat: rail.stations.kallithea.coords[0], lng: rail.stations.kallithea.coords[1], station: 'kallithea' };
+    const ten = { weekday: 3, seconds: 10 * 3600 };
     const { handle, posted, runOut } = started();
-    const done = handle(trip(1, { from, to, now: noon, half: true }));
+    const done = handle(trip(1, { from, to, now: ten, half: true }));
     await new Promise(resolve => setImmediate(resolve));
     await runOut();
     await done;
     const planner = cityPlanner(rail, buses, 3);
-    const steps = halfHour(planner, from, to, noon);
+    const steps = halfHour(planner, from, to, ten);
     let step = steps.next();
     while (!step.done) step = steps.next();
     const { decision } = step.value;
@@ -184,82 +184,83 @@ test('on a decision, the directions are timed with the quicker way, and once it\
     const rows = shownRows(step.value);
     const departure = rows[0].best.findIndex(Boolean);
     posted.length = 0;
-    await handle(liveAsk(1, 1, { departure, now: noon }));
-    await handle(liveAsk(1, 2, { departure, now: noon, taken: true }));
-    await handle(liveAsk(1, 3, { row: 1, departure, now: noon, taken: true }));
+    await handle(liveAsk(1, 1, { departure, now: ten }));
+    await handle(liveAsk(1, 2, { departure, now: ten, taken: true }));
+    await handle(liveAsk(1, 3, { row: 1, departure, now: ten, taken: true }));
     assert.deepEqual(posted, [
-        { id: 1, live: { seq: 1, way: liveWay(planner, from, to, rows[0], departure, noon, {}, { decision }), others: null } },
-        { id: 1, live: { seq: 2, way: liveWay(planner, from, to, rows[0], departure, noon, {}, { decision, taken: true }), others: null } },
-        { id: 1, live: { seq: 3, way: liveWay(planner, from, to, rows[1], departure, noon, {}), others: null } },
+        { id: 1, live: { seq: 1, way: liveWay(planner, from, to, rows[0], departure, ten, {}, { decision }), others: null } },
+        { id: 1, live: { seq: 2, way: liveWay(planner, from, to, rows[0], departure, ten, {}, { decision, taken: true }), others: null } },
+        { id: 1, live: { seq: 3, way: liveWay(planner, from, to, rows[1], departure, ten, {}), others: null } },
     ]);
     assert.equal(posted[0].live.way.asks[0].stop, planner.stops[decision.stop].id.replace('bus:', ''), 'the quicker way\'s stop asked');
     assert.notDeepEqual(posted[1].live.way.option.rides, posted[0].live.way.option.rides, 'the quicker way, taken');
 });
 
 test('followed on the T6: asked to, it searches ahead, keeps the way found for the next timings, leaves out one declined; switched to, that way is timed and sent back; the other ways shown are those found ahead, but the switch\'s, one declined among them; another of them taken is switched to the same way, and one the page kept too', async () => {
+    // The same trip, the rider on the T6 (decision 50)
     const from = { lat: 37.9535, lng: 23.7255 };
-    const to = { lat: 37.955, lng: 23.707 };
-    const noon = { weekday: 3, seconds: 12 * 3600 };
+    const to = { lat: rail.stations.kallithea.coords[0], lng: rail.stations.kallithea.coords[1], station: 'kallithea' };
+    const ten = { weekday: 3, seconds: 10 * 3600 };
     const { handle, posted, runOut } = started();
-    const done = handle(trip(1, { from, to, now: noon, half: true }));
+    const done = handle(trip(1, { from, to, now: ten, half: true }));
     await new Promise(resolve => setImmediate(resolve));
     await runOut();
     await done;
     const planner = cityPlanner(rail, buses, 3);
-    const steps = halfHour(planner, from, to, noon);
+    const steps = halfHour(planner, from, to, ten);
     let step = steps.next();
     while (!step.done) step = steps.next();
     const { decision } = step.value;
     const [directions] = shownRows(step.value);
     const departure = directions.best.findIndex(Boolean);
     const onTram = { leg: 0, kind: 'ride', stop: 1, at: directions.best[departure].legs[0].boards + 120, walk: 0 };
-    const ahead = searchAhead(planner, from, to, directions, departure, noon, {}, { decision, step: onTram });
+    const ahead = searchAhead(planner, from, to, directions, departure, ten, {}, { decision, step: onTram });
     assert.ok(ahead);
-    const found = aheadWays(planner, from, to, directions, departure, noon, {}, { decision, step: onTram });
+    const found = aheadWays(planner, from, to, directions, departure, ten, {}, { decision, step: onTram });
     assert.equal(found[0].key, ahead.key, 'the switch\'s is the first found');
-    assert.equal(found.length, 2, found.map(each => each.key).join(' / '));
+    assert.equal(found.length, 3, found.map(each => each.key).join(' / '));
     // OASA has the switch's bus coming when the timetable says, so it's offered
     const [, onward] = ahead.way.legs;
     const [route] = routeCodes(planner, [onward.line], onward.board, new Set([onward.alight])).keys();
     const stops = { [planner.stops[onward.board].id.slice('bus:'.length)]: { buses: [{ route, line: onward.line, at: onward.boards }], asked: onTram.at } };
     // On a ride, only those there sooner than staying on, the way timed (decision 83)
-    const shownOf = (ways, staying) => ways.map(each => onwardWay(planner, from, to, each, noon, stops, { step: onTram })).filter(other => other.option.arrives < staying.option.arrives).slice(0, OTHERS);
+    const shownOf = (ways, staying) => ways.map(each => onwardWay(planner, from, to, each, ten, stops, { step: onTram })).filter(other => other.option.arrives < staying.option.arrives).slice(0, OTHERS);
     posted.length = 0;
-    await handle(liveAsk(1, 1, { departure, now: noon, stops, step: onTram, ahead: true }));
-    await handle(liveAsk(1, 2, { departure, now: noon, stops, step: onTram }));
-    await handle(liveAsk(1, 3, { departure, now: noon, stops, step: onTram, declined: [ahead.key] }));
-    const timed = liveWay(planner, from, to, directions, departure, noon, stops, { decision, step: onTram, ahead });
+    await handle(liveAsk(1, 1, { departure, now: ten, stops, step: onTram, ahead: true }));
+    await handle(liveAsk(1, 2, { departure, now: ten, stops, step: onTram }));
+    await handle(liveAsk(1, 3, { departure, now: ten, stops, step: onTram, declined: [ahead.key] }));
+    const timed = liveWay(planner, from, to, directions, departure, ten, stops, { decision, step: onTram, ahead });
     assert.equal(timed.switchTo?.key, ahead.key, 'the switch offered');
-    const declinedWay = liveWay(planner, from, to, directions, departure, noon, stops, { decision, step: onTram });
+    const declinedWay = liveWay(planner, from, to, directions, departure, ten, stops, { decision, step: onTram });
     assert.deepEqual(posted, [
         { id: 1, live: { seq: 1, way: timed, others: shownOf(found.slice(1), timed) } },
         { id: 1, live: { seq: 2, way: timed, others: shownOf(found.slice(1), timed) } },
         // Declined, it's no longer the switch's, and is shown again (the rider may change their mind)
         { id: 1, live: { seq: 3, way: declinedWay, others: shownOf(found, declinedWay) } },
     ]);
-    // The other way found off the tram gets there later than staying on: a
-    // detour, never shown (27 Nov 2026, off the M3 at its own last station
+    // The other ways found off the tram get there later than staying on:
+    // detours, never shown (27 Nov 2026, off the M3 at its own last station
     // for a bus a stop on); the switch's, sooner, is
-    assert.ok(onwardWay(planner, from, to, found[1], noon, stops, { step: onTram }).option.arrives >= timed.option.arrives);
-    assert.deepEqual(posted[0].live.others, [], 'the slower one left out');
+    assert.ok(found.slice(1).every(each => onwardWay(planner, from, to, each, ten, stops, { step: onTram }).option.arrives >= timed.option.arrives));
+    assert.deepEqual(posted[0].live.others, [], 'the slower ones left out');
     assert.deepEqual(posted[2].live.others.map(other => other.key), [ahead.key], 'the sooner one shown');
     assert.ok(timed.asks.some(ask => ask.ride && ask.stop === planner.stops[ahead.way.legs[1].board].id.slice('bus:'.length)), 'its bus\'s stop asked for the ride');
 
     // Switched: the way found is timed, whatever row and departure the page still says
     posted.length = 0;
-    await handle(liveAsk(1, 4, { departure, now: noon, step: onTram, switched: ahead.key }));
-    await handle(liveAsk(1, 5, { row: 1, departure: 0, now: noon, step: onTram, switched: ahead.key }));
-    const onto = liveWay(planner, from, to, { key: ahead.key, best: [ahead.way], bundle: false, lines: [], stops: [] }, 0, noon, {}, { step: onTram });
+    await handle(liveAsk(1, 4, { departure, now: ten, step: onTram, switched: ahead.key }));
+    await handle(liveAsk(1, 5, { row: 1, departure: 0, now: ten, step: onTram, switched: ahead.key }));
+    const onto = liveWay(planner, from, to, { key: ahead.key, best: [ahead.way], bundle: false, lines: [], stops: [] }, 0, ten, {}, { step: onTram });
     assert.deepEqual(posted, [{ id: 1, live: { seq: 4, way: onto, others: null, switched: ahead } }, { id: 1, live: { seq: 5, way: onto, others: null, switched: ahead } }], 'not searched from the way switched to yet; the way itself, for the page to keep');
     // A key it never found: the row's way, as the page asked
     posted.length = 0;
-    await handle(liveAsk(1, 6, { departure, now: noon, step: onTram, switched: 'not found' }));
+    await handle(liveAsk(1, 6, { departure, now: ten, step: onTram, switched: 'not found' }));
     assert.deepEqual(posted[0].live.way.option, timed.option);
     // The page on to the half hour's next departure as the clock goes on: the
     // same way followed, so its other ways are still timed, not dropped
     posted.length = 0;
     const next = directions.best.findIndex((way, d) => d > departure && way);
-    await handle(liveAsk(1, 7, { departure: next, now: noon, stops, step: onTram }));
+    await handle(liveAsk(1, 7, { departure: next, now: ten, stops, step: onTram }));
     assert.equal(posted[0].live.way.switchTo, null, 'the switch is for the departure it was searched from');
     assert.deepEqual(posted[0].live.others, shownOf(found, posted[0].live.way), 'so its way is one of them');
     assert.ok(shownOf(found, posted[0].live.way).length > 0 && shownOf(found, posted[0].live.way).every(other => other.key && other.leg === 0), 'each with its key and the ride it leaves, for the page to take it by');
@@ -268,24 +269,24 @@ test('followed on the T6: asked to, it searches ahead, keeps the way found for t
     // 64): timed in the row's place as the switch's is, and sent back
     posted.length = 0;
     const [, other] = found;
-    await handle(liveAsk(1, 8, { departure, now: noon, step: onTram, switched: other.key }));
-    const onOther = liveWay(planner, from, to, { key: other.key, best: [other.way], bundle: false, lines: [], stops: [] }, 0, noon, {}, { step: onTram });
+    await handle(liveAsk(1, 8, { departure, now: ten, step: onTram, switched: other.key }));
+    const onOther = liveWay(planner, from, to, { key: other.key, best: [other.way], bundle: false, lines: [], stops: [] }, 0, ten, {}, { step: onTram });
     assert.deepEqual(posted, [{ id: 1, live: { seq: 8, way: onOther, others: null, switched: other } }]);
 
     // The app opened again on it: the way the page kept with the trip, as
     // the search from the start doesn't find it
     const reopened = started();
-    const again = reopened.handle(trip(1, { from, to, now: noon, half: true }));
+    const again = reopened.handle(trip(1, { from, to, now: ten, half: true }));
     await new Promise(resolve => setImmediate(resolve));
     await reopened.runOut();
     await again;
     reopened.posted.length = 0;
-    await reopened.handle(liveAsk(1, 1, { departure, now: noon, step: onTram, switched: other.key, switchedWay: other }));
+    await reopened.handle(liveAsk(1, 1, { departure, now: ten, step: onTram, switched: other.key, switchedWay: other }));
     assert.deepEqual(reopened.posted, [{ id: 1, live: { seq: 1, way: onOther, others: null, switched: other } }]);
     // A kept way that isn't one off a ride: the row's way, as the page asked
     reopened.posted.length = 0;
-    await reopened.handle(liveAsk(1, 2, { departure, now: noon, step: onTram, switched: 'kept', switchedWay: { ...other, key: 'kept', leg: -1 } }));
-    assert.deepEqual(reopened.posted[0].live.way.option, liveWay(planner, from, to, directions, departure, noon, {}, { decision, step: onTram }).option);
+    await reopened.handle(liveAsk(1, 2, { departure, now: ten, step: onTram, switched: 'kept', switchedWay: { ...other, key: 'kept', leg: -1 } }));
+    assert.deepEqual(reopened.posted[0].live.way.option, liveWay(planner, from, to, directions, departure, ten, {}, { decision, step: onTram }).option);
     assert.equal(reopened.posted[0].live.switched, undefined);
 });
 
