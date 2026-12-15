@@ -7,8 +7,8 @@ import { checkOutput } from '../server/data/check-output.js';
 import { fakeOasa } from './fixtures/network.js';
 
 // bus-schedules.json, the line pages' times (server/data/build-schedules.js,
-// decision 86): OASA's schedules on today's lines, the August feed's where
-// OASA has none
+// decisions 86 and 99): OASA's schedules on today's lines, the August feed's
+// where OASA has none, on each line's own days
 
 const T0 = Date.parse('2026-12-03T02:40:00Z');
 const quiet = () => {};
@@ -83,7 +83,7 @@ const codes = (...stops) => stops.map(i => String(10000 + i));
 // A route's shares where the feed doesn't time it: by how far along each stop is
 const even = n => Array.from({ length: n }, (_, i) => Math.round(i / (n - 1) * 1000));
 
-test('OASA\'s trips by direction and kind of day, each with its ride and its way; the others by the feed', async () => {
+test('OASA\'s trips by direction and the line\'s own days, each with its ride and its way; the others by the feed', async () => {
     const schedules = {
         fetched: AT, today: null,
         codes: {
@@ -100,25 +100,26 @@ test('OASA\'s trips by direction and kind of day, each with its ride and its way
     const { data, warnings } = buildBusSchedules(await network(), schedules, WEEK, '20261203');
     assert.deepEqual(checkOutput('bus-schedules.json', data), []);
     assert.deepEqual(data, {
-        schema: 2, today: null,
+        schema: 3, today: null,
         lines: [
             // There, the night route via 10002 ("[22:00-06:00]") takes the
             // trips leaving before 06:00; at 06:00, the route itself
-            { line: '040', mode: 'bus', from: 'oasa', at: '2026-12-03', directions: [
+            { line: '040', mode: 'bus', from: 'oasa', at: '2026-12-03', days: [[1, 2, 3, 4, 5], [6], [0]], directions: [
                 { ways: [
                     { route: '3922', stops: codes(0, 1, 2, 3, 4, 5, 6, 7, 8, 9), share: even(10) },
                     { route: '3924', stops: codes(0, 2, 9), share: [0, 222, 1000], hours: [[1320, 360]] },
-                ], weekday: [[290, 45, 1], [300, 45, 1]], saturday: [[360, 40, 0]], sunday: [] },
-                { ways: [{ route: '3923', stops: codes(9, 8, 7, 6, 5, 4, 3, 2, 1, 0), share: even(10) }], weekday: [[310, 42, 0]], saturday: [], sunday: [] },
+                ], trips: [[[290, 45, 1], [300, 45, 1]], [[360, 40, 0]], []] },
+                { ways: [{ route: '3923', stops: codes(9, 8, 7, 6, 5, 4, 3, 2, 1, 0), share: even(10) }], trips: [[[310, 42, 0]], [], []] },
             ] },
-            // Circular: one direction, OASA's trips back left out
-            { line: '830', mode: 'bus', from: 'oasa', at: '2026-12-03', directions: [
-                { ways: [{ route: '6038', stops: codes(8, 9, 8), share: [0, 500, 1000] }], weekday: [[420, 35, 0], [1450, 30, 0]], saturday: [], sunday: [] },
+            // Circular: one direction, OASA's trips back left out; no buses
+            // on Saturday and Sunday alike
+            { line: '830', mode: 'bus', from: 'oasa', at: '2026-12-03', days: [[1, 2, 3, 4, 5], [6, 0]], directions: [
+                { ways: [{ route: '6038', stops: codes(8, 9, 8), share: [0, 500, 1000] }], trips: [[[420, 35, 0], [1450, 30, 0]], []] },
             ] },
-            // A Wednesday for a weekday; shared out as the feed's trip is
-            { line: 'Α10', mode: 'trolley', from: 'feed', at: '2026-08-06', directions: [
-                { ways: [{ route: '6052', stops: codes(7, 6, 5), share: [0, 500, 1000] }], weekday: [[420, 2, 0]], saturday: [[540, 2, 0]], sunday: [] },
-                { ways: [{ route: '6051', stops: codes(5, 6, 7), share: even(3) }], weekday: [], saturday: [], sunday: [] },
+            // The feed's Wednesday a day of its own; shared out as the feed's trip is
+            { line: 'Α10', mode: 'trolley', from: 'feed', at: '2026-08-06', days: [[1, 2, 4, 5], [3], [6], [0]], directions: [
+                { ways: [{ route: '6052', stops: codes(7, 6, 5), share: [0, 500, 1000] }], trips: [[[480, 2, 0]], [[420, 2, 0]], [[540, 2, 0]], []] },
+                { ways: [{ route: '6051', stops: codes(5, 6, 7), share: even(3) }], trips: [[], [], [], []] },
             ] },
         ],
     });
@@ -151,9 +152,10 @@ test('a line\'s other codes count on the direction most of their stops are on; O
             { route: '6051', stops: codes(5, 6, 7), share: even(3), note },
             { route: '3690', stops: codes(6, 7, 8), share: even(3) },
         ],
-        weekday: [[420, 5, 2], [500, 10, 0], [520, 10, 1]], saturday: [[600, 5, 2]], sunday: [],
+        trips: [[[420, 5, 2], [500, 10, 0], [520, 10, 1]], [[600, 5, 2]], []],
     });
-    assert.deepEqual(a10.directions[0].weekday, [[400, 10, 0]]);
+    assert.deepEqual(a10.days, [[1, 2, 3, 4, 5], [6], [0]]);
+    assert.deepEqual(a10.directions[0].trips[0], [[400, 10, 0]]);
     // The 040's other code is left out, and said; the 040's own code has no
     // schedule fetched, so it has no times
     assert.equal(data.lines.find(l => l.line === '040'), undefined);
@@ -169,8 +171,9 @@ test('a line timed by the feed takes its other codes\' trips from the feed too, 
     const a10 = data.lines.find(l => l.line === 'Α10');
     assert.equal(a10.from, 'feed');
     assert.deepEqual(a10.directions[1].ways[1], { route: '3690', stops: codes(6, 7, 8), share: [0, 667, 1000] });
-    assert.deepEqual(a10.directions[1].weekday, [[500, 3, 1]]);
-    assert.deepEqual(a10.directions[1].sunday, [[500, 3, 1]]);
+    // Every day back, the line's days by its trips there
+    assert.deepEqual(a10.days, [[1, 2, 4, 5], [3], [6], [0]]);
+    assert.deepEqual(a10.directions[1].trips, [[[500, 3, 1]], [[500, 3, 1]], [[500, 3, 1]], [[500, 3, 1]]]);
 });
 
 test('a ride\'s share to each stop: the feed\'s trips on the route over the week, with the rides we measured', async () => {
@@ -187,7 +190,7 @@ test('a ride\'s share to each stop: the feed\'s trips on the route over the week
     // 300 s to 10006 (measured), then the feed's 60 s on to 10005: weekdays' trips only
     assert.deepEqual(line.directions[0].ways[0].share, [0, Math.round((5 * 300 / 360 + 1 * 0.5) / 6 * 1000), 1000]);
     // Its trips stay as planned: the measured rides only share them out
-    assert.deepEqual(line.directions[0].weekday, [[420, 2, 0]]);
+    assert.deepEqual(line.directions[0].trips, [[[480, 2, 0]], [[420, 2, 0]], [[540, 2, 0]], []]);
 });
 
 test('the hours a route\'s name says it runs, but not a route for some days of the week', () => {
@@ -228,10 +231,11 @@ const buildWith = async codes => buildBusSchedules(await network(), {
     fetched: AT, today: null,
     codes: Object.fromEntries(Object.entries(codes).map(([code, line]) => [code, { at: AT, ...line }])),
 }, null, '20261203');
-// A line's trips in a direction, as [start, ride], by kind of day
+// A line's trips in a direction, as [start, ride], by its own days, each
+// named by its days of the week from Monday (0: Sunday): '1234', '5', '60'
 const tripsOf = ({ data }, line, direction = 0) => {
-    const trips = data.lines.find(l => l.line === line).directions[direction];
-    return Object.fromEntries(['weekday', 'saturday', 'sunday'].map(kind => [kind, trips[kind].map(([start, ride]) => [start, ride])]));
+    const found = data.lines.find(l => l.line === line);
+    return Object.fromEntries(found.days.map((days, d) => [days.join(''), found.directions[direction].trips[d].map(([start, ride]) => [start, ride])]));
 };
 
 test('a day\'s buses are those of every day type running on it, added up', async () => {
@@ -244,45 +248,51 @@ test('a day\'s buses are those of every day type running on it, added up', async
         113: [[[400, 440], [600, 640], [965, 1025]], [[410, 450]]],
         58: [[[985, 1045]], []], 59: [[[420, 460]], []], 60: [[[480, 520]], []],
     } } });
-    assert.deepEqual(tripsOf(the750, '040'), { weekday: [[400, 40], [600, 40], [965, 60], [1070, 60]], saturday: [[420, 40]], sunday: [[480, 40]] });
-    assert.deepEqual(tripsOf(the750, '040', 1).weekday, [[410, 40], [1005, 55]]);
+    assert.deepEqual(tripsOf(the750, '040'), {
+        1234: [[400, 40], [600, 40], [965, 60], [1070, 60]], 5: [[965, 60], [985, 60], [1070, 60]], 6: [[420, 40]], 0: [[480, 40]],
+    });
+    assert.deepEqual(tripsOf(the750, '040', 1)[1234], [[410, 40], [1005, 55]]);
     const there = the750.data.lines[0].directions[0];
-    assert.equal(there.ways[there.weekday.find(([start]) => start === 965)[2]].note, note);
+    assert.equal(there.ways[there.trips[0].find(([start]) => start === 965)[2]].note, note);
 
     // The 142's: Monday to Saturday both the weekday and Saturday, so no
     // buses on Sunday (it was Sunday's by "EXCEPT SUNDAY")
     assert.deepEqual(tripsOf(await buildWith({ 938: { days: [MON_SAT], trips: { 64: [[[300, 340]], []] } } }), '040'),
-        { weekday: [[300, 40]], saturday: [[300, 40]], sunday: [] });
+        { 123456: [[300, 40]], 0: [] });
     // All days, and Sunday's own on Sundays too
     assert.deepEqual(tripsOf(await buildWith({ 938: { days: [ALL, SUNDAY], trips: { 61: [[[300, 340]], []], 60: [[[330, 370]], []] } } }), '040'),
-        { weekday: [[300, 40]], saturday: [[300, 40]], sunday: [[300, 40], [330, 40]] });
+        { 123456: [[300, 40]], 0: [[300, 40], [330, 40]] });
 });
 
-test('the weekday is the one whose buses most weekdays share; the other weekdays are said', async () => {
+test('a line\'s own days: the days of the week with the very same buses, every direction\'s and code\'s, together', async () => {
     // The 811's: its own code runs all day but on Wednesdays, the market's,
     // when it runs from 16:15 and the detour (here the Α10's short working,
-    // 1446) runs the morning; it showed Wednesday's all week
+    // 1446) runs the morning: a day of its own (before decision 99 it
+    // showed the other weekdays' on Wednesday)
     const the811 = await buildWith({
         1020: { days: [NOT_WEDNESDAY, WEDNESDAY, SATURDAY], trips: { 61: [[], [[330, 360], [975, 1005]]], 63: [[], [[975, 1005]]], 59: [[], [[420, 450]]] } },
         1446: { days: [WEDNESDAY], trips: { 63: [[], [[330, 335]]] } },
     });
-    assert.deepEqual(tripsOf(the811, 'Α10', 1), { weekday: [[330, 30], [975, 30]], saturday: [[420, 30]], sunday: [] });
-    assert.ok(the811.warnings.includes('Weekdays with other buses than their line\'s weekdays, not shown: Α10 Wednesday'), the811.warnings.join('\n'));
+    assert.deepEqual(tripsOf(the811, 'Α10', 1), { 1245: [[330, 30], [975, 30]], 3: [[330, 5], [975, 30]], 6: [[420, 30]], 0: [] });
+    // In the order of the week from Monday
+    assert.deepEqual(the811.data.lines[0].days, [[1, 2, 4, 5], [3], [6], [0]]);
+    assert.ok(!the811.warnings.some(warning => /weekday/i.test(warning)), the811.warnings.join('\n'));
 
-    // The 831's: Monday's own, the weekday Tuesday to Friday's
+    // The 831's: Monday's own, Tuesday to Friday's, and a weekend with no buses
     const the831 = await buildWith({ 938: { days: [MONDAY, TUE_FRI], trips: { 65: [[[1045, 1085]], []], 67: [[[300, 340], [1045, 1085]], []] } } });
-    assert.deepEqual(tripsOf(the831, '040').weekday, [[300, 40], [1045, 40]]);
-    assert.ok(the831.warnings.includes('Weekdays with other buses than their line\'s weekdays, not shown: 040 Monday'));
+    assert.deepEqual(tripsOf(the831, '040'), { 1: [[1045, 40]], 2345: [[300, 40], [1045, 40]], 60: [] });
 
-    // The 051's Friday, and of as many weekdays alike, Wednesday's
+    // The 051's Friday, with more buses; and days in twos
     const the051 = await buildWith({ 938: { days: [MON_THU, FRIDAY], trips: { 113: [[[300, 340]], []], 58: [[[310, 350]], []] } } });
-    assert.deepEqual(tripsOf(the051, '040').weekday, [[300, 40]]);
-    assert.ok(the051.warnings.includes('Weekdays with other buses than their line\'s weekdays, not shown: 040 Friday'));
+    assert.deepEqual(tripsOf(the051, '040'), { 1234: [[300, 40]], 5: [[310, 40]], 60: [] });
     const halves = await buildWith({ 938: { days: [day('80', 'ΔΕΥΤΕΡΑ - ΤΡΙΤΗ'), day('81', 'ΤΕΤΑΡΤΗ - ΠΕΜΠΤΗ'), FRIDAY], trips: {
         80: [[[300, 340]], []], 81: [[[310, 350]], []], 58: [[[320, 360]], []],
     } } });
-    assert.deepEqual(tripsOf(halves, '040').weekday, [[310, 40]]);
-    assert.ok(halves.warnings.includes('Weekdays with other buses than their line\'s weekdays, not shown: 040 Monday/Tuesday/Friday'));
+    assert.deepEqual(tripsOf(halves, '040'), { 12: [[300, 40]], 34: [[310, 40]], 5: [[320, 40]], 60: [] });
+    // The same buses there but not back: days of their own
+    const back = await buildWith({ 938: { days: [WEEKDAY, FRIDAY], trips: { 54: [[[300, 340]], []], 58: [[], [[400, 440]]] } } });
+    assert.deepEqual(back.data.lines[0].days, [[1, 2, 3, 4], [5], [6, 0]]);
+    assert.deepEqual(tripsOf(back, '040', 1), { 1234: [], 5: [[400, 40]], 60: [] });
 });
 
 test('of two day types for the same days only the newer runs; one whose days can\'t be told is said', async () => {
@@ -296,7 +306,7 @@ test('of two day types for the same days only the newer runs; one whose days can
         } } });
         assert.deepEqual(data.lines.map(l => l.line), ['040']);
         // (before 06:00: the night route's)
-        assert.deepEqual(data.lines[0].directions[0].weekday, [[310, 40, 1]]);
+        assert.deepEqual(data.lines[0].directions[0].trips[0], [[310, 40, 1]]);
         assert.deepEqual(warnings, [
             '1 lines timed by OASA\'s schedules, 0 by the August feed',
             '2 lines with no times, left out: 830, Α10',

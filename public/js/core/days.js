@@ -5,6 +5,10 @@
 
 /** @typedef {'weekday' | 'saturday' | 'sunday'} DayKind */
 
+// The days of the week from Monday (0: Sunday): the order a bus line's own
+// days are in (bus-schedules.json, decision 99)
+export const FROM_MONDAY = [1, 2, 3, 4, 5, 6, 0];
+
 /**
  * The kind of day `date` (Athens, YYYY-MM-DD) is
  * @param {string} date @param {number} weekday 0 = Sunday

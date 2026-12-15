@@ -7,7 +7,7 @@ import express from 'express';
 import { lineSlug, linePath } from '../public/js/core/lines.js';
 import { dayType, holidays } from '../public/js/core/days.js';
 import { loadConfig } from '../server/config.js';
-import { clock, inDayOrder, lineData, lineFacts, linePage, lineView, todayKind, wholeTrips, KEPT_PAGES } from '../server/pages/bus-lines.js';
+import { clock, dayNames, dayOn, inDayOrder, lineData, lineFacts, linePage, lineView, todayDay, wholeTrips, KEPT_PAGES } from '../server/pages/bus-lines.js';
 import { busesNear, nearStop, stationPlaces, stationPoints, NEAR_METRES } from '../server/pages/bus-near.js';
 import { suburbanStationView, tramStopView } from '../server/pages/network-stations.js';
 import { stationView } from '../server/pages/stations.js';
@@ -31,7 +31,8 @@ const tools = loadTools();
 // Every string, the line pages' own (line.*) and the tools' names among them
 const STRINGS = mergeStrings(...stringTables(tools));
 const s = lang => stringGetter(STRINGS[lang], lang);
-const WEEKDAY = { kind: 'weekday', holiday: false };
+// A Wednesday
+const WEEKDAY = { day: 3, holiday: false };
 const data = lineData(lines, stops, schedules, rail, trains, WEEKDAY);
 const line = number => data.bySlug.get(lineSlug(number));
 // What a reader sees of a piece of HTML
@@ -65,17 +66,44 @@ test('the kind of day: weekdays, Saturdays, and Sundays with Greece\'s public ho
 });
 
 test('whose buses run now: OASA\'s word for the day where it gave one, else the calendar\'s, the night still the day before\'s', () => {
-    // Athens is UTC+3 until 25 October 2026
-    assert.deepEqual(todayKind(null, new Date('2026-10-21T10:00:00Z')), { kind: 'weekday', holiday: false });
-    assert.deepEqual(todayKind(null, new Date('2026-10-24T10:00:00Z')), { kind: 'saturday', holiday: false });
-    assert.deepEqual(todayKind(null, new Date('2026-10-28T10:00:00Z')), { kind: 'sunday', holiday: true }, 'Ochi day');
+    // Athens is UTC+3 until 25 October 2026; the day of the week, 0 a Sunday
+    assert.deepEqual(todayDay(null, new Date('2026-10-21T10:00:00Z')), { day: 3, holiday: false });
+    assert.deepEqual(todayDay(null, new Date('2026-10-23T10:00:00Z')), { day: 5, holiday: false }, 'a Friday its own');
+    assert.deepEqual(todayDay(null, new Date('2026-10-24T10:00:00Z')), { day: 6, holiday: false });
+    assert.deepEqual(todayDay(null, new Date('2026-10-28T10:00:00Z')), { day: 0, holiday: true }, 'Ochi day');
     // 01:30 on Sunday: Saturday's night buses
-    assert.deepEqual(todayKind(null, new Date('2026-10-24T22:30:00Z')), { kind: 'saturday', holiday: false });
+    assert.deepEqual(todayDay(null, new Date('2026-10-24T22:30:00Z')), { day: 6, holiday: false });
     // 04:30 Sunday: Sunday's
-    assert.deepEqual(todayKind(null, new Date('2026-10-25T01:30:00Z')), { kind: 'sunday', holiday: false });
+    assert.deepEqual(todayDay(null, new Date('2026-10-25T01:30:00Z')), { day: 0, holiday: false });
     const oasa = { today: { date: '2026-10-21', day: 'sunday' } };
-    assert.deepEqual(todayKind(oasa, new Date('2026-10-21T10:00:00Z')), { kind: 'sunday', holiday: true });
-    assert.deepEqual(todayKind(oasa, new Date('2026-10-22T10:00:00Z')), { kind: 'weekday', holiday: false }, 'another day: the calendar\'s');
+    assert.deepEqual(todayDay(oasa, new Date('2026-10-21T10:00:00Z')), { day: 0, holiday: true });
+    assert.deepEqual(todayDay(oasa, new Date('2026-10-22T10:00:00Z')), { day: 4, holiday: false }, 'another day: the calendar\'s');
+    // OASA running a weekday on a Sunday: Wednesday's
+    assert.deepEqual(todayDay({ today: { date: '2026-10-25', day: 'weekday' } }, new Date('2026-10-25T10:00:00Z')), { day: 3, holiday: false });
+    // Which of a line's days that is
+    assert.equal(dayOn([[1, 2, 4, 5], [3], [6, 0]], 3), 1);
+    assert.equal(dayOn([[1, 2, 4, 5], [3], [6, 0]], 0), 2);
+});
+
+test('a line\'s days as its page names them: weekdays, Saturday and Sunday as before; others by the days\' short names, in a row a range', () => {
+    const names = (days, lang = 'en') => dayNames(days, s(lang)).map(name => [name.label, name.words]);
+    assert.deepEqual(names([[1, 2, 3, 4, 5], [6], [0]]), [['Weekdays', 'weekdays'], ['Saturday', 'Saturdays'], ['Sunday', 'Sundays and holidays']]);
+    assert.deepEqual(names([[1, 2, 3, 4, 5], [6], [0]], 'el'), [['Καθημερινές', 'καθημερινές'], ['Σάββατο', 'Σάββατο'], ['Κυριακή', 'Κυριακή και αργίες']]);
+    assert.deepEqual(names([[1, 2, 3, 4, 5, 6, 0]]), [['Every day', 'every day']]);
+    assert.deepEqual(names([[0, 1, 2, 3, 4, 5, 6]], 'el'), [['Κάθε μέρα', 'κάθε μέρα']], 'in any order');
+    // The 051's, the 811's, the 831's, the 316's, the 052's, the 142's (decision 99)
+    assert.deepEqual(names([[1, 2, 3, 4], [5], [6], [0]]), [['Mon-Thu', 'Monday to Thursday'], ['Fri', 'Friday'], ['Sat', 'Saturday'], ['Sun', 'Sunday and holidays']]);
+    assert.deepEqual(names([[1, 2, 4, 5], [3], [6], [0]]), [['Mon-Tue, Thu-Fri', 'Monday, Tuesday, Thursday and Friday'], ['Wed', 'Wednesday'], ['Sat', 'Saturday'], ['Sun', 'Sunday and holidays']]);
+    assert.deepEqual(names([[1], [2, 3, 4, 5], [6], [0]]).map(([l]) => l), ['Mon', 'Tue-Fri', 'Sat', 'Sun']);
+    assert.deepEqual(names([[1, 2, 3, 4, 5, 0], [6]]), [['Mon-Fri, Sun', 'Monday to Friday, Sunday and holidays'], ['Sat', 'Saturday']]);
+    assert.deepEqual(names([[1, 2, 3, 4, 5], [6, 0]]), [['Mon-Fri', 'Monday to Friday'], ['Sat-Sun', 'Saturday, Sunday and holidays']]);
+    assert.deepEqual(names([[1, 2, 3, 4, 5, 6], [0]]).map(([l]) => l), ['Mon-Sat', 'Sun']);
+    assert.deepEqual(names([[1, 2, 3, 4], [5], [6], [0]], 'el'), [['Δευ-Πέμ', 'Δευτέρα έως Πέμπτη'], ['Παρ', 'Παρασκευή'], ['Σάβ', 'Σάββατο'], ['Κυρ', 'Κυριακή και αργίες']]);
+    assert.deepEqual(names([[1, 2, 4, 5], [3], [6, 0]], 'el'), [['Δευ-Τρί, Πέμ-Παρ', 'Δευτέρα, Τρίτη, Πέμπτη και Παρασκευή'], ['Τετ', 'Τετάρτη'], ['Σάβ-Κυρ', 'Σάββατο, Κυριακή και αργίες']]);
+    // Short names for the eye, the days whole for screen readers (DESIGN.md's
+    // minutes), Sunday without the holidays; today's names heard as they are
+    assert.deepEqual(dayNames([[1, 2, 3, 4], [5], [6, 0]], s('en')).map(name => name.heard), ['Monday to Thursday', 'Friday', 'Saturday and Sunday']);
+    assert.deepEqual(dayNames([[1, 2, 3, 4, 5], [6], [0]], s('el')).map(name => name.heard), ['Καθημερινές', 'Σάββατο', 'Κυριακή']);
 });
 
 test('a day\'s buses in the order they leave, the night\'s after midnight at its end', () => {
@@ -104,11 +132,11 @@ test('the whole line counts the trips that run all of it: a night route from end
     const way = (route, stops) => ({ route, stops, share: stops.map((_, i) => Math.round(i / (stops.length - 1) * 1000)) });
     const direction = {
         ways: [way('3922', ['1', '2', '3', '4']), way('3924', ['1', '2', '5', '3', '4']), way('4198', ['6', '2', '3', '4']), way('4199', ['1', '2', '3'])],
-        weekday: [[290, 45, 1], [300, 50, 0], [310, 30, 2], [320, 40, 3]], saturday: [[400, 50, 2]], sunday: [],
+        trips: [[[290, 45, 1], [300, 50, 0], [310, 30, 2], [320, 40, 3]], [[400, 50, 2]]],
     };
-    assert.deepEqual(wholeTrips(direction, 'weekday'), [[290, 45], [300, 50]]);
-    assert.deepEqual(wholeTrips(direction, 'saturday'), []);
-    assert.deepEqual(wholeTrips(undefined, 'weekday'), []);
+    assert.deepEqual(wholeTrips(direction, 0), [[290, 45], [300, 50]]);
+    assert.deepEqual(wholeTrips(direction, 1), []);
+    assert.deepEqual(wholeTrips(undefined, 0), []);
 });
 
 test('the stations a stop is near: within 200 m of the station or one of its ways in; the railway\'s lines from its trains', () => {
@@ -146,7 +174,7 @@ test('the 040\'s page: both directions, their stops in order with the stations n
     // Its buses on a weekday, by OASA's schedule: all day
     assert.equal(there.hours, 'All day');
     const [weekday, saturday, sunday] = there.facts;
-    assert.deepEqual([weekday.kind, weekday.today, saturday.today, sunday.kind], ['weekday', true, false, 'sunday']);
+    assert.deepEqual([weekday.day, weekday.today, saturday.today, sunday.day], [0, true, false, 2]);
     assert.equal(weekday.facts.allDay, true);
     assert.equal(text(weekday.facts.ride), '~40-70\'');
     assert.deepEqual(weekday.facts.parts.map(p => p.clock), ['04:30', '06:00', '10:00', '16:00', '20:00', '22:00']);
@@ -168,13 +196,13 @@ test('the 040\'s page: both directions, their stops in order with the stations n
     // What the script gets: each direction's ways and buses, its stops (where,
     // which ways call, the stations near), the marks' words, and today's buses
     const script = view.data.directions[0];
-    assert.deepEqual([view.data.dir, view.data.kind, view.data.timed], [0, 'weekday', true]);
+    assert.deepEqual([view.data.dir, view.data.day, view.data.timed], [0, 0, true]);
     assert.deepEqual(script.ways.map(w => w.route), ['3922', '3924']);
     assert.equal(script.stops.length, 39);
     assert.deepEqual(script.stops.at(-2), { code: '61197', lat: script.stops.at(-2).lat, lng: script.stops.at(-2).lng, calls: [[1, 37]], side: true,
         stations: [{ href: '/subway/stations/syntagma', name: 'Syntagma', lines: [['M2', 'M2'], ['M3', 'M3']] }] });
     assert.deepEqual(script.words, ['', '22:00-06:00, also via ZAPPEIO']);
-    assert.deepEqual(script.today, inDayOrder(schedules.lines.find(l => l.line === '040').directions[0].weekday).map(([start]) => start));
+    assert.deepEqual(script.today, inDayOrder(schedules.lines.find(l => l.line === '040').directions[0].trips[0]).map(([start]) => start));
 });
 
 test('a line\'s page in Greek, its other direction, on a holiday, and as the sitemap\'s dates see it', () => {
@@ -184,14 +212,14 @@ test('a line\'s page in Greek, its other direction, on a holiday, and as the sit
     assert.equal(el.directions[0].stops.at(-2).only, 'Μόνο 22:00-06:00');
     assert.match(String(el.directions[1].trip), /^\/trip\?from=[\d.]+,[\d.]+&amp;from-name=%CE%A3%CE%A5%CE%9D%CE%A4%CE%91%CE%93%CE%9C%CE%91$/, 'the shown direction\'s first stop, ΣΥΝΤΑΓΜΑ, by its Greek name');
     assert.deepEqual(el.directions[0].timetable.notes, [{ mark: '*', words: '22:00-06:00, περνούν και από ΖΑΠΠΕΙΟ' }]);
-    const holiday = lineView({ ...data, today: { kind: 'sunday', holiday: true } }, line('040'), 'el', s('el'));
+    const holiday = lineView({ ...data, today: { day: 0, holiday: true } }, line('040'), 'el', s('el'));
     assert.deepEqual(holiday.wholeTitles.filter(w => w.shown).map(w => w.title), ['Όλη η γραμμή, Κυριακή και αργίες']);
     assert.deepEqual(holiday.days.map(d => [d.label, d.pressed]), [['Καθημερινές', false], ['Σάββατο', false], ['Κυριακή', true]]);
     assert.deepEqual(holiday.directions[0].facts.map(f => f.today), [false, false, true]);
     assert.equal(holiday.holiday, true);
     assert.notEqual(String(holiday.directions[0].timetable.rows), String(lineView(data, line('040'), 'el', s('el')).directions[0].timetable.rows));
     // Undated: a weekday's, and not the day the times were fetched
-    const steady = lineView({ ...data, today: { kind: 'sunday', holiday: true } }, line('040'), 'en', s('en'), { dated: false });
+    const steady = lineView({ ...data, today: { day: 0, holiday: true } }, line('040'), 'en', s('en'), { dated: false });
     assert.deepEqual(steady.wholeTitles.filter(w => w.shown).map(w => w.title), ['The whole line, weekdays']);
     assert.equal(steady.holiday, false);
     assert.equal(steady.source, 'Times from OASA\'s schedule.');
@@ -215,19 +243,58 @@ test('a line timed by the August feed says so; one with no times, or going round
 // A deploy's page code can come before the build that makes the file in its
 // shape (3 Dec 2026: every line page 500 until it did), or a build may keep
 // the old file when the new one fails its checks
-test('a schedules file from before ways (schema 1) still draws the pages: the own route its only way, shared out by its stops', () => {
-    const old = { ...schedules, schema: 1, lines: schedules.lines.map(l => ({ ...l, directions: l.directions.map(d => Object.fromEntries(
-        ['weekday', 'saturday', 'sunday'].map(kind => [kind, d[kind].map(([start, ride]) => [start, ride])]))) })) };
+test('a schedules file from before a line\'s own days (schema 2) still draws the pages, on weekdays, Saturday and Sunday', () => {
+    // The Χ95's Saturday and Sunday one day now; in the old file, two kinds
+    const kinds = { weekday: 1, saturday: 6, sunday: 0 };
+    const old = { ...schedules, schema: 2, lines: schedules.lines.map(({ days, directions, ...l }) => ({ ...l, directions: directions.map(d => ({
+        ways: d.ways, ...Object.fromEntries(Object.entries(kinds).map(([kind, day]) => [kind, d.trips[dayOn(days, day)]])) })) })) };
     const older = lineData(lines, stops, old, rail, trains, WEEKDAY);
-    const view = lineView(older, line('040'), 'en', s('en'));
-    assert.deepEqual(view.directions.map(d => d.stops.length), [38, 38], 'no night route to put ZAPPEIO in');
-    assert.equal(view.directions[0].hours, 'All day');
-    assert.match(String(view.directions[0].timetable.rows), /<li class="tt-row" data-hour="5">/);
-    assert.deepEqual(view.data.directions[0].ways.map(w => [w.route, w.stops.length, w.share[0], w.share.at(-1)]), [['3922', 38, 0, 1000]]);
-    assert.equal(view.data.directions[0].weekday.length, old.lines.find(l => l.line === '040').directions[0].weekday.length);
-    assert.ok(view.data.directions[0].weekday.every(trip => trip[2] === 0));
+    const [before, now] = [older, data].map(d => lineView(d, line('040'), 'en', s('en')));
+    assert.deepEqual(before.days.map(d => [d.label, d.pressed]), [['Weekdays', true], ['Saturday', false], ['Sunday', false]]);
+    assert.deepEqual(before.directions.map(d => d.stops.length), [39, 38], 'its ways: ZAPPEIO too');
+    assert.equal(String(before.directions[0].timetable.rows), String(now.directions[0].timetable.rows));
+    assert.deepEqual(before.data.directions, now.data.directions);
+    const x95 = lineView(older, line('Χ95'), 'en', s('en'));
+    assert.deepEqual(x95.days.map(d => d.label), ['Weekdays', 'Saturday', 'Sunday']);
+    // One from before ways (schema 1): as if it had no times
+    const oldest = { ...old, schema: 1, lines: old.lines.map(l => ({ ...l, directions: l.directions.map(({ ways, ...d }) => d) })) };
+    assert.equal(lineView(lineData(lines, stops, oldest, rail, trains, WEEKDAY), line('040'), 'en', s('en')).timed, false);
     // A file in today's shape is read as it is
     assert.equal(data.schedules.get('040'), schedules.lines.find(l => l.line === '040'));
+});
+
+// Decision 99: the 040 as if its Friday were a day of its own (the 051's
+// days), its Friday with only the weekdays' buses from 06:00
+test('a line\'s own days: a button each, today\'s pressed; its buses, its hours and the whole line that day', () => {
+    const own = structuredClone(schedules.lines.find(l => l.line === '040'));
+    own.days = [[1, 2, 3, 4], [5], [6], [0]];
+    for (const direction of own.directions) {
+        const [weekdays, saturday, sunday] = direction.trips;
+        direction.trips = [weekdays, weekdays.filter(([start]) => start >= 360), saturday, sunday];
+    }
+    const withOwn = today => ({ ...data, today, schedules: new Map([...data.schedules, ['040', own]]) });
+    const friday = lineView(withOwn({ day: 5, holiday: false }), line('040'), 'en', s('en'));
+    assert.deepEqual(friday.days.map(d => [d.label, d.heard, d.pressed, d.today]), [
+        ['Mon-Thu', 'Monday to Thursday', false, ''], ['Fri', 'Friday', true, ', today'], ['Sat', 'Saturday', false, ''], ['Sun', 'Sunday', false, ''],
+    ]);
+    assert.deepEqual(friday.wholeTitles.map(w => [w.title, w.shown]), [
+        ['The whole line, Monday to Thursday', false], ['The whole line, Friday', true], ['The whole line, Saturday', false], ['The whole line, Sunday and holidays', false],
+    ]);
+    assert.deepEqual(friday.directions[0].facts.map(f => [f.day, f.today]), [[0, false], [1, true], [2, false], [3, false]]);
+    assert.equal(friday.directions[0].facts[1].facts.first, '06:00');
+    assert.match(friday.directions[0].hours, /^06:00-/);
+    assert.equal(friday.data.day, 1);
+    assert.equal(friday.directions[0].script.today[0], 360);
+    assert.doesNotMatch(String(friday.directions[0].timetable.rows), /data-hour="4"/, 'no night buses before 06:00');
+    // On a Wednesday, Monday to Thursday's; undated, the day of the most days of the week
+    const wednesday = lineView(withOwn(WEEKDAY), line('040'), 'en', s('en'));
+    assert.deepEqual(wednesday.days.map(d => d.pressed), [true, false, false, false]);
+    assert.equal(wednesday.directions[0].hours, 'All day');
+    assert.deepEqual(lineView(withOwn({ day: 5, holiday: false }), line('040'), 'en', s('en'), { dated: false }).days.map(d => d.pressed), [true, false, false, false]);
+    // The Χ95, Saturday and Sunday alike (the browser tests' data): two buttons
+    const x95 = lineView({ ...data, today: { day: 0, holiday: false } }, line('Χ95'), 'el', s('el'));
+    assert.deepEqual(x95.days.map(d => [d.label, d.pressed]), [['Δευ-Παρ', false], ['Σάβ-Κυρ', true]]);
+    assert.deepEqual(x95.wholeTitles.filter(w => w.shown).map(w => w.title), ['Όλη η γραμμή, Σάββατο, Κυριακή και αργίες']);
 });
 
 // The pages' markup is checked with every page's in accessibility.test.js
@@ -249,7 +316,7 @@ test('a line\'s page as a page of the site: its title and description by mode, a
 test('the sitemap\'s dates don\'t count the day\'s kind, nor the day the times were fetched', () => {
     const { renderPage, fingerprintPage } = renderPages(tools, loadConfig({}));
     const main = html => html.match(/<main[\s\S]*<\/main>/)[0];
-    const sunday = { ...data, today: { kind: 'sunday', holiday: true }, schedules: new Map([...data.schedules].map(([k, v]) => [k, { ...v, at: '2026-10-27' }])) };
+    const sunday = { ...data, today: { day: 0, holiday: true }, schedules: new Map([...data.schedules].map(([k, v]) => [k, { ...v, at: '2026-10-27' }])) };
     for (const lang of /** @type {const} */ (['en', 'el'])) {
         const [weekday, holiday] = [data, sunday].map(d => linePage(d, line('040'), { tools }));
         assert.notEqual(main(renderPage(weekday, lang)), main(renderPage(holiday, lang)));

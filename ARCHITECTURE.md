@@ -63,7 +63,7 @@ lists them all and says where the rest are:
 | About, Privacy, Terms of use, Contact | `registry.js` | `server/views/pages/<name>.<lang>.hbs`, one file per language |
 | Metro stations | `server/pages/stations.js` | `server/views/stations/*.hbs`, from `rail.json` on request; "Buses here" from `bus-stops.json` (`bus-near.js`) |
 | Tram stops, suburban railway stations | `server/pages/network-stations.js` | the same views, from `rail.json` and `trains.json` on request; the walks between networks from `station-changes.js`, "Buses here" as the metro's |
-| Bus lines (`/buses/040`) | `server/pages/bus-lines.js` | `server/views/buses/line.hbs` (its own strings `bus-lines.json`), from `bus-lines.json`, `bus-stops.json`, `bus-schedules.json`, `rail.json` and `trains.json` on request ([decision 86](docs/decisions/0086-bus-line-pages-from-oasa-schedules.md)) |
+| Bus lines (`/buses/040`) | `server/pages/bus-lines.js` | `server/views/buses/line.hbs` (its own strings `bus-lines.json`), from `bus-lines.json`, `bus-stops.json`, `bus-schedules.json`, `rail.json` and `trains.json` on request ([decision 99](docs/decisions/0099-each-bus-line-its-own-days.md), which replaced 86) |
 | Not found (404) | `registry.js` (`NOT_FOUND`) | `server/views/notfound.hbs` |
 | Error (500) | `registry.js` (`SERVER_ERROR`) | `server/views/error.hbs` |
 | Admin | `server/admin/` | `admin/*.hbs`, English only |
@@ -100,9 +100,9 @@ All in [server/pages/](server/pages/):
    for each bus line (`lineView`), with no index (`/buses` is the Buses
    page), each direction its own drawing (`?dir=1`), and only the 100 opened
    last kept (582 pages of about 45 KB; one takes a few milliseconds to
-   draw). A line's page says what its buses do on the kind of day running
-   now (a day's buses run from 04:30 to 04:30; OASA's word for the day, or
-   the calendar's, a Greek holiday a Sunday: `/js/core/days.js`); its
+   draw). A line's page says what its buses do on the one of its own days
+   running now (a day's buses run from 04:30 to 04:30; OASA's word for the
+   day, or the calendar's, a Greek holiday a Sunday: `/js/core/days.js`); its
    "Change to" are the metro and suburban railway stations within 200 m of
    its stops (of the station or one of its ways in), and by the same rule
    every station page, the tram's stops' too, lists the lines near it,
@@ -414,7 +414,7 @@ version they started with, and it takes over once they're closed
   every 30 s; searching asks OASA nothing. A line's page (`/buses/040`,
   `line.js`) asks for the one stop picked, as Home asks for its nearest:
   at once, then on the same tiers while it's in sight and was touched in
-  the past 10 minutes, `&for=line` ([decision 86](docs/decisions/0086-bus-line-pages-from-oasa-schedules.md)). These rules are
+  the past 10 minutes, `&for=line` ([decision 99](docs/decisions/0099-each-bus-line-its-own-days.md)). These rules are
   `dueStops` in `timing.js`, given what the page shows as data;
   `test/browser/bus-trace.spec.js` writes down every request of a scripted
   visit, second by second, so a change to them shows.
@@ -513,7 +513,7 @@ version they started with, and it takes over once they're closed
 
 These numbers set our load on OASA, and so do the ones for STASY and the
 bus network and schedules below; changes to any of them are agreed first
-([decision 98](docs/decisions/0098-every-departure-timed.md), which replaced 97, 96, 95, 94, 93, 92, 91, 83, 72, 63, 62, 60, 53, 50, 45, 38, 34, 26, 21 and 7, [decision 81](docs/decisions/0081-home-is-near-you.md) for Home, and [decision 86](docs/decisions/0086-bus-line-pages-from-oasa-schedules.md) for the schedules).
+([decision 98](docs/decisions/0098-every-departure-timed.md), which replaced 97, 96, 95, 94, 93, 92, 91, 83, 72, 63, 62, 60, 53, 50, 45, 38, 34, 26, 21 and 7, [decision 81](docs/decisions/0081-home-is-near-you.md) for Home, and [decision 99](docs/decisions/0099-each-bus-line-its-own-days.md), which replaced 86, for the schedules).
 
 Announcements ([server/info/announcements.js](server/info/announcements.js))
 are fetched from OASA's RSS and STASY's news page at most every 15 minutes,
@@ -647,17 +647,17 @@ request is tried again up to 3 times (after 10, 30 and 60 s), and each failure
 is logged; each route's stops are saved as they arrive, so a fetch that still
 fails is picked up where it stopped by the next build, and meanwhile the last
 network is used. After it, `oasa-schedules.js` fetches OASA's bus schedules
-for the line pages ([decision 86](docs/decisions/0086-bus-line-pages-from-oasa-schedules.md)):
+for the line pages ([decision 99](docs/decisions/0099-each-bus-line-its-own-days.md)):
 each line code's day types and every trip's departure and planned arrival,
 a seventh of the 474 line codes a night, so each about weekly (about 270
 requests a night, one a second, with the same retries and saving as it goes),
 plus today's day type once a day. It asks directly, as the relays don't pass
 these calls. `build-schedules.js` makes `data/build/bus-schedules.json` from
-them: each line's trips by direction (bus-lines.json's) and kind of day
-(weekday, Saturday, Sunday: each one day of the week, the weekday the one
-whose buses most weekdays share, its buses those of every day type that
-runs on it by the days its name says, "ΔΕΥΤΕΡΑ - ΠΕΜΠΤΗ" or "ΟΛΕΣ", added
-up), and the August feed's for a line OASA has none for yet. A
+them: each line's trips by direction (bus-lines.json's) and the line's own
+days (the days of the week with the very same buses together, a day's buses
+those of every day type that runs on it by the days its name says,
+"ΔΕΥΤΕΡΑ - ΠΕΜΠΤΗ" or "ΟΛΕΣ", added up: the 811's market Wednesday a day of
+its own), and the August feed's for a line OASA has none for yet. A
 direction's trips include its line's other codes' (short workings), and each
 takes one of the direction's ways: a route with its stops and the share of
 the ride to each (from the feed's trips on it and the rides measured, so a

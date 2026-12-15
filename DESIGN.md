@@ -539,7 +539,7 @@ What's near, now (decision 81). From the top:
 
 ## A bus line's page
 
-Design G of the line-page canvas (decision 86), `/buses/040`. From the top:
+Design G of the line-page canvas (decisions 86 and 99), `/buses/040`. From the top:
 
 - **The breadcrumb**, Buses and the line's plate.
 - **The line**: its plate (`l`) and name as the page's `<h1>`
@@ -574,8 +574,13 @@ Design G of the line-page canvas (decision 86), `/buses/040`. From the top:
 - **Its buses by the hour**: "Departures" (`--wh-fs-lg`) where every time
   is a bus leaving, "Times here" where they're worked out, with "Now"
   (another day "This time") at the right once the window is scrolled away.
-  The day buttons under it, pills at least 2.75rem tall, the one picked
-  blue on its tint with a blue edge. Then the window, about nine rows tall
+  The day buttons under it, one for each of the line's own days (the days
+  of the week with the same buses), pills at least 2.75rem tall, the one
+  picked blue on its tint with a blue edge: "Weekdays", "Saturday",
+  "Sunday" for a line with those, "Every day" for one the same all week;
+  any other line's all by the days' short names, two or more in a row a
+  range, the others with commas ("Mon-Thu", "Sat-Sun", "Mon-Tue, Thu-Fri"),
+  heard whole ("Monday to Thursday"). Then the window, about nine rows tall
   in a box with the border colour, a row an hour: the hour strong, its
   minutes after it, "~" before a time worked out, the way's mark after (*,
   †, ‡, small and secondary); today, the buses gone in the secondary

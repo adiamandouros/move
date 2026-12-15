@@ -212,11 +212,12 @@ function checkBusLines(bus) {
     return problems;
 }
 
-// The line pages' times (build-schedules.js): each line once, with one or two
-// directions, each with its ways (a route's stops and the share of the ride
-// to each, from 0 to 1000 and never back) and each day's trips [start, ride,
-// way] in whole minutes, by start; a day runs into the next night, and no
-// ride is longer than 5 hours
+// The line pages' times (build-schedules.js): each line once, with its own
+// days (every day of the week once, decision 99) and one or two directions,
+// each with its ways (a route's stops and the share of the ride to each, from
+// 0 to 1000 and never back) and each of its days' trips [start, ride, way] in
+// whole minutes, by start; a day runs into the next night, and no ride is
+// longer than 5 hours
 /** @param {import('../../types/data.js').BusSchedules} data @returns {string[]} */
 function checkBusSchedules(data) {
     if (typeof data?.schema !== 'number') return ['bus-schedules.json: no schema number'];
@@ -232,6 +233,9 @@ function checkBusSchedules(data) {
         if (typeof entry?.line !== 'string' || !entry.line || seen.has(entry.line)) problems.push(`${which}: needs its number, once`);
         seen.add(entry?.line);
         if (!['bus', 'trolley'].includes(entry?.mode) || !['oasa', 'feed'].includes(entry?.from) || !DATE.test(entry?.at ?? '')) problems.push(`${which}: needs its mode, where its times are from, and when`);
+        const own = Array.isArray(entry?.days) ? entry.days : [];
+        const week = own.flatMap(day => Array.isArray(day) && day.length ? day : [-1]);
+        if (week.length !== 7 || new Set(week).size !== 7 || !week.every(d => Number.isInteger(d) && d >= 0 && d <= 6)) problems.push(`${which}: its days must have every day of the week once`);
         const directions = Array.isArray(entry?.directions) ? entry.directions : [];
         if (directions.length < 1 || directions.length > 2) problems.push(`${which}: needs one or two directions`);
         directions.forEach((days, i) => {
@@ -247,14 +251,15 @@ function checkBusSchedules(data) {
                     && (way.note === undefined || (typeof way.note === 'string' && way.note !== ''));
                 if (!fine) problems.push(`${which}, direction ${i}, way ${w}: needs its route, two stops or more and their shares from 0 to 1000`);
             });
-            for (const kind of DAY_KINDS) {
-                const trips = Array.isArray(days?.[kind]) ? days[kind] : null;
-                const fine = trips?.every((trip, j) => Array.isArray(trip) && trip.length === 3
+            const byDay = Array.isArray(days?.trips) ? days.trips : [];
+            if (byDay.length !== own.length) problems.push(`${which}, direction ${i}: needs trips for each of its days`);
+            byDay.forEach((trips, d) => {
+                const fine = Array.isArray(trips) && trips.every((trip, j) => Array.isArray(trip) && trip.length === 3
                     && Number.isInteger(trip[0]) && trip[0] >= 0 && trip[0] < 2 * 1440 && Number.isInteger(trip[1]) && trip[1] > 0 && trip[1] <= 300
                     && Number.isInteger(trip[2]) && trip[2] >= 0 && trip[2] < ways.length
                     && (j === 0 || trips[j - 1][0] <= trip[0]));
-                if (!fine) problems.push(`${which}, direction ${i}: ${kind} must be trips [start, ride, way] in minutes, by start`);
-            }
+                if (!fine) problems.push(`${which}, direction ${i}: day ${d} must be trips [start, ride, way] in minutes, by start`);
+            });
         });
     }
     return problems;

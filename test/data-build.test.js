@@ -90,8 +90,8 @@ test('a first build publishes every file, which pass their checks', async () => 
     assert.deepEqual(checkOutput('bus-schedules.json', served('bus-schedules.json')), []);
     const schedules = served('bus-schedules.json');
     assert.deepEqual(schedules.today, { date: '2026-08-05', day: 'weekday' });
-    assert.deepEqual(schedules.lines.map(l => [l.line, l.from, l.at, l.directions.map(d => [d.weekday.length, d.saturday.length, d.sunday.length])]),
-        [['040', 'oasa', '2026-08-05', [[41, 20, 0], [41, 20, 0]]], ['Α10', 'feed', '2026-08-06', [[1, 1, 1], [0, 0, 0]]]]);
+    assert.deepEqual(schedules.lines.map(l => [l.line, l.from, l.at, l.days, l.directions.map(d => d.trips.map(trips => trips.length))]),
+        [['040', 'oasa', '2026-08-05', [[1, 2, 3, 4, 5], [6], [0]], [[41, 20, 0], [41, 20, 0]]], ['Α10', 'feed', '2026-08-06', [[1, 2, 3, 4, 5, 6, 0]], [[1], [0]]]]);
     assert.deepEqual(meta.outputs['bus-schedules.json'].warnings, ['1 lines timed by OASA\'s schedules, 1 by the August feed', '1 lines with no times, left out: 830']);
     // The suburban railway's trains, yesterday's to 4 days from now (decision 41)
     assert.deepEqual(checkOutput('trains.json', served('trains.json')), []);

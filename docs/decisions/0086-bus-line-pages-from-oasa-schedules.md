@@ -1,6 +1,6 @@
 # 86. Bus line pages, timed by OASA's schedules
 
-Decided 2026-12-03 · In force
+Decided 2026-12-03 · Replaced by [99](0099-each-bus-line-its-own-days.md)
 
 ## Situation
 

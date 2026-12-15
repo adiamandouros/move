@@ -173,9 +173,9 @@ test('the service worker: a new version picked up at once, and the pages it fetc
 // in the tests, whatever day they run (on a real weekend the line pages'
 // tests failed), and a Saturday's on a Saturday
 test('a bus line\'s today is by the site\'s clock', async () => {
-    const today = async get => /<button type="button" class="line-day" data-kind="(\w+)" aria-pressed="true">/.exec(await (await get('/buses/040')).text())?.[1];
-    assert.equal(await today(get), 'weekday');
-    assert.equal(await today(await serve({ now: () => new Date('2026-10-24T12:00:00+03:00') })), 'saturday');
+    const today = async get => /<button type="button" class="line-day" data-day="\d" aria-pressed="true"><span aria-hidden="true">(\w+)/.exec(await (await get('/buses/040')).text())?.[1];
+    assert.equal(await today(get), 'Weekdays');
+    assert.equal(await today(await serve({ now: () => new Date('2026-10-24T12:00:00+03:00') })), 'Saturday');
 });
 
 // Decision 89: what the installed app's share menu sends (the route itself

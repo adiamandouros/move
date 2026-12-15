@@ -174,10 +174,10 @@ export interface BusLines {
 /** A kind of day, as the bus schedules have them */
 export type DayKind = 'weekday' | 'saturday' | 'sunday';
 
-/** data/build/bus-schedules.json, built by server/data/build-schedules.js for the line pages (decision 86): each line's trips from its end, by direction (bus-lines.json's) and kind of day, [start (minutes after the day's midnight), ride (minutes)] */
+/** data/build/bus-schedules.json, built by server/data/build-schedules.js for the line pages (decisions 86 and 99): each line's trips from its end, by direction (bus-lines.json's) and the line's own days, [start (minutes after the day's midnight), ride (minutes), way] */
 export interface BusSchedules {
     schema: number;
-    /** The day type OASA runs today, where it said */
+    /** The kind of day OASA runs today, where it said */
     today: { date: string; day: DayKind } | null;
     /** Sorted by line number; a line with no times isn't here */
     lines: {
@@ -186,8 +186,10 @@ export interface BusSchedules {
         /** OASA's schedules, or the August feed's where OASA has none; `at`: when fetched or published (YYYY-MM-DD) */
         from: 'oasa' | 'feed';
         at: string;
-        /** Each day's trips [start, ride, way] in minutes, by start: `way` indexes `ways` */
-        directions: ({ ways: BusWay[] } & Record<DayKind, [number, number, number][]>)[];
+        /** Its days: the days of the week with the very same buses together (0: Sunday), each in the week's order from Monday, every day of the week once */
+        days: number[][];
+        /** For each of its days, its trips [start, ride, way] in minutes, by start: `way` indexes `ways` */
+        directions: { ways: BusWay[]; trips: [number, number, number][][] }[];
     }[];
 }
 

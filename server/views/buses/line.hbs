@@ -2,7 +2,8 @@
 (decision 86): the line and its directions with today's hours; a stop of the
 direction shown (its first, until tools/buses/client/line.js picks the one
 nearest you or the one in the address), its next buses, and its buses by
-the hour on the day picked; the whole line for that day at the bottom. Both
+the hour on the day picked, one of the line's own days (decision 99); the
+whole line for that day at the bottom. Both
 directions' stops and facts are in the page, the other's hidden until found
 (find in page, a search's link to its text), and so are the closed list of
 stops and the other days' facts. --}}
@@ -88,7 +89,7 @@ stops and the other days' facts. --}}
         </div>
         <div class="line-days" role="group" aria-label="{{t "line.day"}}">
 {{#each days}}
-            <button type="button" class="line-day" data-kind="{{kind}}" aria-pressed="{{#if pressed}}true{{else}}false{{/if}}">{{label}}<span class="sr-only">{{today}}</span></button>
+            <button type="button" class="line-day" data-day="{{day}}" aria-pressed="{{#if pressed}}true{{else}}false{{/if}}"><span aria-hidden="true">{{label}}</span><span class="sr-only">{{heard}}{{today}}</span></button>
 {{/each}}
         </div>
 {{#each directions}}{{#if shown}}
@@ -107,11 +108,11 @@ stops and the other days' facts. --}}
 {{/if}}
 
 <section class="line-whole" aria-labelledby="line-whole-heading">
-    <h2 id="line-whole-heading" class="line-whole-heading">{{#each wholeTitles}}<span data-kind="{{kind}}"{{#unless shown}} hidden{{/unless}}>{{title}}</span>{{/each}}</h2>
+    <h2 id="line-whole-heading" class="line-whole-heading">{{#each wholeTitles}}<span data-day="{{day}}"{{#unless shown}} hidden{{/unless}}>{{title}}</span>{{/each}}</h2>
 {{#each directions}}
     <div class="line-facts" data-shows="{{i}}"{{#unless shown}} hidden="until-found"{{/unless}}>
 {{#each facts}}
-        <dl class="line-facts-list" data-kind="{{kind}}"{{#unless today}} hidden="until-found"{{/unless}}>
+        <dl class="line-facts-list" data-day="{{day}}"{{#unless today}} hidden="until-found"{{/unless}}>
 {{#if facts}}
 {{#if facts.allDay}}
             <dt>{{t "line.hours"}}</dt><dd>{{t "line.all-day"}}</dd>

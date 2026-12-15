@@ -1,27 +1,32 @@
 import { athensDate } from '../../tools/subway/client/network.js';
+import { FROM_MONDAY } from '../../public/js/core/days.js';
 import { meters } from '../places/search.js';
 import { lineDirections } from './build-bus.js';
 import { onLiveRoutes, shared, withRides } from './bus-timetable.js';
 import { isoDate } from './calendar.js';
 import { DAY_KINDS, STOP_CODE } from './check-output.js';
 
-// bus-schedules.json, the line pages' times (decision 86), built every night
-// from OASA's schedules (oasa-schedules.js) on today's lines as bus-lines.json
-// has them, and from the August feed (decision 30) for a line OASA has none
-// for (yet):
+// bus-schedules.json, the line pages' times (decisions 86 and 99), built
+// every night from OASA's schedules (oasa-schedules.js) on today's lines as
+// bus-lines.json has them, and from the August feed (decision 30) for a line
+// OASA has none for (yet):
 // {
 //   schema,
-//   today: { date: '2026-12-03', day: 'sunday' } | null,   the day type OASA runs today, where it said
-//   lines: [{ line: '040', mode: 'bus' | 'trolley', from: 'oasa' | 'feed', at: '2026-12-03',
+//   today: { date: '2026-12-03', day: 'sunday' } | null,   the kind of day OASA runs today, where it said
+//   lines: [{ line: '051', mode: 'bus' | 'trolley', from: 'oasa' | 'feed', at: '2026-12-03',
+//             days: [[1, 2, 3, 4], [5], [6], [0]],
 //             directions: [{ ways: [{ route: '3922', stops: ['10361', …], share: [0, 31, …, 1000],
 //                                     hours?: [[1320, 360]], note?: 'ΤΟ ΔΡΟΜΟΛΟΓΙΟ …' }, …],
-//                            weekday: [[start, ride, way], …], saturday: […], sunday: […] }, …] }, …]
+//                            trips: [[[start, ride, way], …], …] }, …] }, …]
 // }
-// A line's directions are bus-lines.json's. A trip leaves its route's first
-// stop `start` minutes after the day's midnight (more than 1440 after it: a
-// day runs into the night), and is due at its last `ride` minutes later. A
-// day with no buses has none. `at`: the day OASA's were fetched (Athens), or
-// the feed was published. A line with no times from either is left out.
+// A line's days are its own (decision 99): the days of the week (0: Sunday)
+// with the very same buses, every direction's, together, in the week's order
+// from Monday, every day once; `trips` has each one's. A line's directions
+// are bus-lines.json's. A trip leaves its route's first stop `start` minutes
+// after the day's midnight (more than 1440 after it: a day runs into the
+// night), and is due at its last `ride` minutes later. A day with no buses
+// has none. `at`: the day OASA's were fetched (Athens), or the feed was
+// published. A line with no times from either is left out.
 //
 // Its trips are its own line code's, and its other codes' (short workings,
 // "ΑΠΟ ΣΤΑΣΗ ΚΑΡΑΒΟΣ"), each on the direction most of its stops are on
@@ -43,17 +48,15 @@ import { DAY_KINDS, STOP_CODE } from './check-output.js';
 // OASA's schedule of the day had the 750 running both its Monday to Thursday
 // and its Monday to Friday types. A line's street-market day is a day type
 // of its own: on it the line's own code runs part of the day and a code on
-// the market's detour the rest (the 811's Wednesday, the 750's Friday). Of
-// two day types for the very same days, only the newer runs, the higher
-// code: the 724 had "ΧΕΙΜΕΡΙΝΟ ΚΑΘΗΜΕΡΙΝH" (70) and "ΧΕΙΜΕΡΙΝΟ ΚΑΘΗΜΕΡΙΝΗ"
-// (157), and OASA ran 157. A kind of day is one day of the week (lineDays):
-// Saturday, Sunday, and for weekdays the one whose buses most weekdays
-// share, Wednesday of as many, as the feed's. So a weekday with other buses
-// (the market's day, the 051's Friday) isn't shown. Those weekdays, the
+// the market's detour the rest (the 811's Wednesday, the 750's Friday), so
+// it's a day of its own on the line's page. Of two day types for the very
+// same days, only the newer runs, the higher code: the 724 had "ΧΕΙΜΕΡΙΝΟ
+// ΚΑΘΗΜΕΡΙΝH" (70) and "ΧΕΙΜΕΡΙΝΟ ΚΑΘΗΜΕΡΙΝΗ" (157), and OASA ran 157. The
 // older of two day types and a day type whose days can't be told ("ΑΡΓΙΕΣ")
-// are said in the warnings, by line.
+// are said in the warnings, by line. The feed's lines take each day of the
+// week's trips as the feed has them.
 
-const SCHEDULES_SCHEMA = 2;
+const SCHEDULES_SCHEMA = 3;
 // A ride's share, in thousandths
 const SHARE = 1000;
 // Another code's route counts on a direction when this much of its stops are on it, in order, and two at least
@@ -61,14 +64,9 @@ const ALONG = 0.5;
 // A day's buses run until 04:30 (decision 86)
 const DAY_ENDS = 4 * 60 + 30;
 /** @typedef {import('../../types/data.js').DayKind} DayKind */
-// The feed's weekday for each: a Wednesday, a Saturday, a Sunday (0)
-const FEED_DAY = { weekday: 3, saturday: 6, sunday: 0 };
-// The days of each kind, counted as the feed's (0: Sunday)
+// The days of each kind (0: Sunday)
 /** @type {Record<DayKind, number[]>} */
 const KIND_DAYS = { weekday: [1, 2, 3, 4, 5], saturday: [6], sunday: [0] };
-// The weekdays in the order a line's weekday is picked from those as common: the feed's first
-const WEEKDAYS = [3, 1, 2, 4, 5];
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 // The days of the week from Sunday, as OASA writes them: in Greek, whole (a
 // word starting so: ΚΥΡΙΑΚΗ, ΚΥΡΙΑΚΗΣ) or shortened (that word alone: ΚΥ),
 // and in English (SUN, SUNDAY)
@@ -87,7 +85,6 @@ const TO = /^(-|–|ΕΩΣ|ΜΕΧΡΙ|TO)$/;
  * @typedef {import('./bus-timetable.js').Week} Week
  * @typedef {import('./oasa-schedules.js').Trips} OasaTrips
  * @typedef {import('../../types/data.js').BusWay} Way
- * @typedef {Record<DayKind, [number, number, number][]>} Days [start, ride, way] by start
  */
 
 // The days of the week a name says (0: Sunday): days, ranges ("ΔΕΥΤΕΡΑ -
@@ -204,8 +201,6 @@ function sharesByDistance(stops) {
 
 // ── Trips ───────────────────────────────────────────────────────────────────
 
-/** @returns {Days} */
-const noDays = () => ({ weekday: [], saturday: [], sunday: [] });
 /** @param {[number, number, number][]} trips */
 const sorted = trips => trips.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
 
@@ -273,40 +268,50 @@ function onDay(types, trips, day) {
 
 /**
  * A line's trips from OASA's schedules, for each of its line codes (null:
- * none fetched), by kind of day, there (route type '1') and back ('2'), as
- * kept ([start, end, note?]). Each kind is a day of the week: Saturday,
- * Sunday, and for weekdays the one whose buses, every code's, most weekdays
- * share (Wednesday, of as many). `other`: the weekdays with other buses.
+ * none fetched), on each day of the week from Monday (FROM_MONDAY), there
+ * (route type '1') and back ('2'), as kept ([start, end, note?])
  * @param {string} line @param {(import('./oasa-schedules.js').CodeSchedules | undefined)[]} codes @param {Left} left
- * @returns {{ trips: (Record<DayKind, [OasaTrips, OasaTrips]> | null)[], other: number[] }}
+ * @returns {([OasaTrips, OasaTrips][] | null)[]}
  */
 function fromOasa(line, codes, left) {
-    const read = codes.map(code => code ? { types: running(code.days, line, left), trips: code.trips } : null);
-    /** @param {number} day */
-    const buses = day => JSON.stringify(read.map(code => code && onDay(code.types, code.trips, day)));
-    const week = WEEKDAYS.map(day => ({ day, buses: buses(day) }));
-    /** @param {string} these */
-    const days = these => week.filter(w => w.buses === these).length;
-    // (the first of as many: Wednesday's)
-    const weekday = week.reduce((best, w) => days(w.buses) > days(best.buses) ? w : best);
-    /** @type {Record<DayKind, number>} */
-    const dayOf = { weekday: weekday.day, saturday: FEED_DAY.saturday, sunday: FEED_DAY.sunday };
-    return {
-        trips: read.map(code => code && /** @type {Record<DayKind, [OasaTrips, OasaTrips]>} */ (
-            Object.fromEntries(DAY_KINDS.map(kind => [kind, onDay(code.types, code.trips, dayOf[kind])])))),
-        other: week.filter(w => w.buses !== weekday.buses).map(w => w.day).sort(),
-    };
+    return codes.map(code => {
+        if (!code) return null;
+        const types = running(code.days, line, left);
+        return FROM_MONDAY.map(day => onDay(types, code.trips, day));
+    });
 }
 
 /**
- * The feed's trips on one live route, by kind of day: [start, ride] in minutes
+ * The feed's trips on one live route, on each day of the week from Monday
+ * (FROM_MONDAY): [start, ride] in minutes
  * @param {(import('./bus-timetable.js').WeekRoute & { code: string })[]} routes the feed's on it
- * @returns {Record<DayKind, [number, number][]>}
+ * @returns {[number, number][][]}
  */
 function fromFeed(routes) {
-    return /** @type {Record<DayKind, [number, number][]>} */ (Object.fromEntries(DAY_KINDS.map(kind => [kind, routes.flatMap(route =>
-        route.patterns[route.days[FEED_DAY[kind]]].map(([start, profile]) => /** @type {[number, number]} */ (
-            [Math.round(start / 60), Math.max(1, Math.round(/** @type {number} */ (route.profiles[profile].at(-1)) / 60))])))])));
+    return FROM_MONDAY.map(day => routes.flatMap(route =>
+        route.patterns[route.days[day]].map(([start, profile]) => /** @type {[number, number]} */ (
+            [Math.round(start / 60), Math.max(1, Math.round(/** @type {number} */ (route.profiles[profile].at(-1)) / 60))]))));
+}
+
+/**
+ * A line's own days (decision 99): the days of the week whose trips, in
+ * every direction, are the very same, together, in the order of the week
+ * from Monday; and each one's trips, by direction
+ * @param {[number, number, number][][][]} byDay each direction's trips on each day from Monday, sorted
+ * @returns {{ days: number[][], trips: [number, number, number][][][] }}
+ */
+function ownDays(byDay) {
+    /** @type {Map<string, { days: number[], trips: [number, number, number][][] }>} */
+    const same = new Map();
+    FROM_MONDAY.forEach((day, k) => {
+        const trips = byDay.map(direction => direction[k]);
+        const key = JSON.stringify(trips);
+        const found = same.get(key);
+        if (found) found.days.push(day);
+        else same.set(key, { days: [day], trips });
+    });
+    const days = [...same.values()];
+    return { days: days.map(d => d.days), trips: byDay.map((_, i) => days.map(d => d.trips[i])) };
 }
 
 /**
@@ -369,7 +374,7 @@ export function buildBusSchedules(network, schedules, week, today, rides = { rid
     const modes = new Map((week?.routes ?? []).map(route => [route.line, route.mode]));
     /** @type {Left} */
     const left = { unknown: new Map(), older: new Map() };
-    const count = { oasa: 0, feed: 0, none: /** @type {string[]} */ ([]), along: /** @type {string[]} */ ([]), days: /** @type {string[]} */ ([]) };
+    const count = { oasa: 0, feed: 0, none: /** @type {string[]} */ ([]), along: /** @type {string[]} */ ([]) };
 
     /** @type {import('../../types/data.js').BusSchedules['lines']} */
     const lines = [];
@@ -378,10 +383,12 @@ export function buildBusSchedules(network, schedules, week, today, rides = { rid
         const codes = [line.own, ...network.lines.filter(l => l.line.trim() === line.line && l.code !== line.own.code)].map(l => l.code);
         const oasa = schedules?.codes[line.own.code];
         const timed = oasa ? fromOasa(line.line, codes.map(code => schedules?.codes[code]), left) : null;
-        const ownTrips = timed?.trips[0];
-        const from = ownTrips && line.directions.some(d => DAY_KINDS.some(kind => ownTrips[kind][d.type === '1' ? 0 : 1].length)) ? 'oasa' : 'feed';
-        if (from === 'oasa' && timed?.other.length) count.days.push(`${line.line} ${timed.other.map(d => DAY_NAMES[d]).join('/')}`);
-        const directions = line.directions.map(d => ({ ways: /** @type {Way[]} */ ([]), byKey: new Map(), days: noDays(), main: d.route.code }));
+        const ownTrips = timed?.[0];
+        const from = ownTrips && line.directions.some(d => ownTrips.some(day => day[d.type === '1' ? 0 : 1].length)) ? 'oasa' : 'feed';
+        // Each direction's ways, and its trips on each day of the week from Monday
+        const directions = line.directions.map(d => ({
+            ways: /** @type {Way[]} */ ([]), byKey: new Map(), days: FROM_MONDAY.map(() => /** @type {[number, number, number][]} */ ([])), main: d.route.code,
+        }));
         // A trip on a route, with OASA's note, as its direction's way
         /** @param {LineRoute} route @param {string} note */
         const wayOf = (route, note) => {
@@ -401,41 +408,42 @@ export function buildBusSchedules(network, schedules, week, today, rides = { rid
         for (const route of routes) if (route.main) wayOf(route, '');
 
         for (const [c, code] of codes.entries()) {
-            const byKind = from === 'oasa' ? timed?.trips[c] : null;
+            const byDay = from === 'oasa' ? timed?.[c] : null;
             for (const type of ['1', '2']) {
                 const ofType = routes.filter(r => r.code === code && r.route.type === type);
                 if (!ofType.length) continue;
                 if (from === 'feed') {
                     for (const route of ofType) {
-                        const days = fromFeed(feedRoutes.get(route.route.code) ?? []);
-                        for (const kind of DAY_KINDS) {
-                            for (const [start, ride] of days[kind]) directions[route.dir].days[kind].push([start, ride, wayOf(route, '')]);
-                        }
+                        fromFeed(feedRoutes.get(route.route.code) ?? []).forEach((trips, k) => {
+                            for (const [start, ride] of trips) directions[route.dir].days[k].push([start, ride, wayOf(route, '')]);
+                        });
                     }
                     continue;
                 }
-                if (!byKind) continue;
+                if (!byDay) continue;
                 // Trips by the hours in a route's name, the rest the main one's
                 const main = ofType.find(r => r.main) ?? ofType.find(r => !r.hours && !variant(r.route)) ?? ofType.find(r => !r.hours) ?? ofType[0];
-                for (const kind of DAY_KINDS) {
-                    for (const [start, end, note = ''] of byKind[kind][type === '1' ? 0 : 1]) {
+                byDay.forEach((trips, k) => {
+                    for (const [start, end, note = ''] of trips[type === '1' ? 0 : 1]) {
                         const route = ofType.find(r => r !== main && r.hours && inHours(r.hours, start)) ?? main;
-                        directions[route.dir].days[kind].push([start, Math.max(1, end - start), wayOf(route, note)]);
+                        directions[route.dir].days[k].push([start, Math.max(1, end - start), wayOf(route, note)]);
                     }
-                }
+                });
             }
         }
 
         const base = { line: line.line, mode: modes.get(line.line) ?? 'bus' };
-        if (!directions.some(d => DAY_KINDS.some(kind => d.days[kind].length))) {
+        if (!directions.some(d => d.days.some(trips => trips.length))) {
             count.none.push(line.line);
             continue;
         }
         count[from]++;
+        const own = ownDays(directions.map(d => d.days.map(sorted)));
         lines.push({
             ...base, from,
             at: from === 'oasa' ? athensDate(new Date(/** @type {import('./oasa-schedules.js').CodeSchedules} */ (oasa).at)) : /** @type {Week} */ (week).feed.modified,
-            directions: directions.map(({ ways, days }) => ({ ways, weekday: sorted(days.weekday), saturday: sorted(days.saturday), sunday: sorted(days.sunday) })),
+            days: own.days,
+            directions: directions.map(({ ways }, i) => ({ ways, trips: own.trips[i] })),
         });
     }
     if (!lines.length) throw new Error('no line has times, from OASA or the feed');
@@ -450,7 +458,6 @@ export function buildBusSchedules(network, schedules, week, today, rides = { rid
             ...count.none.length ? [`${count.none.length} lines with no times, left out: ${count.none.join(', ')}`] : [],
             ...left.unknown.size ? [`OASA's day types not understood, left out: ${byName(left.unknown)}`] : [],
             ...left.older.size ? [`OASA's day types for the same days as a newer one, left out: ${byName(left.older)}`] : [],
-            ...count.days.length ? [`Weekdays with other buses than their line's weekdays, not shown: ${count.days.join(', ')}`] : [],
             ...count.along.length ? [`${count.along.length} routes of another line code along neither direction of their line, left out: ${count.along.join(', ')}`] : [],
         ],
     };

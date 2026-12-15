@@ -49,7 +49,7 @@ const POSITION_WAIT_MS = 5_000;
  * the stations near it ({ href, name, lines: [[id, its name]] })
  * @typedef {import('/js/core/line-times.js').LineStop & { lat: number, lng: number, stations: { href: string, name: string, lines: [string, string][] }[] }} Stop
  * @typedef {import('/js/core/line-times.js').Direction & { to: { el: string, en: string }, stops: Stop[], words: string[], today: number[] }} Direction
- * @typedef {{ line: string, dir: number, kind: import('/js/core/days.js').DayKind, timed: boolean, directions: Direction[] }} LineData
+ * @typedef {{ line: string, dir: number, day: number, timed: boolean, directions: Direction[] }} LineData
  */
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -66,8 +66,8 @@ const all = (/** @type {string} */ selector) => /** @type {HTMLElement[]} */ ([.
 
 const state = {
     dir: data.dir,
-    // The day picked: today's kind of day at first
-    kind: data.kind,
+    // The day picked, one of the line's own days (decision 99): today's at first
+    day: data.day,
     // The stop picked, by its place in the direction's stops
     stop: 0,
     // Following the stop nearest you
@@ -89,7 +89,7 @@ const direction = () => data.directions[state.dir];
 const listbox = (dir = state.dir) => $(`line-stops-${dir}`);
 const options = (dir = state.dir) => /** @type {HTMLElement[]} */ ([...listbox(dir).querySelectorAll('[role="option"]')]);
 const nowMinutes = () => dayMinutes(athensNow().seconds);
-const isToday = () => state.kind === data.kind;
+const isToday = () => state.day === data.day;
 
 // ── The stop ────────────────────────────────────────────────────────────────
 
@@ -319,7 +319,7 @@ function drawNext(fresh = false) {
     const now = nowMinutes();
     const answered = state.result !== undefined && !state.result.unavailable;
     const later = answered ? buses('scheduled').map(a => a.minutes)
-        : timesAt(direction(), data.kind, direction().stops[state.stop]).filter(time => time.at >= now).map(time => time.at - now);
+        : timesAt(direction(), data.day, direction().stops[state.stop]).filter(time => time.at >= now).map(time => time.at - now);
     const badges = live.length
         ? live.slice(0, NEXT_SHOWN).map(a => minutesBadge(a.minutes, t))
         : later.slice(0, NEXT_SHOWN).map(minutes => timeBadge(soonTier(minutes), minutesMark(minutes, t, { about: true })));
@@ -362,7 +362,7 @@ async function ask() {
 function drawTimes() {
     if (!frame) return;
     const dir = direction();
-    const times = timesAt(dir, state.kind, dir.stops[state.stop]);
+    const times = timesAt(dir, state.day, dir.stops[state.stop]);
     const marks = marksOf(times);
     const said = new Map([...marks.keys()].map(way => [way, dir.words[way]]));
     setHtml(/** @type {HTMLElement} */ (frame.querySelector('.tt-rows')), timetableRows(hourRows(times, marks, isToday() ? nowMinutes() : null), said, t));
@@ -416,11 +416,11 @@ function markGone() {
 // ── The day and the direction ───────────────────────────────────────────────
 
 // Show the day picked: its button, its timetable and the whole line that day
-/** @param {import('/js/core/days.js').DayKind} kind */
-function showDay(kind) {
-    state.kind = kind;
-    for (const button of all('.line-day')) button.setAttribute('aria-pressed', String(button.dataset.kind === kind));
-    for (const title of all('.line-whole-heading [data-kind]')) title.hidden = title.dataset.kind !== kind;
+/** @param {number} day its place in the line's days */
+function showDay(day) {
+    state.day = day;
+    for (const button of all('.line-day')) button.setAttribute('aria-pressed', String(Number(button.dataset.day) === day));
+    for (const title of all('.line-whole-heading [data-day]')) title.hidden = Number(title.dataset.day) !== day;
     showFacts();
     drawTimes();
     if (nowButton) nowButton.textContent = t(isToday() ? 'line.now-button' : 'line.this-hour');
@@ -430,8 +430,8 @@ function showDay(kind) {
 function showFacts() {
     for (const facts of all('.line-facts')) facts.setAttribute('hidden', Number(facts.dataset.shows) === state.dir ? '' : 'until-found');
     for (const facts of all('.line-facts')) if (Number(facts.dataset.shows) === state.dir) facts.removeAttribute('hidden');
-    for (const day of all('.line-facts-list[data-kind]')) {
-        if (day.dataset.kind === state.kind) day.removeAttribute('hidden');
+    for (const day of all('.line-facts-list[data-day]')) {
+        if (Number(day.dataset.day) === state.day) day.removeAttribute('hidden');
         else day.setAttribute('hidden', 'until-found');
     }
     markNow();
@@ -535,7 +535,7 @@ async function start() {
         startLocation();
     });
 
-    for (const button of all('.line-day')) button.addEventListener('click', () => showDay(/** @type {import('/js/core/days.js').DayKind} */ (button.dataset.kind)));
+    for (const button of all('.line-day')) button.addEventListener('click', () => showDay(Number(button.dataset.day)));
     nowButton?.addEventListener('click', goHome);
     frame?.addEventListener('scroll', awayFromHome, { passive: true });
     $('line-bar').addEventListener('click', e => {
@@ -547,14 +547,14 @@ async function start() {
     document.addEventListener('beforematch', event => {
         const found = /** @type {HTMLElement} */ (event.target);
         const shows = found.closest?.('[data-shows]');
-        const kind = found.closest?.('[data-kind]');
+        const day = found.closest?.('[data-day]');
         setTimeout(() => {
             if (shows instanceof HTMLElement && Number(shows.dataset.shows) !== state.dir) switchTo(Number(shows.dataset.shows));
             if (found.closest?.('[role="listbox"]')) {
                 listbox().removeAttribute('hidden');
                 input.setAttribute('aria-expanded', 'true');
             }
-            if (kind instanceof HTMLElement && kind.matches('.line-facts-list') && kind.dataset.kind !== state.kind) showDay(/** @type {import('/js/core/days.js').DayKind} */ (kind.dataset.kind));
+            if (day instanceof HTMLElement && day.matches('.line-facts-list') && Number(day.dataset.day) !== state.day) showDay(Number(day.dataset.day));
         });
     });
 

@@ -134,13 +134,13 @@ test('another day: its buses at the stop and the whole line that day; the night 
     await expect(page.locator('#line-tt-notes')).toHaveText('* 22:00-06:00, also via ZAPPEIO');
     await expect(page.locator('.tt-row[data-hour="23"] .tt-mark').first()).toHaveText('*');
 
-    const saturday = page.getByRole('button', { name: 'Saturday' });
+    const saturday = page.getByRole('button', { name: 'Saturday', exact: true });
     await saturday.click();
     await expect(saturday).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('button', { name: /^Weekdays\s*, today$/ })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('button', { name: 'Weekdays, today', exact: true })).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByRole('heading', { name: 'The whole line, Saturdays' })).toBeVisible();
-    await expect(page.locator('.line-facts[data-shows="0"] [data-kind="saturday"]')).toBeVisible();
-    await expect(page.locator('.line-facts[data-shows="0"] [data-kind="weekday"]')).toBeHidden();
+    await expect(page.locator('.line-facts[data-shows="0"] [data-day="1"]')).toBeVisible();
+    await expect(page.locator('.line-facts[data-shows="0"] [data-day="0"]')).toBeHidden();
     // Not today: nothing gone, nothing next, no hour now; the same time of day in view
     await expect(page.locator('.tt-gone, .tt-next, .tt-now')).toHaveCount(0);
     await expect(page.locator('.tt-row[data-hour="12"]')).toBeInViewport();
@@ -152,6 +152,20 @@ test('another day: its buses at the stop and the whole line that day; the night 
     await now.click();
     await expect(page.locator('.tt-row[data-hour="12"]')).toBeInViewport();
     await expect(now).toBeHidden();
+});
+
+// Decision 99: a line's own days. The Χ95's Saturday and Sunday have the same
+// buses (the browser tests' data): one button, its short names for the eye,
+// the days whole for screen readers
+test('a line\'s own days: the Χ95\'s Saturday and Sunday one button, heard whole', async ({ page }) => {
+    await page.goto('/buses/x95');
+    await expect(page.locator('.line-day [aria-hidden="true"]')).toHaveText(['Mon-Fri', 'Sat-Sun']);
+    await expect(page.getByRole('button', { name: 'Monday to Friday, today', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    const weekend = page.getByRole('button', { name: 'Saturday and Sunday', exact: true });
+    await weekend.click();
+    await expect(weekend).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('heading', { name: 'The whole line, Saturday, Sunday and holidays' })).toBeVisible();
+    await expect(page.locator('.line-facts[data-shows="0"] [data-day="1"]')).toBeVisible();
 });
 
 // Decision 87: with no live bus of the line, "Next here" has its next ones
