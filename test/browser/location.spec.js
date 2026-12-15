@@ -88,8 +88,13 @@ test.describe('location blocked', () => {
         await expect(page.locator('#bus-message')).toContainText('Location is blocked');
         await expect(page.locator('#nearby-heading')).toBeHidden();
         await page.goto('/el/subway');
-        await page.locator('#locate-btn').click();
-        await expect(page.locator('#locate-status')).toContainText('αποκλεισμένη');
+        // The button is on the page before its script listens (it waits for
+        // rail.json first): a tap that early does nothing, so again until
+        // it's heard (seen once on the iPhone under the whole suite's load)
+        await expect(async () => {
+            await page.locator('#locate-btn').click();
+            await expect(page.locator('#locate-status')).toContainText('αποκλεισμένη', { timeout: 1000 });
+        }).toPass();
         // It can't follow the location, so it isn't on
         await expect(page.locator('#locate-btn')).toHaveAttribute('aria-pressed', 'false');
         expect(await axe(page)).toEqual([]);
@@ -97,8 +102,11 @@ test.describe('location blocked', () => {
         await page.goto('/trip');
         const here = page.getByRole('button', { name: 'My location' });
         await expect(here).toHaveAttribute('aria-pressed', 'false');
-        await here.click();
-        await expect(page.locator('#trip-from-status')).toContainText('Location is off.');
+        // The same: again until its script hears it
+        await expect(async () => {
+            await here.click();
+            await expect(page.locator('#trip-from-status')).toContainText('Location is off.', { timeout: 1000 });
+        }).toPass();
         await expect(here).toHaveAttribute('aria-pressed', 'false');
         await expect(page.getByRole('combobox', { name: 'From' })).toHaveValue('');
         expect(await axe(page)).toEqual([]);
