@@ -2120,6 +2120,25 @@ test.describe('the trip page', () => {
             await expect(from(page), 'My location starts it, as on a page opened afresh').toHaveValue('My location');
         });
 
+        // Decision 97 (the ride of 14 Dec 2026): a way picked earlier, kept
+        // with the trip, gone by the time the page is opened again
+        test('opened again with a way picked earlier that\'s gone: the half hour\'s own first, no warning, the pick forgotten', async ({ page }) => {
+            await pickBoth(page);
+            await expect(page.locator('.trip-card').first()).toBeVisible();
+            await page.evaluate(() => {
+                const kept = JSON.parse(localStorage.getItem('trip') ?? '{}');
+                localStorage.setItem('trip', JSON.stringify({ ...kept, picked: 'a way that has gone' }));
+            });
+            await page.close();
+            page = await page.context().newPage();
+            await page.goto('/trip');
+            await expect(to(page)).toHaveValue('Syggrou Fix');
+            await expect(page.locator('#trip-result .trip-card').first()).toBeVisible();
+            await expect.poll(() => page.evaluate(() => 'picked' in JSON.parse(localStorage.getItem('trip') ?? '{}'))).toBe(false);
+            await expect(page.locator('#trip-result .notice-warn')).toHaveCount(0);
+            await expect(page.locator('#trip-result')).not.toContainText('can’t be caught any more');
+        });
+
         test('forgotten 3 hours after it was set', async ({ page }) => {
             await pickBoth(page);
             await expect(page.locator('.trip-card').first()).toBeVisible();

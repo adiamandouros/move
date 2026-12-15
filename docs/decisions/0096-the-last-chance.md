@@ -1,6 +1,6 @@
 # 96. The trip page: near the end of service, the last chance to get there sooner first, "Leave by …"
 
-Decided 2026-12-15 · In force
+Decided 2026-12-15 · Replaced by [97](0097-a-lost-pick-said-briefly.md)
 
 ## Situation
 
