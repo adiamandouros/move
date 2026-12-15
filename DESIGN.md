@@ -645,10 +645,9 @@ rules, with a picture of a way shown in full.
   and each says where it leaves the ride first, "Off the M3 at Chalandri ·
   Walk ~1' · …", its strip the rest of that ride in the line's colour
   (decision 83). Walking or waiting, one more than 5 minutes after theirs
-  starts closed, as the Subway page's slower routes do: one line, the
-  chevron, "Show way · 9′ slower" (`route-slower`'s look), a native
-  disclosure, that opens to its card and stays as the rider left it; more
-  than 60 minutes after, none (decision 93).
+  is its card all the same, its heading saying how much later after when
+  it gets there, "Arrive about 22:17 · 10′ slower", in the secondary colour
+  (`trip-later`); more than 60 minutes after, none (decision 95).
 - **A way quicker by OASA's live times** (decision 72) takes the first
   card's place before the rider leaves: "Quicker right now, by OASA's live
   times." above it, where "It depends on when you leave." would be, and its
