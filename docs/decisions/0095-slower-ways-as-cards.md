@@ -1,6 +1,6 @@
 # 95. The trip page: while followed, a slower way shown as its card, saying how much slower
 
-Decided 2026-12-15 · In force
+Decided 2026-12-15 · Replaced by [96](0096-the-last-chance.md)
 
 ## Situation
 

@@ -102,11 +102,13 @@ export const NEXT_FIX_MS = 10_000;
  * (`onward`); whether the other ways can be taken (`take`); the first way
  * the rider's pick (`picked`), or theirs gone (`lost`), or the way that leads
  * by OASA's live times in the half hour's place (`lead`, decision 72); the
- * way whose bus is being checked (`checking`), or whose bus had gone (`gone`)
+ * way whose bus is being checked (`checking`), or whose bus had gone (`gone`);
+ * the first way the last chance to get there sooner, caught by leaving at
+ * `leaveBy` at the latest (decision 96), null when it isn't
  * @typedef {{ kind: string, live: { way: import('./buses.js').LiveWay } | null, offer: boolean, taken: import('./buses.js').HalfRow | null,
  *   switching: { offer: import('./buses.js').Offer, seconds: number } | null, switched: false | 'quicker' | 'picked',
  *   othersTimed: Map<import('./buses.js').HalfRow, import('./searcher.js').OtherWay>, onward: import('./searcher.js').OnwardWay[] | null,
- *   take: boolean, picked: boolean, lead: boolean, lost: boolean, checking: string | null, gone: boolean }} HalfShown
+ *   take: boolean, picked: boolean, lead: boolean, lost: boolean, checking: string | null, gone: boolean, leaveBy: number | null }} HalfShown
  */
 /** @typedef {import('./follow.js').Fix} Fix a position from the phone (location.js), placed by follow.js */
 /**
@@ -929,7 +931,10 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
         // worker's latest timing of its row, until the next comes; the
         // quicker way's in its place once the rider takes it (decision 36)
         const [first] = ways;
-        const directions = Boolean(first) && shown?.view.kind === 'decision' && first.row === rows[0];
+        // The way the half hour stands for: the second near the end of
+        // service, the last chance to get there sooner first (decision 96)
+        const lastChance = shown?.view.leaveBy != null ? rows[0] : null;
+        const directions = Boolean(first) && shown?.view.kind === 'decision' && first.row === rows[lastChance ? 1 : 0];
         const choice = directions ? chosen.choice : null;
         // On a ride followed, the way switched to on the way (T14)
         const switched = riding() ? chosen.switched : null;
@@ -989,6 +994,7 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
             switching: switching && chosen.countdown ? { offer: switching, seconds: chosen.countdown.left } : null, switched: switched ? chosen.switchedBy ?? 'quicker' : false,
             othersTimed, onward, take: !onWay, picked: Boolean(pickedWay) && pickedWay !== all[0], lead: Boolean(leadWay), lost: chosen.lost,
             checking: chosen.checking?.key ?? null, gone: chosen.gone,
+            leaveBy: lastChance && first.row === lastChance && !switched ? shown.view.leaveBy : null,
         } : null;
         jobs.push({ do: 'render', now, answer, ways, view, offered, speak, sayHalf: sayHalf && ways.length > 0 });
         return [...jobs, ...wayShown(want, moment)];

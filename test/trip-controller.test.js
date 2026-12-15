@@ -447,7 +447,7 @@ test('drawn: the half hour\'s ways in place of the answer for leaving now, said 
     assert.deepEqual({ now: half.now, answer: half.answer, ways: half.ways.map(way => [way.row.key, way.departure]), speak: half.speak, sayHalf: half.sayHalf, offered: half.offered },
         { now: clock().now, answer: ANSWER, ways: [['bus', 0]], speak: false, sayHalf: true, offered: null });
     assert.deepEqual({ ...half.view, othersTimed: [...half.view.othersTimed] }, { kind: 'clear', live: null, offer: true, taken: null, switching: null, switched: false,
-        othersTimed: [], onward: null, take: true, picked: false, lead: false, lost: false, checking: null, gone: false });
+        othersTimed: [], onward: null, take: true, picked: false, lead: false, lost: false, checking: null, gone: false, leaveBy: null });
     const walk = rendered(drawing(tell, { answer: WALK, speak: true, sayHalf: true }));
     assert.deepEqual({ ways: walk.ways, view: walk.view, speak: walk.speak, sayHalf: walk.sayHalf }, { ways: [], view: null, speak: true, sayHalf: false }, 'nothing of the half hour to say');
     assert.equal(rendered(drawing(answered().tell)).view, null, 'no half hour yet');
@@ -616,6 +616,21 @@ function bothTimed(tell, half, other) {
     return tell({ type: 'others-timed', seq: ask.seq, ways: [{ row: 1, departure: 0, option: OTHER, asks: [], rank: other === null ? null : ranked(other) }] });
 }
 const order = jobs => rendered(jobs).ways.map(way => way.row.key);
+
+test('near the end of service, the last chance first, "Leave by" its last departure, till a minute after it; then the way the half hour stands for, nothing said (decision 96)', () => {
+    const last = { ...row('last', OTHER), options: [OTHER, null] };
+    const { tell } = withHalf(undefined, { ...view(AT, [last, row('bus', BUS)]), leaveBy: AT });
+    const first = drawing(tell);
+    assert.deepEqual(order(first), ['last', 'bus']);
+    assert.equal(rendered(first).view.leaveBy, AT);
+    const still = drawing(tell, { now: clock(AT + 60).now }, clock(AT + 60));
+    assert.deepEqual([order(still), rendered(still).view.leaveBy], [['last', 'bus'], AT]);
+    const gone = drawing(tell, { now: clock(AT + 61).now }, clock(AT + 61));
+    assert.deepEqual([order(gone), rendered(gone).view.leaveBy], [['bus'], null]);
+    // None: nothing said
+    const plain = withHalf(undefined, { ...twoWays(), leaveBy: null });
+    assert.equal(rendered(drawing(plain.tell)).view.leaveBy, null);
+});
 
 test('OASA rank: another way a tie or more cheaper on live times leads, said once, the half hour\'s own among the other ways; timed again as such', () => {
     const { tell } = withHalf(undefined, twoWays());

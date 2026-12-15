@@ -1002,6 +1002,33 @@ test.describe('the trip page', () => {
         });
     });
 
+    // Decision 96 (the ride of 14 Dec 2026): from near Korydallos to
+    // Syggrou-Fix at 23:45 on a Wednesday, the M3 then the M2, there at
+    // 00:26, is caught leaving by 23:55, as the M2's last trains go; the M3
+    // then the T6, there at 00:39, the way the half hour stands for, comes
+    // next. By 23:56 the T6's last trams have gone too
+    test.describe('near the end of service', () => {
+        test.use({ now: '2026-10-21T23:45:00+03:00' });
+
+        test('the last chance to get there sooner first, "Leave by 23:55" above it; a minute past then, gone, as it depends', async ({ page }) => {
+            await page.goto('/trip?from=37.9775,23.6522&from-name=Korydallos&to=syggrou-fix');
+            const intro = page.locator('#trip-result .trip-intro');
+            const cards = page.locator('#trip-result .trip-card');
+            await expect(intro).toHaveText('Leave by 23:55: the last chance to get there this way.');
+            await expect(cards.first()).toContainText('toward Elliniko');
+            await expect(cards.nth(1)).toContainText('T6');
+            expect(await axe(page)).toEqual([]);
+            // 23:55:30: still, the departure tried a minute ago counting
+            await page.clock.fastForward('10:30');
+            await expect(cards.first()).toContainText('toward Elliniko');
+            await expect(intro).toHaveText('Leave by 23:55: the last chance to get there this way.');
+            // 23:56:30: gone
+            await page.clock.fastForward('01:00');
+            await expect(intro).toHaveText('It depends on when you leave.');
+            await expect(cards.first()).not.toContainText('toward Elliniko');
+        });
+    });
+
     test.describe('followed along the way (decision 50)', () => {
         test.use({ location: { at: MENELAOU_45 } });
 

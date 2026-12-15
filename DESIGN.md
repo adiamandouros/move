@@ -653,6 +653,14 @@ rules, with a picture of a way shown in full.
   times." above it, where "It depends on when you leave." would be, and its
   heading its minutes and "Arrive about …" by those times. The way it
   replaced is among the other ways.
+- **The last chance to get there sooner** (decision 96): near the end of
+  service, a way that can be caught leaving now, whose trains, trams or
+  buses stop before the half hour is out, and that gets there more than 3′
+  sooner than the way the half hour stands for, takes the first card's
+  place while it can be caught: "Leave by 23:48: the last chance to get
+  there this way." above it, where "It depends on when you leave." would
+  be. The way it stands for comes next. A minute past that time, it's gone
+  and the line with it.
 - **A walk**: `~16'` on the left, "Walk to …" with the distance under it,
   walking directions at the far right. A walk to a metro ride's station names
   it as its station sign, "Walk to [Syntagma]" (decision 68). A tram,

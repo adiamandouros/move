@@ -895,7 +895,9 @@ export function waysShown(ways, { live = null, taken = null, onward = null, foll
 // the half hour's place (decision 72), said above it in place of "It depends".
 // Followed (decision 93): the step-free notice is the first card's, the
 // others marked, and of the ways on from where the rider is, one much slower
-// says how much (decision 95)
+// says how much (decision 95). `leaveBy`: the first way is the last chance to
+// get there sooner, near the end of service, caught by leaving then at the
+// latest, said in place of "It depends" (decision 96)
 /**
  * @param {Rail} rail @param {string} kind @param {ReturnType<typeof import('./half.js').halfWays>} ways @param {Place} to
  * @param {{ now: number, epoch?: number | null, weekday: number, date: string, expired?: boolean, longWalk?: boolean,
@@ -904,9 +906,9 @@ export function waysShown(ways, { live = null, taken = null, onward = null, foll
  *   othersTimed?: Map<HalfRow, import('./searcher.js').OtherWay>, onward?: import('./searcher.js').OnwardWay[] | null, take?: boolean,
  *   picked?: boolean, lead?: boolean, lost?: boolean, checking?: string | null, gone?: boolean, noTrains?: boolean,
  *   trains?: Record<string, import('./trains.js').TrainLate> | null, lifts?: Lifts | null, liftsOpen?: boolean, stations?: Record<string, boolean>,
- *   stops?: Set<string>, timetableOpen?: boolean, legend?: boolean, following?: Following | null }} shown
+ *   stops?: Set<string>, timetableOpen?: boolean, legend?: boolean, following?: Following | null, leaveBy?: number | null }} shown
  */
-export function renderHalf(rail, kind, ways, to, { now, epoch = null, weekday, date, expired = false, longWalk = false, live = null, offer = false, taken = null, switching = null, switched = /** @type {false | 'quicker' | 'picked'} */ (false), othersTimed = new Map(), onward = null, take = false, picked = false, lead = false, lost = false, checking = /** @type {string | null} */ (null), gone = false, noTrains = false, trains = null, lifts = null, liftsOpen = true, timetableOpen = false, stations = {}, stops = new Set(), legend: legendShown = true, following = null }) {
+export function renderHalf(rail, kind, ways, to, { now, epoch = null, weekday, date, expired = false, longWalk = false, live = null, offer = false, taken = null, switching = null, switched = /** @type {false | 'quicker' | 'picked'} */ (false), othersTimed = new Map(), onward = null, take = false, picked = false, lead = false, lost = false, checking = /** @type {string | null} */ (null), gone = false, noTrains = false, trains = null, lifts = null, liftsOpen = true, timetableOpen = false, stations = {}, stops = new Set(), legend: legendShown = true, following = null, leaveBy = null }) {
     const [first, ...rest] = ways;
     // The other ways, in the half hour's order until OASA times one, then
     // the soonest there first
@@ -922,12 +924,14 @@ export function renderHalf(rail, kind, ways, to, { now, epoch = null, weekday, d
         ${lost && notice('warn', 'warning', t('trip.picked-lost'), 'mb-3')}
         ${gone && notice('warn', 'warning', t('trip.take-gone'), 'mb-3')}
         ${stepFree(rail, waysShown(ways, { live, taken, onward, following }), lifts, liftsOpen)}
-        ${lead ? html`<p class="trip-intro">${t('trip.lead')}</p>` : kind === 'depends' && html`<p class="trip-intro">${t('trip.half-depends-intro')}</p>`}
+        ${lead ? html`<p class="trip-intro">${t('trip.lead')}</p>`
+            : leaveBy !== null ? html`<p class="trip-intro">${format(t('trip.leave-by'), { time: clockTime(leaveBy) })}</p>`
+            : kind === 'depends' && html`<p class="trip-intro">${t('trip.half-depends-intro')}</p>`}
         ${switched
             ? halfCard(rail, { row: { ...first.row, bundle: false }, o: shown }, to, drawn, false, live, { label: switched === 'picked' ? 'picked' : 'quicker', back: true, following })
             : taken
                 ? halfCard(rail, { row: taken, o: takenOption(taken, first.departure) }, to, drawn, false, live, { label: 'quicker', back: true, following })
-                : halfCard(rail, first, to, drawn, kind === 'clear' && !picked && !lead, live, { label: picked ? 'picked' : null, following, lead })}
+                : halfCard(rail, first, to, drawn, kind === 'clear' && !picked && !lead && leaveBy === null, live, { label: picked ? 'picked' : null, following, lead })}
         ${switching ? quickerCard(rail, switching.offer, switching.seconds) : offer && live?.way.offer && quickerCard(rail, live.way.offer)}
         ${legend(rail, shown, drawn, legendShown)}
         ${longWalk && longWalkNotice()}

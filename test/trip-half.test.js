@@ -108,6 +108,56 @@ test('a decision: the directions that stay on come first, whatever the weights s
     assert.equal(clear.quicker, null, 'no decision, nothing quicker');
 });
 
+// Near the end of service (decision 96): from Korydallos to Syggrou-Fix at
+// 23:45, the M3 then the M2 gets there at 00:26, by the M2's last trains;
+// the M3 then the T6, which the half hour stands for, at 00:39 (as on the
+// ride of 14 Dec 2026: the M2 home at 00:43, the night bus at 01:30)
+const { lastChance } = await browserModule('tools/subway/client/answer.js');
+const { NEAR_MINUTES } = await browserModule('tools/trip/client/plan.js');
+const clockOf = seconds => `${String(Math.floor(seconds / 3600) % 24).padStart(2, '0')}:${String(Math.floor(seconds / 60) % 60).padStart(2, '0')}`;
+const late = answered(korydallos, fix, at(23.75));
+const lateView = viewOf(korydallos, fix, at(23.75), late);
+
+test('near the end of service, the last chance to get there sooner comes first, saying the last departure that catches it; the way the half hour stands for next (decision 96)', () => {
+    assert.ok(late.last, 'a last chance');
+    const { row, by } = late.last;
+    assert.ok(row.key.includes('M2') && !row.key.includes('T6'), row.key);
+    assert.deepEqual([clockOf(row.best[0].at), clockOf(by)], ['00:26', '23:55']);
+    const [stands] = shownRows({ ...late, last: undefined });
+    assert.ok(stands.key.includes('T6'), stands.key);
+    assert.equal(clockOf(stands.best[0].at), '00:39');
+    // Shown: it first, then the way the half hour stands for, 3 in all
+    assert.deepEqual(lateView.rows.map(r => r.key).slice(0, 2), [row.key, stands.key]);
+    assert.equal(lateView.rows.length, 3);
+    assert.equal(lateView.leaveBy, by);
+    // As the clock goes on: first till a minute after its last departure, then gone
+    assert.equal(halfWays(lateView, by + 60)[0].row.key, row.key);
+    assert.equal(halfWays(lateView, by + 61)[0].row.key, stands.key);
+    // None by day
+    assert.deepEqual([clear.leaveBy, depends.leaveBy, byRail.leaveBy, afterMetro.leaveBy], [null, null, null, null]);
+});
+
+test('a last chance only when its lines stop for the night, and more than 3′ sooner than the first way leaving now (decision 96)', () => {
+    const access = city.near(korydallos, NEAR_MINUTES * 60, -1, 'in');
+    const { row } = late.last;
+    const [stands] = shownRows({ ...late, last: undefined });
+    const chance = first => lastChance(city, access, late.rows, late.departures, first)?.row.key;
+    assert.equal(chance(stands), row.key);
+    // The first way there no more than a tie (3′) later leaving now: none
+    const later = seconds => ({ ...stands, best: [{ ...stands.best[0], at: row.best[0].at + seconds }, ...stands.best.slice(1)] });
+    assert.equal(chance(later(180)), undefined);
+    assert.equal(chance(later(181)), row.key);
+    // The first way can't be caught leaving now: any way that can, that ends
+    assert.equal(chance({ ...stands, best: [null, ...stands.best.slice(1)] }), row.key);
+    // Found only for the first departure by day, its lines still running
+    // later: the search left it out, it hasn't ended
+    const day = answered(korydallos, fix, at(12));
+    const [first] = shownRows(day);
+    const gappy = day.rows.filter(r => r !== first && r.best[0]).map(r => ({ ...r, best: [{ ...r.best[0], at: (first.best[0]?.at ?? Infinity) - 600 }, ...r.best.slice(1).map(() => null)] }));
+    assert.ok(gappy.length > 0);
+    assert.equal(lastChance(city, access, [first, ...gappy], day.departures, first), null);
+});
+
 test('from the tram to the M3: off at Neos Kosmos for two stops of M2 is one of the ways, by the 2′ walk measured there (Road · 12)', () => {
     // At the first guess's 4′ the tram to Syntagma was the one clear way, and Neos Kosmos never shown
     const tram = id => ({ lat: network.stations[id].coords[0], lng: network.stations[id].coords[1], station: id, title: id, exact: null });
@@ -302,6 +352,21 @@ for (const lang of ['en', 'el']) {
         const second = ways[1].o;
         assert.deepEqual(second.rides.map(ride => ride.line), ['040', 'M2']);
         assert.ok(view.includes(s['trip.walk-short'].replace('{minutes}', mark(second.firstWalk.minutes, { about: true }))), 'walking there, "~" an estimate');
+    });
+
+    test(`${lang}: near the end of service, "Leave by" its last departure above the last chance to get there sooner, in place of "it depends"; the way the half hour stands for next (decision 96)`, () => {
+        const now = at(23.75).seconds;
+        const ways = halfWays(lateView, now);
+        const drawn = more => String(r.renderHalf(network, lateView.kind, ways, fix, { ...at(23.75), now, ...more }));
+        const view = drawn({ leaveBy: lateView.leaveBy });
+        check(view);
+        const said = `<p class="trip-intro">${s['trip.leave-by'].replace('{time}', '23:55')}</p>`;
+        assert.ok(view.includes(said), 'said above the first way');
+        assert.ok(!view.includes(s['trip.half-depends-intro']));
+        assert.ok(view.indexOf(said) < view.indexOf('trip-card'), 'above the way');
+        assert.deepEqual(ways.slice(0, 2).map(way => way.row.key), lateView.rows.slice(0, 2).map(row => row.key));
+        // Not the last chance first (gone, or another way first): nothing said
+        assert.ok(!drawn({ leaveBy: null }).includes(s['trip.leave-by'].split('{time}')[0]));
     });
 
     test(`${lang}: another way OASA times says its minutes and when it gets there, and its bus's badge; the soonest there first; none OASA has, said so`, () => {
