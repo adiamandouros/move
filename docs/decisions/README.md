@@ -104,4 +104,5 @@ decisions, or makes one of the same weight, comes with its page.
 | 90 | [Shared hosting, with the app kept awake](0090-shared-hosting-awake.md) | In force |
 | 91 | [The trip page knows the bus the rider is on, by the bus they move with](0091-the-bus-the-rider-moves-with.md) | Replaced by 92 |
 | 92 | [The trip page follows the rider by speed, and off a tram or a bus only at a stop](0092-following-by-speed.md) | Replaced by 93 |
-| 93 | [The trip page: the ways offered, and while followed, slower ones closed and the step-free notice the rider's own](0093-the-ways-offered.md) | In force |
+| 93 | [The trip page: the ways offered, and while followed, slower ones closed and the step-free notice the rider's own](0093-the-ways-offered.md) | Replaced by 94 |
+| 94 | [The trip page follows the rider onto a tram or a bus only towards its next stop, and off it 500 m from all of it](0094-boarding-towards-the-next-stop.md) | In force |
