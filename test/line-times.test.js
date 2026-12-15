@@ -40,14 +40,16 @@ test('a direction\'s stops: its own route\'s, with the stops only some of its bu
 test('a bus at a stop: its start and its ride\'s share there; worked out (~) after its way\'s first stop, the night at the day\'s end', () => {
     const direction = {
         ways: [{ route: '1', stops: codes('A B C'), share: [0, 250, 1000] }, way('2', codes('B C'))],
-        weekday: [[300, 40, 0], [1430, 40, 0], [60, 20, 0], [400, 10, 1]], saturday: [], sunday: [],
+        trips: [[[300, 40, 0], [1430, 40, 0], [60, 20, 0], [400, 10, 1]], []],
     };
     const stops = lineStops(direction);
-    assert.deepEqual(timesAt(direction, 'weekday', stops[0]), [{ at: 300, way: 0, est: false, leaves: 300 }, { at: 1430, way: 0, est: false, leaves: 1430 }, { at: 1500, way: 0, est: false, leaves: 1500 }]);
+    assert.deepEqual(timesAt(direction, 0, stops[0]), [{ at: 300, way: 0, est: false, leaves: 300 }, { at: 1430, way: 0, est: false, leaves: 1430 }, { at: 1500, way: 0, est: false, leaves: 1500 }]);
     // B: a quarter of the ride in, each with when it left A; the second way leaves from it
-    assert.deepEqual(timesAt(direction, 'weekday', stops[1]), [
+    assert.deepEqual(timesAt(direction, 0, stops[1]), [
         { at: 310, way: 0, est: true, leaves: 300 }, { at: 400, way: 1, est: false, leaves: 400 }, { at: 1440, way: 0, est: true, leaves: 1430 }, { at: 1505, way: 0, est: true, leaves: 1500 }]);
-    assert.deepEqual(timesAt(direction, 'saturday', stops[1]), []);
+    // Another of the line's days, with none; one it doesn't have, none
+    assert.deepEqual(timesAt(direction, 1, stops[1]), []);
+    assert.deepEqual(timesAt(direction, 2, stops[1]), []);
     // Past midnight, a time before 04:30 is the night's
     assert.equal(clockOf(1505), '01:05');
 });
@@ -55,9 +57,9 @@ test('a bus at a stop: its start and its ride\'s share there; worked out (~) aft
 test('how far into the direction each stop is, about: its own route\'s middle ride, and a stop off it from its neighbour', () => {
     const direction = {
         ways: [way('1', codes('A B C')), { route: '2', stops: codes('A B Z C'), share: [0, 400, 700, 1000] }, way('3', codes('X B C'))],
-        weekday: [[300, 40, 0], [320, 60, 0], [340, 50, 0], [360, 50, 1], [380, 20, 2]], saturday: [[400, 40, 0]], sunday: [],
+        trips: [[[300, 40, 0], [320, 60, 0], [340, 50, 0], [360, 50, 1], [380, 20, 2]], [[400, 40, 0]], []],
     };
-    // Of 40', 60', 50' and Saturday's 40', the upper middle one
+    // Of 40', 60', 50' and another day's 40', the upper middle one
     assert.deepEqual(middleRides(direction), [50, 50, 20]);
     const stops = lineStops(direction);
     assert.equal(listed(stops), 'A X? B Z? C');

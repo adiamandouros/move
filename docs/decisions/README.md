@@ -97,7 +97,7 @@ decisions, or makes one of the same weight, comes with its page.
 | 83 | [The trip page: on a ride, the other ways only when sooner, and where they leave it](0083-other-ways-on-a-ride-only-sooner.md) | Replaced by 91 |
 | 84 | [Times measured by riders on the metro and the tram, in phases](0084-times-measured-by-riders.md) | In force |
 | 85 | [The sitemap says the day each page last changed](0085-the-sitemap-says-when-pages-changed.md) | In force |
-| 86 | [Bus line pages, timed by OASA's schedules](0086-bus-line-pages-from-oasa-schedules.md) | In force |
+| 86 | [Bus line pages, timed by OASA's schedules](0086-bus-line-pages-from-oasa-schedules.md) | Replaced by 99 |
 | 87 | [Buses not on their way yet, by the timetable](0087-buses-not-yet-on-their-way.md) | In force |
 | 88 | [A place in a link to the Trip page](0088-a-place-in-a-link-to-the-trip-page.md) | In force |
 | 89 | [A place shared from another app](0089-a-place-shared-from-another-app.md) | In force |
@@ -110,3 +110,4 @@ decisions, or makes one of the same weight, comes with its page.
 | 96 | [The trip page: near the end of service, the last chance to get there sooner first, "Leave by …"](0096-the-last-chance.md) | Replaced by 97 |
 | 97 | [The trip page: a way picked that's gone said only while it matters, and not at all when it's from an earlier visit](0097-a-lost-pick-said-briefly.md) | Replaced by 98 |
 | 98 | [The trip page: each way of the half hour timed on every departure, and a decision on the way only when it stays on the first way](0098-every-departure-timed.md) | In force |
+| 99 | [Bus line pages, timed by OASA's schedules, on each line's own days](0099-each-bus-line-its-own-days.md) | In force |

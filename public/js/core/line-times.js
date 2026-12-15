@@ -14,7 +14,11 @@ import { format, html } from './html.js';
 // estimate (~) after its first stop.
 
 /** @typedef {import('../../../types/data.js').BusWay} Way */
-/** @typedef {{ ways: Way[] } & Record<import('./days.js').DayKind, [number, number, number][]>} Direction */
+/**
+ * A direction: its ways, and its trips [start, ride, way] on each of its
+ * line's days (bus-schedules.json's, decision 99)
+ * @typedef {{ ways: Way[], trips: [number, number, number][][] }} Direction
+ */
 /**
  * A stop of a direction: its code, the ways calling at it ([way, where in
  * its stops]), and whether it's off the direction's own route (`side`)
@@ -80,13 +84,14 @@ const timeOf = (start, ride, share) => {
 };
 
 /**
- * The buses at a stop on a kind of day, in the order they come
- * @param {Direction} direction @param {import('./days.js').DayKind} kind @param {LineStop} stop
+ * The buses at a stop on one of its line's days (its place in the line's
+ * days), in the order they come
+ * @param {Direction} direction @param {number} day @param {LineStop} stop
  * @returns {StopTime[]}
  */
-export function timesAt(direction, kind, stop) {
+export function timesAt(direction, day, stop) {
     const calls = new Map(stop.calls);
-    return direction[kind].flatMap(([start, ride, way]) => {
+    return (direction.trips[day] ?? []).flatMap(([start, ride, way]) => {
         const i = calls.get(way);
         return i === undefined ? [] : [{ at: timeOf(start, ride, direction.ways[way].share[i]), way, est: i > 0, leaves: timeOf(start, ride, 0) }];
     }).sort((a, b) => a.at - b.at || a.way - b.way);
@@ -128,11 +133,11 @@ export function minutesIn({ ways }, stops, rides) {
     return /** @type {number[]} */ (minutes);
 }
 
-// The middle ride of each way's trips, in minutes (over every kind of day)
+// The middle ride of each way's trips, in minutes (over all its days)
 /** @param {Direction} direction @returns {number[]} */
 export function middleRides(direction) {
     return direction.ways.map((_, w) => {
-        const rides = /** @type {const} */ (['weekday', 'saturday', 'sunday']).flatMap(kind => direction[kind].filter(([, , way]) => way === w).map(([, ride]) => ride)).sort((a, b) => a - b);
+        const rides = direction.trips.flat().filter(([, , way]) => way === w).map(([, ride]) => ride).sort((a, b) => a - b);
         return rides.length ? rides[Math.floor(rides.length / 2)] : 0;
     });
 }

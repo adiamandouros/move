@@ -121,15 +121,15 @@ test('a file with under 80% of the last good one\'s stations or stops is held ba
     assert.match(shrinkage('bus-lines.json', fewer, lines())[0], /bus-lines\.json has 1 lines, the last good build had 2/);
 });
 
-test('bus-schedules.json: each line once, its ways, and its days\' trips [start, ride, way] in minutes by start', () => {
+test('bus-schedules.json: each line once, its own days, its ways, and each day\'s trips [start, ride, way] in minutes by start', () => {
     const way = (route, stops, extra = {}) => ({ route, stops, share: stops.map((_, i) => Math.round(i / (stops.length - 1) * 1000)), ...extra });
     const good = () => ({
-        schema: 2, today: { date: '2026-12-03', day: 'weekday' },
-        lines: [{ line: '040', mode: 'bus', from: 'oasa', at: '2026-12-03', directions: [
+        schema: 3, today: { date: '2026-12-03', day: 'weekday' },
+        lines: [{ line: '040', mode: 'bus', from: 'oasa', at: '2026-12-03', days: [[1, 2, 3, 4], [5], [6, 0]], directions: [
             { ways: [way('3922', ['10183', '400191', '10341']), way('3924', ['10183', '400191', '60860', '10341'], { hours: [[1320, 360]], note: 'ΑΠΟ ΖΑΠΠΕΙΟ' })],
-                weekday: [[290, 45, 1], [300, 45, 0], [1470, 45, 1]], saturday: [], sunday: [[300, 40, 0]] },
-            { ways: [way('3923', ['10341', '10183'])], weekday: [[310, 45, 0]], saturday: [], sunday: [] },
-        ] }, { line: '2', mode: 'trolley', from: 'feed', at: '2026-08-06', directions: [{ ways: [way('2001', ['10001', '10002'])], weekday: [[360, 30, 0]], saturday: [], sunday: [] }] }],
+                trips: [[[290, 45, 1], [300, 45, 0], [1470, 45, 1]], [], [[300, 40, 0]]] },
+            { ways: [way('3923', ['10341', '10183'])], trips: [[[310, 45, 0]], [], []] },
+        ] }, { line: '2', mode: 'trolley', from: 'feed', at: '2026-08-06', days: [[1, 2, 3, 4, 5, 6, 0]], directions: [{ ways: [way('2001', ['10001', '10002'])], trips: [[[360, 30, 0]]] }] }],
     });
     assert.deepEqual(checkOutput('bus-schedules.json', good()), []);
     assert.deepEqual(checkOutput('bus-schedules.json', { ...good(), today: null }), []);
@@ -141,12 +141,18 @@ test('bus-schedules.json: each line once, its ways, and its days\' trips [start,
         ['a line twice', d => { d.lines[1].line = '040'; }, /line "040": needs its number, once/],
         ['an unknown source', d => { d.lines[0].from = 'guess'; }, /line "040": needs its mode, where its times are from, and when/],
         ['three directions', d => { d.lines[0].directions.push(d.lines[0].directions[0]); }, /needs one or two directions/],
-        ['a day missing', d => { delete d.lines[0].directions[1].sunday; }, /direction 1: sunday must be trips/],
-        ['out of order', d => { d.lines[0].directions[0].weekday.reverse(); }, /direction 0: weekday must be trips/],
-        ['seconds, not minutes', d => { d.lines[0].directions[0].sunday[0] = [18_000, 2_400, 0]; }, /direction 0: sunday must be trips/],
-        ['a ride of nothing', d => { d.lines[1].directions[0].weekday[0][1] = 0; }, /line "2", direction 0: weekday must be trips/],
-        ['no way', d => { d.lines[0].directions[0].weekday[0][2] = 2; }, /direction 0: weekday must be trips \[start, ride, way\]/],
-        ['the old shape', d => { d.lines[1].directions[0].weekday[0] = [360, 30]; }, /line "2", direction 0: weekday must be trips/],
+        ['no days', d => { delete d.lines[1].days; }, /line "2": its days must have every day of the week once/],
+        ['a day of the week missing', d => { d.lines[0].days[2] = [6]; }, /line "040": its days must have every day of the week once/],
+        ['a day of the week twice', d => { d.lines[0].days[1] = [5, 4]; }, /line "040": its days must have every day of the week once/],
+        ['a day with no days of the week', d => { d.lines[0].days.push([]); }, /line "040": its days must have every day of the week once/],
+        ['not a day of the week', d => { d.lines[1].days = [[1, 2, 3, 4, 5, 6, 7]]; }, /line "2": its days must have every day of the week once/],
+        ['a day\'s trips missing', d => { d.lines[0].directions[1].trips.pop(); }, /line "040", direction 1: needs trips for each of its days/],
+        ['out of order', d => { d.lines[0].directions[0].trips[0].reverse(); }, /direction 0: day 0 must be trips/],
+        ['seconds, not minutes', d => { d.lines[0].directions[0].trips[2][0] = [18_000, 2_400, 0]; }, /direction 0: day 2 must be trips/],
+        ['a ride of nothing', d => { d.lines[1].directions[0].trips[0][0][1] = 0; }, /line "2", direction 0: day 0 must be trips/],
+        ['no way', d => { d.lines[0].directions[0].trips[0][0][2] = 2; }, /direction 0: day 0 must be trips \[start, ride, way\]/],
+        ['the shape before ways', d => { d.lines[1].directions[0].trips[0][0] = [360, 30]; }, /line "2", direction 0: day 0 must be trips/],
+        ['the shape before own days', d => { d.lines[1].directions[0] = { ways: d.lines[1].directions[0].ways, weekday: [[360, 30, 0]], saturday: [], sunday: [] }; }, /line "2", direction 0: needs trips for each of its days/],
         ['no ways', d => { d.lines[1].directions[0].ways = []; }, /line "2", direction 0: needs its ways/],
         ['one stop', d => { d.lines[1].directions[0].ways[0] = way('2001', ['10001']); }, /line "2", direction 0, way 0: needs its route, two stops or more/],
         ['shares for other stops', d => { d.lines[0].directions[0].ways[0].share.pop(); }, /line "040", direction 0, way 0/],
