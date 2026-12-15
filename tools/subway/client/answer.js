@@ -51,7 +51,12 @@ const ON_THE_ROAD = new Set(['bus', 'trolley']);
  * when the first ride gets to the change, by the timetable.
  * @typedef {{ stayOn: Row, getOff: Row, stop: number, lines: string[], ready: number, latest: number, reaches: number }} Decision
  */
-/** @typedef {{ kind: 'clear' | 'decision' | 'depends' | 'none', rows: Row[], departures: number[], clear?: Row, decision?: Decision }} Answer */
+/**
+ * last: near the end of service, the way that is the last chance to get there
+ * sooner (lastChance), and the last departure that catches it (`by`)
+ * @typedef {{ kind: 'clear' | 'decision' | 'depends' | 'none', rows: Row[], departures: number[], clear?: Row, decision?: Decision,
+ *   last?: { row: Row, by: number } }} Answer
+ */
 
 /** @param {import('./ways.js').Way} way */
 const lastIsBus = way => ON_THE_ROAD.has(way.legs[way.legs.length - 1].mode);
@@ -150,10 +155,42 @@ export function* answering(planner, access, egress, now, { window = WINDOW_SECON
     if (!rows.length) return { kind: 'none', rows, departures };
 
     const decision = decisionIn(rows, departures);
-    if (decision) return { kind: 'decision', rows, departures, decision };
-    const clear = rows.reduce((most, row) => row.close > most.close ? row : most);
-    if (clear.close >= CLEAR_SHARE) return { kind: 'clear', rows, departures, clear };
-    return { kind: 'depends', rows, departures };
+    const most = rows.reduce((best, row) => row.close > best.close ? row : best);
+    const clear = !decision && most.close >= CLEAR_SHARE ? most : null;
+    const last = lastChance(planner, access, rows, departures, clear ?? decision?.stayOn ?? rows[0]);
+    const near = last ? { last } : {};
+    if (decision) return { kind: 'decision', rows, departures, decision, ...near };
+    if (clear) return { kind: 'clear', rows, departures, clear, ...near };
+    return { kind: 'depends', rows, departures, ...near };
+}
+
+/**
+ * Near the end of service (decision 96): a way caught leaving now (the
+ * window's first departure) whose own lines can't be ridden for a later
+ * departure of the window, as they've stopped for the night, and that gets
+ * there more than a tie sooner than `first` leaving now, or `first` can't
+ * be caught now. Of those, the soonest there, then the least by the
+ * weights, with the last departure that catches it (`by`); null when none
+ * is. Only "not found" isn't enough: the search leaves out ways it finds no
+ * better than others, by day too (measured 15 Dec 2026: a third of the day's
+ * answers)
+ * @param {Planner} planner @param {number[]} access @param {Row[]} rows @param {number[]} departures @param {Row} first
+ * @returns {{ row: Row, by: number } | null}
+ */
+export function lastChance(planner, access, rows, departures, first) {
+    const now = first.best[0];
+    /** @param {Row} row */
+    const lastFound = row => row.best.findLastIndex(Boolean);
+    // Departure `d` can still ride the lines of a way found of it
+    /** @param {Row} row @param {number} d */
+    const rides = (row, d) => row.best.some(way => way && planner.ride(way.legs, departures[d] + secondsTo(access, way.legs[0].board)));
+    /** @param {Row} row */
+    const ended = row => departures.some((_, d) => d > lastFound(row) && !rides(row, d));
+    const [best] = rows
+        .filter(row => row !== first && row.best[0] && lastFound(row) < departures.length - 1
+            && (!now || now.at - /** @type {Way} */ (row.best[0]).at > TIE_SECONDS) && ended(row))
+        .sort((a, b) => /** @type {Way} */ (a.best[0]).at - /** @type {Way} */ (b.best[0]).at || /** @type {Way} */ (a.best[0]).cost - /** @type {Way} */ (b.best[0]).cost);
+    return best ? { row: best, by: departures[lastFound(best)] } : null;
 }
 
 // Two rows on the same first ride, a train or a bus, one leaving it sooner for

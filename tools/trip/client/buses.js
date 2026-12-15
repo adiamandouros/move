@@ -97,8 +97,11 @@ const CITY_ONLY = new Set([...ON_THE_ROAD, 'suburban']);
  * departures tried (seconds from midnight), and its ways, the one it stands
  * for first. On a decision, `quicker` is the way that leaves the first ride
  * sooner for a bus, offered when OASA has it coming in time (liveWay); one
- * of `rows` when it's shown among them
- * @typedef {{ kind: 'clear' | 'decision' | 'depends' | 'none', departures: number[], rows: HalfRow[], quicker: HalfRow | null }} HalfView
+ * of `rows` when it's shown among them. `leaveBy`: near the end of service,
+ * the first of `rows` is the last chance to get there sooner, caught by
+ * leaving at this departure at the latest (decision 96), and the way the
+ * half hour stands for is the second; null otherwise
+ * @typedef {{ kind: 'clear' | 'decision' | 'depends' | 'none', departures: number[], rows: HalfRow[], quicker: HalfRow | null, leaveBy: number | null }} HalfView
  */
 /**
  * A stop's live times, as the page passes them on (live.js): each bus OASA
@@ -346,7 +349,7 @@ export const OTHERS = SHOWN - 1;
  */
 export function halfView(planner, from, to, answer) {
     const [access, egress] = ends(planner, from, to);
-    const { kind, departures, decision } = answer;
+    const { kind, departures, decision, last } = answer;
     const shown = shownRows(answer);
     /** @param {import('/tools/subway/answer.js').Row} row @returns {HalfRow} */
     const halfRow = ({ key, range, bundle, lines, stops, best }) => ({
@@ -362,18 +365,20 @@ export function halfView(planner, from, to, answer) {
     });
     const rows = shown.map(halfRow);
     const quicker = decision ? rows[shown.indexOf(decision.getOff)] ?? halfRow(decision.getOff) : null;
-    return { kind, departures, rows, quicker };
+    return { kind, departures, rows, quicker, leaveBy: last ? last.by : null };
 }
 
 /**
  * The rows the half hour's answer shows (halfView), in its order: the way it
  * stands for first, then the others by the weights, up to 3, leaving out any
- * that's never within a tie of the quickest
+ * that's never within a tie of the quickest. Near the end of service, the
+ * last chance to get there sooner before them (decision 96)
  * @param {import('/tools/subway/answer.js').Answer} answer
  */
-export function shownRows({ rows, clear, decision }) {
+export function shownRows({ rows, clear, decision, last }) {
     const first = clear ?? decision?.stayOn ?? rows[0];
-    return [first, ...rows.filter(row => row !== first)].filter(row => row?.close > 0).slice(0, SHOWN);
+    const shown = [first, ...rows.filter(row => row !== first && row !== last?.row)].filter(row => row?.close > 0);
+    return [...last ? [last.row] : [], ...shown].slice(0, SHOWN);
 }
 
 // Each ride's lines: its own, and for a last bus that can be any of several, all of them
