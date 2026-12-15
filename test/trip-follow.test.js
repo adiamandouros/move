@@ -68,6 +68,10 @@ test('the numbers agreed 10 Dec 2026 for following by speed (decision 92): a wal
     assert.deepEqual([2.9, 3, 0, -1, null, undefined, NaN].map(speed => follow.fast({ lat: 0, lng: 0, at: 0, speed })), [false, true, false, null, null, null, null]);
 });
 
+test('the number agreed 15 Dec 2026 (decision 94): off a bus, a trolley or a tram 500 m from all of its ride', () => {
+    assert.equal(follow.FAR_METRES, 500);
+});
+
 test('how far a point is from the straight line between two others, in metres', () => {
     const a = SYNTAGMA;
     const b = north(1_000);
@@ -220,6 +224,50 @@ test('a fix at the stop ends the walk and starts the wait in one go; one past th
     assert.deepEqual([stepOf(steps, boarded).kind, boarded.stop], ['ride', 3]);
 });
 
+test('boarded only moving towards the stop after: a bus the other way, leaving the stop a little ahead of it, isn\'t the way\'s (decision 94)', () => {
+    const waiting = placeOn(steps, starting(), fixAt(north(15, BOARD), T, { speed: 0 }), T);
+    assert.equal(stepOf(steps, waiting).kind, 'wait');
+    // 10 m past the stop at 4 m/s, nearer the next stop than the stop is, but
+    // further from it than the fix before: the other way
+    const other = north(10, BOARD);
+    const toNext = p => segmentMeters(p, STOPS[1], STOPS[1]);
+    assert.ok(toNext(other) < toNext(BOARD) && toNext(other) > toNext(north(15, BOARD)));
+    const away = placeOn(steps, waiting, fixAt(other, T + 1_000, { speed: 4 }), T + 1_000);
+    assert.deepEqual([stepOf(steps, away).kind, away.moved], ['wait', false]);
+    // From the stop to there: towards it, on the bus
+    const atStop = placeOn(steps, starting(), fixAt(BOARD, T, { speed: 0 }), T);
+    const towards = placeOn(steps, atStop, fixAt(other, T + 1_000, { speed: 4 }), T + 1_000);
+    assert.deepEqual([stepOf(steps, towards).kind, towards.stop], ['ride', 0]);
+    // No fix before to tell which way: not yet; the next one does
+    const first = placeOn(steps, { ...starting(), step: 1 }, fixAt(other, T, { speed: 4 }), T);
+    assert.equal(stepOf(steps, first).kind, 'wait');
+    assert.equal(stepOf(steps, placeOn(steps, first, fixAt(north(40, BOARD), T + 1_000, { speed: 4 }), T + 1_000)).kind, 'ride');
+    // The phone not saying how fast: by distance, as before (decision 92)
+    const unsaid = placeOn(steps, waiting, fixAt(north(250, BOARD), T + 1_000), T + 1_000);
+    assert.deepEqual([stepOf(steps, unsaid).kind, unsaid.stop], ['ride', 1]);
+});
+
+test('off a bus, a trolley or a tram 500 m from every point of its ride for a minute, wherever they are; nearer, only at a stop (decision 94)', () => {
+    let state = onBus(north(450, BOARD), T);
+    assert.equal(state.stop, 1);
+    // 450 m beside the road, moving: on the way, a bus's way round
+    state = placeOn(steps, state, fixAt(east(450, STOPS[1]), T + 10_000, { speed: 8 }), T + 10_000);
+    assert.deepEqual([state.offSince, state.atStop], [null, false]);
+    // 550 m: off the way once that lasts a minute
+    state = placeOn(steps, state, fixAt(east(550, STOPS[1]), T + 20_000, { speed: 8 }), T + 20_000);
+    assert.deepEqual([state.offSince, state.off, state.atStop], [T + 20_000, false, false]);
+    state = placeOn(steps, state, fixAt(east(700, STOPS[2]), T + 79_000, { speed: 8 }), T + 79_000);
+    assert.deepEqual([state.offSince, state.off], [T + 20_000, false]);
+    const off = placeOn(steps, state, fixAt(east(800, STOPS[2]), T + 80_000, { speed: 8 }), T + 80_000);
+    assert.equal(off.off, true);
+    // Back within 500 m before the minute: forgotten
+    const back = placeOn(steps, state, fixAt(east(400, STOPS[2]), T + 79_500, { speed: 8 }), T + 79_500);
+    assert.deepEqual([back.offSince, back.off], [null, false]);
+    // Far from the stretch ahead but near the ride's start: not far from all of it
+    const ride = onBus(STOPS[3], T);
+    assert.equal(placeOn(steps, ride, fixAt(east(150, STOPS[0]), T + 10_000, { speed: 8 }), T + 10_000).offSince, null);
+});
+
 test('off the way: over 300 m from every point of the step for a minute; back within it, forgotten', () => {
     let state = onBus(north(850, BOARD), T);
     assert.equal(state.stop, 2);
@@ -317,6 +365,37 @@ test('the tram of 7 Dec back: waiting at Agia Paraskevi, a later stop than the w
     assert.deepEqual([waiting.changes[2].speed, when(f.waiting.find(fix => fix.speed === waiting.changes[2].speed))], [7.7, '23:33:02'], 'boarded as the tram left');
     const { state } = replay(f.steps, { ...starting(), step: 1, stop: 10 }, f.zappio, (state, fix) => assert.deepEqual([state.off, state.offSince], [false, null], `${when(fix)}: on the tram`));
     assert.equal(stepOf(f.steps, state).kind, 'arrived', 'off at Syntagma, where the ride ends');
+});
+
+// The ride back of 14 Dec 2026 (decision 94): on the T6 toward Syntagma, the
+// way's T6 the other way from the stop it stood at
+const first = (fixes, states, test) => fixes.find((fix, i) => test(states[i]));
+test('the tram of 14 Dec back: waiting for the T6 south at Megalou Alexandrou, on the T6 north there as it leaves, further from the stop after with each fix: never boarded; off the way a minute after 100 m from the stop, at 23:36:39', () => {
+    const f = trace('t6-wrong-way');
+    const states = [];
+    const { changes } = replay(f.steps, starting(), f.fixes, state => states.push(state));
+    assert.deepEqual(changes.map(c => [c.kind, c.stop]), [['walk', 0], ['wait', 0]]);
+    assert.equal(when(first(f.fixes, states, state => state.off)), '23:36:39');
+    // Before decision 94 this fix boarded the T6 south: faster than walking,
+    // nearer the stop after than the stop is, but further from it than the fix before
+    const i = f.fixes.findIndex(fix => when(fix) === '23:35:26');
+    const next = f.steps[2].points[1];
+    const toNext = fix => segmentMeters(fix, next, next);
+    assert.ok(f.fixes[i].speed >= 3);
+    assert.ok(toNext(f.fixes[i]) < toNext(f.steps[2].points[0]) && toNext(f.fixes[i]) > toNext(f.fixes[i - 1]));
+});
+
+test('the tram of 14 Dec back, taken for the T6 south as it was before decision 94: off the way a minute after 500 m from all of its ride, at 23:37:54, never at a stop of it', () => {
+    const f = trace('t6-wrong-way');
+    const i = f.fixes.findIndex(fix => when(fix) === '23:35:26');
+    const states = [];
+    const boarded = { ...starting(), step: 2, fix: f.fixes[i], at: f.fixes[i].at, atStop: false };
+    const { changes } = replay(f.steps, boarded, f.fixes.slice(i + 1), state => states.push(state));
+    assert.deepEqual(changes.map(c => [c.kind, c.stop]), [['ride', 0]]);
+    assert.ok(states.every(state => !state.atStop));
+    const fixes = f.fixes.slice(i + 1);
+    assert.equal(when(first(fixes, states, state => state.offSince !== null)), '23:36:53');
+    assert.equal(when(first(fixes, states, state => state.off)), '23:37:54');
 });
 
 test('after two minutes without a fix (underground), one fix that doesn\'t fit is enough', () => {

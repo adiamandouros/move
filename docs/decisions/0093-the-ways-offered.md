@@ -1,6 +1,6 @@
 # 93. The trip page: the ways offered, and while followed, slower ones closed and the step-free notice the rider's own
 
-Decided 2026-12-14 · In force
+Decided 2026-12-14 · Replaced by [94](0094-boarding-towards-the-next-stop.md)
 
 ## Situation
 
