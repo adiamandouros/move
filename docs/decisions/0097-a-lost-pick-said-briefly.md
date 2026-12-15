@@ -1,6 +1,6 @@
 # 97. The trip page: a way picked that's gone said only while it matters, and not at all when it's from an earlier visit
 
-Decided 2026-12-15 · In force
+Decided 2026-12-15 · Replaced by [98](0098-every-departure-timed.md)
 
 ## Situation
 

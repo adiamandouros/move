@@ -34,11 +34,11 @@ const ON_THE_ROAD = new Set(['bus', 'trolley']);
 /**
  * One row of an answer: a way, its last stretch by bus as a bundle of lines.
  * onward: the lines of its second ride. best: its earliest arrival for each
- * departure, null where it isn't found. range: minutes, quickest to slowest
+ * departure, null where its rides can't be made then. range: minutes, quickest to slowest
  * but a tenth at each end. every: seconds between buses of the bundle, null
  * when fewer than two come. first, close: the share of departures it's the
  * fastest on (a tie too), and within a tie of it. cost: the median over the
- * departures of what it costs by the weights, Infinity where it isn't found, which only puts rows in order (agreed 3 Nov): real
+ * departures of what it costs by the weights, Infinity where it can't be ridden, which only puts rows in order (agreed 3 Nov): real
  * times decide what kind of answer it is. stops: where its last bus is
  * caught, nearest first, each with the walk to it (seconds, from the change
  * or from the start) and its lines: a bundle's buses can leave from several.
@@ -132,12 +132,33 @@ export function* answering(planner, access, egress, now, { window = WINDOW_SECON
         }
         yield;
     }
+    // The search leaves a way out for a departure when it finds others no
+    // worse (measured 15 Dec 2026: most answers showed one found for only
+    // some): each row is timed on every departure all the same, by riding the
+    // rides it was found as, the soonest there of them, and left out only
+    // where they can't be ridden (decision 98)
+    for (const row of byKey.values()) {
+        const foundAs = [...new Map(row.best.flatMap(way => way ? [[way.legs.map(({ line, board, alight }) => `${line} ${board} ${alight}`).join('|'), way]] : [])).values()];
+        for (const [d, at] of departures.entries()) {
+            if (row.best[d]) continue;
+            /** @type {import('./ways.js').Way | null} */
+            let soonest = null;
+            for (const way of foundAs) {
+                const legs = planner.ride(way.legs, at + secondsTo(access, way.legs[0].board));
+                if (!legs) continue;
+                const last = legs[legs.length - 1];
+                const there = last.arrives + secondsTo(egress, last.alight);
+                if (!soonest || there < soonest.at) soonest = { ...way, legs, at: there };
+            }
+            if (soonest) row.best[d] = { ...soonest, cost: cost(badDay, soonest, at, access, egress) };
+        }
+    }
     const fastest = departures.map((_, d) => Math.min(...[...byKey.values()].map(({ best }) => best[d]?.at ?? Infinity)));
 
     /** @type {Row[]} */
     const rows = [...byKey.values()].map(({ key, best, lines, onward, buses, stops }) => {
         const found = best.map((way, d) => way && way.at - departures[d]).filter(seconds => seconds !== null).sort((a, b) => a - b);
-        // A departure it isn't found for costs all there is: one that's rarely there sinks
+        // A departure it can't be ridden from costs all there is: one that's rarely there sinks
         const costs = best.map(way => way?.cost ?? Infinity).sort((a, b) => a - b);
         const leaving = [...buses].map(bus => Number(bus.split(' ')[1])).sort((a, b) => a - b);
         return {
@@ -196,7 +217,8 @@ export function lastChance(planner, access, rows, departures, first) {
 // Two rows on the same first ride, a train or a bus, one leaving it sooner for
 // a bus and one staying on, each beating the other by more than a tie often enough: the
 // directions stay on, and the rider is offered the bus when OASA has it coming
-// in time (quickerWay).
+// in time (quickerWay). Only when staying on is the first way by the weights:
+// a decision never puts a worse way first (decision 98).
 // One that's never much worse needs no decision, and a train onward is in the
 // timetable, so the search decides that before anyone leaves
 /** @param {Row[]} rows @param {number[]} departures @returns {Decision | null} */
@@ -212,6 +234,8 @@ function decisionIn(rows, departures) {
             if (d < 0 || !wa || !wb || share(a, b) < DECISION_SHARE || share(b, a) < DECISION_SHARE) continue;
             const aFirst = wa.legs[0].arrives < wb.legs[0].arrives;
             const [getOff, stayOn] = aFirst ? [a, b] : [b, a];
+            // The directions are the first way by the weights, and only it stays on (decision 98)
+            if (stayOn !== rows[0]) continue;
             const [off, kept] = aFirst ? [wa, wb] : [wb, wa];
             const [, onward] = off.legs;
             // From the onward bus leaving to the door takes the same whenever it leaves

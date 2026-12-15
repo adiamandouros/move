@@ -6,7 +6,7 @@ import { readFileSync } from 'fs';
 import { RIDE_STOP_MINUTES } from '../support/test-site.js';
 import { watchRequests } from './bus-requests.js';
 import { axe, expect, keyboardWalk, onlyOn, test } from './fixtures.js';
-import { from, hereToSyntagma, holdAnswers, list, MEGARA, MENELAOU_45, moveTo, OFF_THE_WAY, RIDING, PARK, pickBoth, pickDecision, pickPark, STAVROU_1, to, watchLive, watchOnward, watchPlans } from './trip-page.js';
+import { DECISION_TIME, from, hereToSyntagma, holdAnswers, list, MEGARA, MENELAOU_45, moveTo, OFF_THE_WAY, RIDING, PARK, pickBoth, pickDecision, pickPark, STAVROU_1, to, watchLive, watchOnward, watchPlans } from './trip-page.js';
 
 const RAIL = JSON.parse(readFileSync(new URL('data/rail.json', import.meta.url), 'utf8'));
 
@@ -118,9 +118,9 @@ test.describe('the trip page', () => {
         test('after a metro ride, each stop to catch any of the buses at says its own way out', async ({ page }) => {
             await page.goto('/trip');
             await page.getByRole('button', { name: 'My location' }).click();
-            // (Not 105, 85 or 20 Theseos: there the M3 to Evangelismos for a
-            // bus is found on enough departures to be a decision, decision 93)
-            await to(page).fill('Μενελάου 65');
+            // (Not 65: there the M3, the M1 to Tavros and a bus is within a
+            // tie of the quickest on every departure, the clear way, decision 98)
+            await to(page).fill('Μενελάου 85');
             await list(page, 'to').first().click();
             const card = page.locator('.trip-card').first();
             await expect(card).toBeVisible();
@@ -827,9 +827,9 @@ test.describe('the trip page', () => {
     });
 
     // Decision 64: from Μενελάου 45 to Syntagma at noon, any bus from near
-    // the door first, then the 550 and the 040 to the M2, every bus 12
+    // the door first, then the Α2 and the 040 to the M2, every bus 12
     // minutes or more away, so each stop is asked again only each minute or
-    // two; asked as another way is taken, the 550's first bus has gone
+    // two; asked as another way is taken, the Α2's first bus has gone
     test.describe('another way taken, checked on the tap', () => {
         test.use({ scenario: 'trip-gone' });
         const others = page => page.locator('#trip-result button.trip-take');
@@ -843,7 +843,7 @@ test.describe('the trip page', () => {
             await to(page).fill('Σύνταγμα');
             await list(page, 'to').first().click();
             await expect(others(page)).toHaveCount(2);
-            for (const line of ['550', '040']) await expect(way(page, line).locator('.trip-live .time-badge')).toBeVisible();
+            for (const line of ['Α2', '040']) await expect(way(page, line).locator('.trip-live .time-badge')).toBeVisible();
             await page.waitForFunction(() => window.__pending === 0);
             await run(1);
         };
@@ -888,13 +888,13 @@ test.describe('the trip page', () => {
             expect((await asks()).slice(before), 'nothing else asked').toEqual(checked);
             await back();
 
-            // The 550's bus gone by now, from the keyboard: not taken, said
+            // The Α2's bus gone by now, from the keyboard: not taken, said
             // above the answer, the keyboard still on it; the ways worked out again
-            await way(page, '550').focus();
+            await way(page, 'Α2').focus();
             await page.keyboard.press('Enter');
             await expect(page.locator('.notice')).toContainText('Its bus has gone, so that way wasn’t taken.');
             await expect(first(page)).not.toContainText('The way you picked');
-            await expect(way(page, '550')).toBeFocused();
+            await expect(way(page, 'Α2')).toBeFocused();
             expect(await takes(asks)).toHaveLength(2);
             expect(new Set((await takes(asks)).map(a => a.code)).size, 'each its own stop').toBe(2);
             expect(await halves(), 'the half hour worked out again').toBe(2);
@@ -910,52 +910,52 @@ test.describe('the trip page', () => {
             let release;
             const held = new Promise(resolve => { release = resolve; });
             await page.route('**/api/arrivals?*for=plan-take*', async route => { await held; await route.continue(); });
-            await way(page, '550').click();
-            await expect(way(page, '550')).toHaveAttribute('aria-disabled', 'true');
-            await expect(way(page, '550')).toContainText('Checking…');
-            await expect(way(page, '550').locator('.trip-take-chevron')).toHaveCount(0);
+            await way(page, 'Α2').click();
+            await expect(way(page, 'Α2')).toHaveAttribute('aria-disabled', 'true');
+            await expect(way(page, 'Α2')).toContainText('Checking…');
+            await expect(way(page, 'Α2').locator('.trip-take-chevron')).toHaveCount(0);
             await expect(way(page, '040')).toHaveAttribute('aria-disabled', 'false');
             // A second tap, on it or another, does nothing meanwhile
             await way(page, '040').click();
             await expect(first(page)).not.toContainText('The way you picked');
             await page.clock.runFor(5000);
             await expect(first(page)).toContainText('The way you picked');
-            await expect(first(page).locator('.bus-plate', { hasText: /^550$/ }).first()).toBeVisible();
+            await expect(first(page).locator('.bus-plate', { hasText: /^Α2$/ }).first()).toBeVisible();
             release();
             await page.clock.resume();
             expect(await axe(page), 'axe-core violations').toEqual([]);
         });
     });
 
-    // Decision 72: from Μενελάου 45 to Syntagma at noon, the half hour's
-    // any bus from near the door first, then the 550 and the 040 to the M2;
-    // every bus 40 minutes later but the 550's, so the 550 to the M2 leads
+    // Decision 72: from Μενελάου 65 to Evangelismos at noon, the half hour's
+    // any bus from near the door first, then the Α2 and the 040 to the M3 at Syntagma;
+    // every bus 40 minutes later but the Α2's, so the Α2 to the M3 leads
     test.describe('another way quicker by OASA\'s live times', () => {
         test.use({ scenario: 'trip-lead' });
         const first = page => page.locator('.trip-card').first();
 
-        for (const [lang, path, fromLabel, toLabel, syntagma, said] of [
-            ['English', '/trip', 'From', 'To', 'Σύνταγμα', 'Quicker right now, by OASA\'s live times.'],
-            ['Greek', '/el/trip', 'Από', 'Προς', 'Σύνταγμα', 'Πιο γρήγορα αυτή τη στιγμή, με τις ώρες του ΟΑΣΑ.'],
+        for (const [lang, path, fromLabel, toLabel, evangelismos, said] of [
+            ['English', '/trip', 'From', 'To', 'Ευαγγελισμός', 'Quicker right now, by OASA\'s live times.'],
+            ['Greek', '/el/trip', 'Από', 'Προς', 'Ευαγγελισμός', 'Πιο γρήγορα αυτή τη στιγμή, με τις ώρες του ΟΑΣΑ.'],
         ]) {
             test(`${lang}: it leads, said above it, with its minutes and when it gets there; the half hour's own among the other ways; it stays as the minutes go by`, async ({ page }) => {
                 const { run } = await watchRequests(page);
                 await page.goto(path);
-                await page.getByRole('combobox', { name: fromLabel }).fill('Μενελάου 45');
+                await page.getByRole('combobox', { name: fromLabel }).fill('Μενελάου 65');
                 await list(page, 'from').first().click();
-                await page.getByRole('combobox', { name: toLabel }).fill(syntagma);
+                await page.getByRole('combobox', { name: toLabel }).fill(evangelismos);
                 await list(page, 'to').first().click();
                 await expect(page.locator('.trip-intro')).toHaveText(said);
-                await expect(first(page).locator('.bus-plate', { hasText: /^550$/ }).first()).toBeVisible();
+                await expect(first(page).locator('.bus-plate', { hasText: /^Α2$/ }).first()).toBeVisible();
                 await expect(first(page).locator('.trip-arrives')).toBeVisible();
                 const others = page.locator('#trip-result button.trip-take');
                 await expect(others).toHaveCount(2);
-                await expect(others.filter({ has: page.locator('.bus-plate', { hasText: /^Α2$/ }) }), 'any bus from near the door').toHaveCount(1);
+                await expect(others.filter({ has: page.locator('.bus-plate', { hasText: /^550$/ }) }), 'any bus from near the door').toHaveCount(1);
                 await page.waitForFunction(() => window.__pending === 0);
-                // A minute and a half of OASA's answers coming again: still the 550's
+                // A minute and a half of OASA's answers coming again: still the Α2's
                 await run(90);
                 await expect(page.locator('.trip-intro')).toHaveText(said);
-                await expect(first(page).locator('.bus-plate', { hasText: /^550$/ }).first()).toBeVisible();
+                await expect(first(page).locator('.bus-plate', { hasText: /^Α2$/ }).first()).toBeVisible();
                 await page.clock.resume();
                 expect(await axe(page), 'axe-core violations').toEqual([]);
                 const walk = await keyboardWalk(page);
@@ -1568,9 +1568,9 @@ test.describe('the trip page', () => {
     });
 
     test.describe('on a decision, with the quicker way\'s bus coming', () => {
-        test.use({ scenario: 'trip-quicker' });
+        test.use({ scenario: 'trip-quicker', now: DECISION_TIME });
 
-        // From Σταύρου 1 to Μενελάου 45 at noon (pickDecision)
+        // From Σταύρου 1 to Kallithea station at 10:00 (pickDecision)
         const offer = page => page.locator('#trip-quicker');
 
         test('offered under the directions; taken, in their place with the way back; kept, gone for the trip', async ({ page }) => {
@@ -1621,14 +1621,14 @@ test.describe('the trip page', () => {
         test.describe('followed on the T6, the way off it found ahead (T14, decision 50)', () => {
             test.use({ location: { at: STAVROU_1 } });
 
-            // From Σταύρου 1, where the location is, to Μενελάου 45; the
+            // From Σταύρου 1, where the location is, to Kallithea station; the
             // rider at the T6's stop, then on it a stop on: the search ahead
             // finds the way off it at Agia Foteini, and OASA has its bus coming
             const timer = page => offer(page).locator('[role="timer"]');
             const onTheTram = async (page, run, liveWay) => {
                 await page.goto('/trip');
                 await expect(page.getByRole('button', { name: 'My location' })).toHaveAttribute('aria-pressed', 'true');
-                await to(page).fill('Μενελάου 45');
+                await to(page).fill('Καλλιθέα');
                 await list(page, 'to').first().click();
                 await expect(offer(page)).toContainText('A quicker way: about');
                 await expect(offer(page).locator('[role="timer"]')).toHaveCount(0);
@@ -1649,10 +1649,8 @@ test.describe('the trip page', () => {
                         await run(Math.min(60, at - await clock()));
                     }
                 };
-                // The first tram gone, the next: the way's own, off it at Agia Foteini 3' sooner
-                await waitUntil(rides[0].boards + 30);
-                await expect.poll(async () => (await liveWay()).rides[0].boards).toBeGreaterThan(rides[0].boards);
-                await waitUntil((await liveWay()).rides[0].boards);
+                // Waiting there till the way's tram comes, the first: off it at Agia Foteini for the 218, sooner
+                await waitUntil(rides[0].boards);
                 // On it a stop on: searched ahead at once, with the clock stopped, so the countdown is whole
                 await moveTo(page, tram[1], RIDING);
                 await expect(timer(page)).toBeVisible();
@@ -1714,20 +1712,19 @@ test.describe('the trip page', () => {
             });
 
             // Road · 10, decisions 63 and 83
-            test('the other ways are those on from the tram sooner than staying on, not from the start, nor the 136 that gets there later; kept, the way kept over is one, saying where it leaves the tram, its bus\'s stop asked as the other ways\'', async ({ page }) => {
+            test('the other ways are those on from the tram sooner than staying on, not from the start, nor the 137 that gets there later; kept, the way kept over is one, saying where it leaves the tram, its bus\'s stop asked as the other ways\'', async ({ page }) => {
                 const { asks, run } = await watchRequests(page);
                 const liveWay = await watchLive(page);
                 await onTheTram(page, run, liveWay);
                 const others = page.locator('.route-option-label ~ .trip-card');
-                // Off the T6 for the 136 gets there later than staying on: a detour, not shown (decision 83)
+                // Off the T6 for the 137 gets there later than staying on: a detour, not shown (decision 83)
                 await expect(page.locator('.route-option-label')).toHaveCount(0);
                 await expect(others).toHaveCount(0);
                 await page.getByRole('button', { name: 'Keep my route' }).click();
                 await run(35);
                 await expect(others).toHaveCount(1);
-                await expect(others).toContainText('218');
-                await expect(others).not.toContainText('136');
-                await expect(others.locator('.trip-other')).toContainText(/^Off the T6 at .+ · Walk /);
+                await expect(others).not.toContainText('137');
+                await expect(others.locator('.trip-other')).toContainText(/^Off the T6 at Agia Fotini · Walk /);
                 await expect(others.locator('.trip-other .line-t6')).toHaveCount(1);
                 await expect(others.locator('.way-strip-ride').first()).toHaveClass(/strip-t6/);
                 await expect(others.locator('.trip-arrives')).toHaveText(/^Arrive about \d\d:\d\d$/);
@@ -1756,7 +1753,7 @@ test.describe('the trip page', () => {
                 await run(35);
                 const taken = page.locator('#trip-result button.trip-take');
                 await expect(taken).toHaveCount(1);
-                await expect(taken).toContainText('218');
+                await expect(taken).toContainText('Off the T6 at Agia Fotini');
                 await expect(taken).toHaveAccessibleName(/^Take this way: /);
                 await taken.click();
                 const best = page.locator('.trip-card').first();
@@ -1764,7 +1761,8 @@ test.describe('the trip page', () => {
                 if (test.info().project.name !== 'iphone') expect(await page.evaluate(() => window.__slid), 'the way taken slides up into its place').toBe(1);
                 await expect(timer(page)).toHaveCount(0);
                 await expect(current(page)).toContainText('T6');
-                await expect.poll(async () => (await liveWay()).rides.map(ride => ride.line)).toContain('218');
+                await expect.poll(async () => (await liveWay()).rides.length).toBe(2);
+                expect((await liveWay()).rides[0].line).toBe('T6');
                 await expect(page.getByRole('button', { name: 'Back to my route' })).toBeVisible();
                 expect(await plans()).toHaveLength(1);
                 await run(12);
@@ -1777,7 +1775,7 @@ test.describe('the trip page', () => {
                 await page.reload();
                 await expect(page.locator('.trip-card').first()).toContainText('The way you picked');
                 await expect(current(page)).toContainText('T6');
-                await expect.poll(async () => (await liveWay())?.rides.map(ride => ride.line)).toContain('218');
+                await expect.poll(async () => (await liveWay())?.rides.length).toBe(2);
                 await expect(page.getByRole('button', { name: 'Back to my route' })).toBeVisible();
 
                 // Back: the directions, still on the tram

@@ -24,15 +24,18 @@ export async function pickPark(page) {
     await list(page, 'to').first().click();
 }
 
-// From Σταύρου 1 to Μενελάου 45, on `url`, with its fields' names: at noon
-// the directions stay on the T6 for a bus; with the trip-quicker scenario
-// the quicker way gets off sooner, at Agia Foteini, for one there, the only
-// stop with buses coming (decision 36)
+// From Σταύρου 1 to Kallithea station, on `url`, with its fields' names: at
+// DECISION_TIME the directions stay on the T6 to Megalou Alexandrou for a
+// bus; with the trip-quicker scenario the quicker way gets off sooner, at
+// Agia Foteini, for the 218 there, the only stop with buses coming (decision
+// 36). (Not to Μενελάου 45 at noon any more: there the T6 way staying on is
+// third by the weights, and a decision only stays on the first, decision 98)
+export const DECISION_TIME = '2026-10-21T10:00:00+03:00';
 export async function pickDecision(page, url = '/trip', [fromName, toName] = ['From', 'To']) {
     await page.goto(url);
     await page.getByRole('combobox', { name: fromName }).fill('Σταύρου 1');
     await list(page, 'from').first().click();
-    await page.getByRole('combobox', { name: toName }).fill('Μενελάου 45');
+    await page.getByRole('combobox', { name: toName }).fill('Καλλιθέα');
     await list(page, 'to').first().click();
 }
 

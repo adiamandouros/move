@@ -4,7 +4,7 @@
 // what keeps them in rem. Cut off on purpose, with an ellipsis, is allowed.
 import { expect, onlyOn, test } from './fixtures.js';
 import { EVERY_PAGE, READY } from './site-pages.js';
-import { hereToSyntagma, MEGARA, pickBoth, pickDecision, pickPark } from './trip-page.js';
+import { DECISION_TIME, hereToSyntagma, MEGARA, pickBoth, pickDecision, pickPark } from './trip-page.js';
 
 // Without animations: a turning loading icon (a bus stop below the screen
 // keeps one until it's scrolled to) sticks out of its line at some angles
@@ -230,7 +230,7 @@ test.describe('the Trip page\'s answers at 200% text', () => {
     });
 
     test.describe('on a decision', () => {
-        test.use({ scenario: 'trip-quicker' });
+        test.use({ scenario: 'trip-quicker', now: DECISION_TIME });
 
         test('the quicker way offered, then taken', async ({ page }) => {
             await pickDecision(page);

@@ -494,25 +494,29 @@ test('how often a stop is asked: by the first bus the rider can catch there, on 
 
 // ── The quicker way on a decision (decision 36) ─────────────────────────────
 
-// From Σταύρου 1 to Μενελάου 45 at noon: the directions stay on the T6 to
-// Megalou Alexandrou for any bus there; the quicker way gets off at Agia
-// Foteini for any of its buses
+// From Σταύρου 1 to Kallithea station at 10:00: the directions stay on the
+// T6 to Megalou Alexandrou for any bus there; the quicker way gets off at
+// Agia Foteini for the 218. (Not to Μενελάου 45 at noon any more: there the
+// T6 way staying on was third by the weights, and a decision only stays on
+// the first, decision 98)
 const stavrou = { lat: 37.9535, lng: 23.7255 };
-const menelaou45 = { lat: 37.955, lng: 23.707 };
-const NOON = at(12);
-const decided = answered(stavrou, menelaou45, NOON);
+const kallithea = station('kallithea');
+const TEN = at(10);
+// The quicker way's bus due 20 minutes after ten: in time, and 14' sooner
+const DUE = 20 * MIN;
+const decided = answered(stavrou, kallithea, TEN);
 const { decision } = decided;
 const [directions] = shownRows(decided);
 const DEPARTURE = directions.best.findIndex(Boolean);
 const QUICKER = codeOf(city.stops[decision.stop]);
-const offered = (stops, more = {}) => liveWay(city, stavrou, menelaou45, directions, DEPARTURE, NOON, stops, { decision, ...more });
+const offered = (stops, more = {}) => liveWay(city, stavrou, kallithea, directions, DEPARTURE, TEN, stops, { decision, ...more });
 // The quicker way's bus: its line, and a route of it that gets to where it's left
 const [, OFF_BUS] = decision.getOff.best.find(Boolean).legs;
 const [QUICKER_ROUTE] = routesOf(OFF_BUS.line, decision.stop, OFF_BUS.alight);
-// Every stop asked answered with no bus, but the quicker way's: its buses due `after` seconds from noon
+// Every stop asked answered with no bus, but the quicker way's: its buses due `after` seconds from ten
 const quickerBus = (after, more = {}) => Object.fromEntries(offered({}).asks.map(({ stop }) => [stop, stop === QUICKER
-    ? { buses: after.map(seconds => ({ route: QUICKER_ROUTE, line: OFF_BUS.line, at: NOON.seconds + seconds })), asked: NOON.seconds, ...more }
-    : { buses: [], asked: NOON.seconds }]));
+    ? { buses: after.map(seconds => ({ route: QUICKER_ROUTE, line: OFF_BUS.line, at: TEN.seconds + seconds })), asked: TEN.seconds, ...more }
+    : { buses: [], asked: TEN.seconds }]));
 
 test('a decision whose directions have no bus to ask for of their own: the quicker way\'s stop is asked first, nothing offered before it answers', () => {
     assert.equal(decided.kind, 'decision');
@@ -522,71 +526,71 @@ test('a decision whose directions have no bus to ask for of their own: the quick
     assert.deepEqual(way.asks[0], { stop: QUICKER, at: null });
     // Then the stops of the directions' last bus, nearest first, as without the decision
     const own = directions.stops.map(({ stop }) => codeOf(city.stops[stop])).slice(0, LIVE_STOPS);
-    assert.deepEqual(liveWay(city, stavrou, menelaou45, directions, DEPARTURE, NOON, {}).asks.map(({ stop }) => stop), own);
+    assert.deepEqual(liveWay(city, stavrou, kallithea, directions, DEPARTURE, TEN, {}).asks.map(({ stop }) => stop), own);
     assert.deepEqual(way.asks.slice(1).map(({ stop }) => stop), own.filter(stop => stop !== QUICKER));
 });
 
 test('OASA has the quicker way\'s bus coming in time, and nothing as quick staying on: offered, how much sooner, where to get off it, the walk', () => {
-    const way = offered(quickerBus([16 * MIN, 31 * MIN]));
+    const way = offered(quickerBus([DUE, 35 * MIN]));
     const off = decision.getOff.best.find(Boolean);
     assert.equal(way.offer.line, OFF_BUS.line);
-    assert.equal(way.offer.at, NOON.seconds + 16 * MIN);
+    assert.equal(way.offer.at, TEN.seconds + DUE);
     assert.ok(way.offer.sooner >= 180, `${way.offer.sooner} s`);
     assert.deepEqual(way.offer.ride, { line: 'T6', mode: 'tram' });
     assert.equal(way.offer.change.id, city.stops[off.legs[0].alight].id);
     assert.equal(way.offer.stop.id, city.stops[decision.stop].id);
     assert.equal(way.offer.walk.minutes, Math.max(1, Math.round(off.legs[1].walkBefore / 60)));
-    assert.deepEqual(way.asks[0], { stop: QUICKER, at: NOON.seconds + 16 * MIN }, 'asked again by when that bus comes');
+    assert.deepEqual(way.asks[0], { stop: QUICKER, at: TEN.seconds + DUE }, 'asked again by when that bus comes');
     // The directions stay as they are
     assert.deepEqual(way.option, offered({}).option);
 });
 
 test('not offered: a bus gone before the tram gets there, one as soon staying on, an older answer, or none to be had', () => {
     assert.equal(offered(quickerBus([MIN])).offer, null, 'gone');
-    // Staying on, any of its buses will do: sooner than one of them by the timetable isn't enough
-    assert.ok(offered(quickerBus([28 * MIN])).offer);
-    assert.equal(offered(quickerBus([29 * MIN])).offer, null, 'no sooner than the first of the directions\' buses');
-    assert.equal(offered(quickerBus([16 * MIN], { stale: true })).offer, null, 'older');
+    // Later, by as late as a bus that far ahead comes, it isn't 3' sooner than staying on
+    assert.ok(offered(quickerBus([30 * MIN])).offer);
+    assert.equal(offered(quickerBus([31 * MIN])).offer, null, 'not worth it');
+    assert.equal(offered(quickerBus([DUE], { stale: true })).offer, null, 'older');
     assert.equal(offered(quickerBus([], { unavailable: true })).offer, null, 'none to be had');
     // A bus at the directions' own stops as soon: staying on is as quick
-    const stops = quickerBus([16 * MIN]);
+    const stops = quickerBus([DUE]);
     for (const { stop, lines } of directions.stops) {
-        const [route] = routeCodes(city, lines, stop, new Set(city.near(menelaou45, 15 * MIN).filter((_, i) => i % 2 === 0)));
-        stops[codeOf(city.stops[stop])] = { buses: [{ route: route[0], line: route[1], at: NOON.seconds + 16 * MIN }], asked: NOON.seconds };
+        const [route] = routeCodes(city, lines, stop, new Set(city.near(kallithea, 15 * MIN).filter((_, i) => i % 2 === 0)));
+        stops[codeOf(city.stops[stop])] = { buses: [{ route: route[0], line: route[1], at: TEN.seconds + DUE }], asked: TEN.seconds };
     }
     assert.equal(offered(stops).offer, null, 'as soon');
     // Its line the other way, or a bus of a route the timetable doesn't have, isn't the quicker way's
     const away = city.routes.find(route => route.line === OFF_BUS.line && route.code !== QUICKER_ROUTE && !route.stops.includes(decision.stop));
-    const other = quickerBus([16 * MIN]);
-    other[QUICKER].buses = [away?.code ?? '99999', '99999'].map(route => ({ route, line: OFF_BUS.line, at: NOON.seconds + 16 * MIN }));
+    const other = quickerBus([DUE]);
+    other[QUICKER].buses = [away?.code ?? '99999', '99999'].map(route => ({ route, line: OFF_BUS.line, at: TEN.seconds + DUE }));
     assert.equal(offered(other).offer, null, 'not its route');
 });
 
 test('the quicker way taken: it\'s the way timed, from the same tram, with its own stops asked, and nothing more offered', () => {
-    const stops = quickerBus([16 * MIN]);
+    const stops = quickerBus([DUE]);
     const taken = offered(stops, { taken: true });
     const directed = offered(stops);
     assert.equal(taken.offer, null);
     assert.deepEqual(taken.option.rides[0].alight, city.stops[decision.getOff.best.find(Boolean).legs[0].alight], 'off the tram sooner');
     assert.equal(taken.option.rides[0].boards, directed.option.rides[0].boards, 'the same tram');
-    assert.ok(taken.stops.some(({ stop, buses }) => stop.id === city.stops[decision.stop].id && buses?.[0]?.at === NOON.seconds + 16 * MIN), 'its bus at its stop');
+    assert.ok(taken.stops.some(({ stop, buses }) => stop.id === city.stops[decision.stop].id && buses?.[0]?.at === TEN.seconds + DUE), 'its bus at its stop');
     assert.ok(taken.asks.some(({ stop }) => stop === QUICKER));
     // The directions' bus ride can't be left, so there's nothing to take
-    assert.equal(liveWay(city, stavrou, menelaou45, directions, DEPARTURE, NOON, stops, { decision: { ...decision, getOff: { ...decision.getOff, best: decision.getOff.best.map(() => null) } }, taken: true }), null);
+    assert.equal(liveWay(city, stavrou, kallithea, directions, DEPARTURE, TEN, stops, { decision: { ...decision, getOff: { ...decision.getOff, best: decision.getOff.best.map(() => null) } }, taken: true }), null);
 });
 
 // The search ahead and the switch (T14, decision 50): the rider followed on
 // the directions' T6, two minutes past its second stop
 const TRAM = directions.best[DEPARTURE].legs[0];
 const ON_TRAM = { leg: 0, kind: 'ride', stop: 1, at: TRAM.boards + 2 * MIN, walk: 0 };
-const ahead = (more = {}) => searchAhead(city, stavrou, menelaou45, directions, DEPARTURE, NOON, {}, { step: ON_TRAM, ...more });
+const ahead = (more = {}) => searchAhead(city, stavrou, kallithea, directions, DEPARTURE, TEN, {}, { step: ON_TRAM, ...more });
 const AHEAD = ahead();
 const [, ONWARD] = AHEAD.way.legs;
 const ONWARD_STOP = codeOf(city.stops[ONWARD.board]);
 const [ONWARD_ROUTE] = routesOf(ONWARD.line, ONWARD.board, ONWARD.alight);
 // OASA's answer at the way ahead's stop: its bus due `late` seconds after the timetable says
 const onwardBus = (late, more = {}) => ({ [ONWARD_STOP]: { buses: [{ route: ONWARD_ROUTE, line: ONWARD.line, at: ONWARD.boards + late }], asked: ON_TRAM.at, ...more } });
-const switching = (stops, more = {}) => liveWay(city, stavrou, menelaou45, directions, DEPARTURE, NOON, stops, { step: ON_TRAM, ahead: AHEAD, ...more });
+const switching = (stops, more = {}) => liveWay(city, stavrou, kallithea, directions, DEPARTURE, TEN, stops, { step: ON_TRAM, ahead: AHEAD, ...more });
 
 test('the search ahead, on the tram: off it sooner for a bus, the tram as far as there as it\'s timed, from the stops still to come only', () => {
     assert.equal(AHEAD.key, decision.getOff.key, 'the decision\'s other way, found from the tram');
@@ -619,17 +623,19 @@ test('the switch: its bus\'s stop asked for the ride, offered when OASA has the 
     assert.equal(offer.change.id, city.stops[AHEAD.way.legs[0].alight].id);
     assert.equal(offer.stop.id, city.stops[ONWARD.board].id);
     assert.equal(offer.walk?.minutes ?? 0, ONWARD.walkBefore ? Math.max(1, Math.round(ONWARD.walkBefore / 60)) : 0);
-    assert.ok(switching(onwardBus(3 * MIN)).switchTo, 'as late as it saves 3\'');
-    assert.equal(switching(onwardBus(4 * MIN)).switchTo, null, 'later: not worth it');
+    assert.ok(switching(onwardBus(13 * MIN)).switchTo, 'as late as it saves 3\'');
+    assert.equal(switching(onwardBus(14 * MIN)).switchTo, null, 'later: not worth it');
     // Due a minute before the rider can be at its stop off the tram
     const there = AHEAD.way.legs[0].arrives + ONWARD.walkBefore;
     assert.equal(switching(onwardBus(there - MIN - ONWARD.boards)).switchTo, null, 'gone before the tram gets there');
     assert.equal(switching(onwardBus(0, { stale: true })).switchTo, null, 'an older answer');
     // The directions stay as they are; the decision's own quicker way isn't
     // offered on the tram, where the search ahead has taken over
-    assert.deepEqual(switching(onwardBus(0)).option, liveWay(city, stavrou, menelaou45, directions, DEPARTURE, NOON, onwardBus(0), { step: ON_TRAM }).option);
-    assert.equal(switching(quickerBus([16 * MIN]), { decision }).offer, null);
-    assert.ok(liveWay(city, stavrou, menelaou45, directions, DEPARTURE, NOON, quickerBus([16 * MIN]), { decision, step: { ...ON_TRAM, kind: 'wait', stop: 0, at: NOON.seconds } }).offer, 'waiting for it, still offered');
+    assert.deepEqual(switching(onwardBus(0)).option, liveWay(city, stavrou, kallithea, directions, DEPARTURE, TEN, onwardBus(0), { step: ON_TRAM }).option);
+    assert.equal(switching(quickerBus([DUE]), { decision }).offer, null);
+    // Waiting for it from ten, timed on the tram before (10:03), staying on
+    // is sooner too: a bus due at 10:11 still saves 3'
+    assert.ok(liveWay(city, stavrou, kallithea, directions, DEPARTURE, TEN, quickerBus([11 * MIN]), { decision, step: { ...ON_TRAM, kind: 'wait', stop: 0, at: TEN.seconds } }).offer, 'waiting for it, still offered');
     // Past where it leaves the tram, or on the walk to it: nothing
     assert.equal(switching(onwardBus(0), { step: { ...ON_TRAM, stop: AHEAD.way.legs[0].alightIndex - TRAM.boardIndex } }).switchTo, null);
     assert.equal(switching(onwardBus(0), { step: { ...ON_TRAM, kind: 'walk', stop: 0, walk: 60 } }).switchTo, null);
@@ -637,27 +643,27 @@ test('the switch: its bus\'s stop asked for the ride, offered when OASA has the 
 
 test('switched to: the way ahead is the way timed, from the same tram, its bus\'s stop asked, and from it another way ahead can be searched', () => {
     const row = { key: AHEAD.key, best: [AHEAD.way], bundle: false, lines: [], stops: [] };
-    const way = liveWay(city, stavrou, menelaou45, row, 0, NOON, onwardBus(0), { step: ON_TRAM });
+    const way = liveWay(city, stavrou, kallithea, row, 0, TEN, onwardBus(0), { step: ON_TRAM });
     assert.equal(way.option.rides[0].boards, TRAM.boards);
     assert.equal(way.option.rides[0].alight.id, city.stops[AHEAD.way.legs[0].alight].id);
     assert.deepEqual(way.option.rides[1].live, { at: ONWARD.boards, next: null }, 'its bus as OASA has it');
     assert.deepEqual(way.asks[0], { stop: ONWARD_STOP, at: ONWARD.boards });
     assert.equal(way.switchTo, null);
-    assert.notEqual(searchAhead(city, stavrou, menelaou45, row, 0, NOON, {}, { step: ON_TRAM })?.key, AHEAD.key, 'not the way it is');
+    assert.notEqual(searchAhead(city, stavrou, kallithea, row, 0, TEN, {}, { step: ON_TRAM })?.key, AHEAD.key, 'not the way it is');
 });
 
 // The other ways shown to a followed rider (Road · 10, decision 63)
 test('on the tram, every way the search ahead finds, one of each kind, the soonest there first, the switch\'s first; none off a ride', () => {
-    const found = aheadWays(city, stavrou, menelaou45, directions, DEPARTURE, NOON, {}, { step: ON_TRAM });
+    const found = aheadWays(city, stavrou, kallithea, directions, DEPARTURE, TEN, {}, { step: ON_TRAM });
     assert.equal(found[0].key, AHEAD.key);
     assert.equal(new Set(found.map(each => each.key)).size, found.length, 'one of each kind');
     assert.ok(found.every(each => each.leg === 0 && each.key !== directions.key), 'off the tram, never the way itself');
     assert.deepEqual(found.map(each => each.way.at), found.map(each => each.way.at).toSorted((a, b) => a - b));
-    assert.deepEqual(aheadWays(city, stavrou, menelaou45, directions, DEPARTURE, NOON, {}, { step: { ...ON_TRAM, kind: 'wait', stop: 0 } }), []);
+    assert.deepEqual(aheadWays(city, stavrou, kallithea, directions, DEPARTURE, TEN, {}, { step: { ...ON_TRAM, kind: 'wait', stop: 0 } }), []);
 });
 
 test('a way found ahead, shown: from where it leaves the tram, its bus\'s stop the one asked, timed by OASA and from where the rider is', () => {
-    const before = onwardWay(city, stavrou, menelaou45, AHEAD, NOON, {}, { step: ON_TRAM });
+    const before = onwardWay(city, stavrou, kallithea, AHEAD, TEN, {}, { step: ON_TRAM });
     assert.equal(before.key, AHEAD.key);
     assert.deepEqual(before.option.rides.map(ride => ride.line), AHEAD.way.legs.slice(1).map(leg => leg.line), 'the rides after the tram');
     assert.deepEqual(before.option.firstWalk, before.option.rides[0].walkBefore, 'the walk to its bus');
@@ -665,10 +671,10 @@ test('a way found ahead, shown: from where it leaves the tram, its bus\'s stop t
     assert.deepEqual(before.option.off, { line: leaves.line, mode: leaves.mode, stop: city.stops[leaves.alight], arrives: before.option.off.arrives }, 'where it leaves the tram (decision 83)');
     assert.ok(before.option.off.arrives <= before.option.rides[0].boards, 'before its bus boards');
     assert.deepEqual(before.asks, [{ stop: ONWARD_STOP, at: null }], 'not asked for the ride: the rider isn\'t on it');
-    const timed = onwardWay(city, stavrou, menelaou45, AHEAD, NOON, onwardBus(2 * MIN), { step: ON_TRAM });
+    const timed = onwardWay(city, stavrou, kallithea, AHEAD, TEN, onwardBus(2 * MIN), { step: ON_TRAM });
     assert.deepEqual(timed.option.rides[0].live, { at: ONWARD.boards + 2 * MIN, next: null });
     assert.equal(timed.option.arrives, before.option.arrives + 2 * MIN, 'later by as late as its bus');
-    assert.equal(timed.option.minutes, Math.round((timed.option.arrives - NOON.seconds) / 60));
+    assert.equal(timed.option.minutes, Math.round((timed.option.arrives - TEN.seconds) / 60));
 });
 
 test('walking or waiting: the ways from where the rider is, leaving now, one of each kind, but the way shown; timed as another way', () => {
@@ -919,17 +925,17 @@ for (const lang of ['en', 'el']) {
         assert.ok(opened.includes('aria-expanded="true"') && opened.includes('accordion-collapse collapse show'));
     });
 
-    // From Σταύρου 1 to Μενελάου 45 at noon, a decision (decision 36)
-    const decidedView = view(halfView(city, stavrou, menelaou45, decided));
-    const decidedWays = halfWays(decidedView, NOON.seconds);
-    const target = { ...menelaou45, title: 'Μενελάου 45', exact: null };
-    const drawnDecided = (way, more = {}) => String(r.renderHalf(network, decidedView.kind, decidedWays, target, { now: NOON.seconds, weekday: NOON.weekday, live: way && { way: view(way) }, ...more }));
+    // From Σταύρου 1 to Kallithea station at 10:00, a decision (decision 36)
+    const decidedView = view(halfView(city, stavrou, kallithea, decided));
+    const decidedWays = halfWays(decidedView, TEN.seconds);
+    const target = { ...kallithea, title: 'Καλλιθέα', exact: null };
+    const drawnDecided = (way, more = {}) => String(r.renderHalf(network, decidedView.kind, decidedWays, target, { now: TEN.seconds, weekday: TEN.weekday, live: way && { way: view(way) }, ...more }));
     const stopNamed = stop => lang === 'el' ? stop.names.el : stop.names.en || latinName(stop.names.el);
 
     test(`${lang}: followed on the tram, the other ways are those on from there: the rides after it, their minutes and arrival, their bus's badge, the soonest first, in place of the half hour's; each a button that takes it, by its key, said while its bus is checked`, () => {
         const way = switching(onwardBus(2 * MIN));
-        const onward = aheadWays(city, stavrou, menelaou45, directions, DEPARTURE, NOON, {}, { step: ON_TRAM })
-            .map(each => onwardWay(city, stavrou, menelaou45, each, NOON, onwardBus(2 * MIN), { step: ON_TRAM }))
+        const onward = aheadWays(city, stavrou, kallithea, directions, DEPARTURE, TEN, {}, { step: ON_TRAM })
+            .map(each => onwardWay(city, stavrou, kallithea, each, TEN, onwardBus(2 * MIN), { step: ON_TRAM }))
             .map(({ key, leg, option }) => ({ key, leg, option: view(option) }));
         assert.ok(onward.every(other => other.leg === 0), 'each leaving the tram');
         const html = drawnDecided(way, { onward: [...onward].reverse(), following: { kind: 'ride', ride: 0, stop: 1 } });
@@ -976,7 +982,7 @@ for (const lang of ['en', 'el']) {
     });
 
     test(`${lang}: the quicker way offered under the directions: how much sooner, where to get off the tram for which bus, the walk, the choice`, () => {
-        const way = offered(quickerBus([16 * MIN]));
+        const way = offered(quickerBus([DUE]));
         const html = drawnDecided(way, { offer: true });
         check(html);
         const [directed, offer] = html.split('<div class="trip-card" id="trip-quicker">');
@@ -999,7 +1005,7 @@ for (const lang of ['en', 'el']) {
     });
 
     test(`${lang}: the quicker way taken: its steps in the directions' place, said, with the way back; before its live times, the half hour's own`, () => {
-        const taken = offered(quickerBus([16 * MIN]), { taken: true });
+        const taken = offered(quickerBus([DUE]), { taken: true });
         const html = drawnDecided(taken, { offer: true, taken: decidedView.quicker });
         check(html);
         const [low, high] = decidedView.quicker.range;
@@ -1028,7 +1034,7 @@ for (const lang of ['en', 'el']) {
         assert.ok(byTrain.split('id="trip-quicker"')[1].includes('line-m2'));
         // Switched: the way ahead timed, in the directions' place, said, with the way back
         const row = { key: AHEAD.key, best: [AHEAD.way], bundle: false, lines: [], stops: [] };
-        const onto = liveWay(city, stavrou, menelaou45, row, 0, NOON, onwardBus(0), { step: ON_TRAM });
+        const onto = liveWay(city, stavrou, kallithea, row, 0, TEN, onwardBus(0), { step: ON_TRAM });
         const switched = drawnDecided(onto, { switched: 'quicker', following: { kind: 'ride', ride: 0, stop: 1 } });
         check(switched);
         assert.ok(switched.includes(`<span class="trip-arrives">${escaped(s['trip.quicker-taken'])}</span>`));
