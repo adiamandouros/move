@@ -2237,6 +2237,12 @@ body {
     color: var(--bs-body-color);
 }
 
+/* Another way's "· 10′ slower" after it, while the rider is followed
+   (decision 95): less to the eye than the time */
+.trip-later {
+    color: var(--bs-secondary-color);
+}
+
 /* Another way's step-free mark while the rider is followed (decision 93):
    at the right end of its heading, after when it gets there; the warning's
    colour where a station can't be reached step-free */

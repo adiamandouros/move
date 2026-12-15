@@ -1,6 +1,6 @@
 # 94. The trip page follows the rider onto a tram or a bus only towards its next stop, and off it 500 m from all of it
 
-Decided 2026-12-15 · In force
+Decided 2026-12-15 · Replaced by [95](0095-slower-ways-as-cards.md)
 
 ## Situation
 

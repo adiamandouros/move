@@ -531,29 +531,29 @@ for (const lang of ['en', 'el']) {
         assert.deepEqual(r.waysShown(all, {}), all.map(way => way.o), 'not followed: the half hour\'s');
     });
 
-    test(`${lang}: followed, another way more than 5′ after the rider's starts closed, saying how much slower, opened as they left it (decision 93)`, () => {
+    test(`${lang}: followed, another way more than 5′ after the rider's is its card all the same, saying how much slower after when it gets there (decision 95)`, () => {
         const all = halfWays(depends, at(10).seconds);
         const mine = all[0].o.arrives;
         const later = (key, minutes) => ({ key, leg: -1, option: { ...all[1].o, arrives: Math.floor(mine / 60) * 60 + minutes * 60 }, asks: [] });
         const onward = [later('a', 5), later('c', 60), later('b', 9)];
-        const drawn = more => String(r.renderHalf(network, depends.kind, all, syntagma, { ...at(10), now: at(10).seconds, onward, following: { kind: 'wait', ride: 0, stop: 0 }, ...more }));
-        const view = drawn({});
+        const view = String(r.renderHalf(network, depends.kind, all, syntagma, { ...at(10), now: at(10).seconds, onward, following: { kind: 'wait', ride: 0, stop: 0 } }));
         check(view);
-        // 5′ later: as before; 9′ and 60′ later: closed (61′: not among
-        // them, shownToRider in trip-searcher.test.js)
-        assert.ok(!view.includes('data-slower="a"') && view.includes('data-way="a"'));
-        const closed = key => new RegExp(`<details class="route-details trip-slower" data-slower="${key}">\\s*<summary class="route-slower">`);
-        assert.match(view, closed('b'));
-        assert.match(view, closed('c'));
-        const after = view.slice(view.indexOf('data-slower="b"'));
-        const summary = after.slice(0, after.indexOf('</summary>'));
-        assert.ok(summary.includes(s['trip.show-way']) && summary.includes(s['trip.hide-way']), 'shown or hidden, as it is');
-        assert.ok(summary.includes(`· ${s['trip.slower'].replace('{minutes}', mark(9))}`), 'how much slower');
-        assert.ok(view.indexOf('data-way="a"') < view.indexOf('data-slower="b"') && view.indexOf('data-slower="b"') < view.indexOf('data-slower="c"'), 'the soonest there first');
-        // Opened by the rider: drawn open
-        assert.match(drawn({ slowerOpen: { b: true } }), /data-slower="b" open>/);
-        // Not followed (the half hour's others): never closed
-        assert.doesNotMatch(String(r.renderHalf(network, depends.kind, all, syntagma, { ...at(10), now: at(10).seconds })), /trip-slower/);
+        // Each a card that takes it, the soonest there first; none closed
+        assert.doesNotMatch(view, /<details class="route-details|route-slower/);
+        const places = ['a', 'b', 'c'].map(key => view.indexOf(`data-way="${key}"`));
+        assert.ok(places[0] >= 0 && places[0] < places[1] && places[1] < places[2], 'the soonest there first');
+        const head = key => {
+            const card = view.slice(view.indexOf(`data-way="${key}"`));
+            return card.slice(0, card.indexOf('way-strip'));
+        };
+        // 5′ later: nothing said; 9′ and 60′ later, after when it gets there
+        // (61′: not among them, shownToRider in trip-searcher.test.js)
+        assert.doesNotMatch(head('a'), /trip-later/);
+        const slower = minutes => `<span class="trip-later"> · ${s['trip.slower'].replace('{minutes}', mark(minutes))}</span></span>`;
+        assert.ok(head('b').includes(slower(9)), 'how much slower, in when it gets there');
+        assert.ok(head('c').includes(slower(60)));
+        // Not followed (the half hour's others): nothing said
+        assert.doesNotMatch(String(r.renderHalf(network, depends.kind, all, syntagma, { ...at(10), now: at(10).seconds })), /trip-later/);
     });
 
     test(`${lang}: the answer for leaving now says the half hour is being checked, while it is`, async () => {

@@ -1324,8 +1324,8 @@ test.describe('the trip page', () => {
             expect(await axe(page), 'axe-core violations').toEqual([]);
         });
 
-        // Decision 93
-        test('on foot, another way much slower than the rider\'s starts closed, says how much, opens from the keyboard and stays open', async ({ page }) => {
+        // Decision 95
+        test('on foot, another way much slower than the rider\'s is its card all the same, its heading saying how much slower, reached from the keyboard', async ({ page }) => {
             // The soonest way found from where the rider is, made 9′ later than theirs
             await page.addInitScript(() => {
                 const listen = Worker.prototype.addEventListener;
@@ -1350,24 +1350,12 @@ test.describe('the trip page', () => {
             await run(1);
             await expect.poll(async () => (await onward())?.length ?? -1).toBeGreaterThan(0);
             const [soonest] = await onward();
-            const slower = page.locator('#trip-result details.trip-slower');
-            await expect(slower).toHaveCount(1);
-            await expect(slower).toHaveAttribute('data-slower', soonest.key);
-            await expect(slower).not.toHaveAttribute('open');
-            await expect(slower.locator('summary')).toContainText('Show way');
-            await expect(slower.locator('summary')).toContainText(/9.* slower/);
-            await expect(slower.locator('button.trip-take')).toBeHidden();
-            // From the keyboard
-            await slower.locator('summary').focus();
-            await page.keyboard.press('Enter');
-            await expect(slower).toHaveAttribute('open', '');
-            await expect(slower.locator('button.trip-take')).toBeVisible();
-            // Drawn again, the keyboard gone from the answer: still open
-            await slower.evaluate(element => { element.dataset.before = '1'; });
-            await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur());
-            await run(65);
-            await expect(page.locator('#trip-result details.trip-slower[data-before]')).toHaveCount(0);
-            await expect(slower).toHaveAttribute('open', '');
+            const card = page.locator(`#trip-result button.trip-take[data-way="${soonest.key}"]`);
+            await expect(card).toBeVisible();
+            await expect(card.locator('.trip-arrives .trip-later')).toHaveText(/^\s*·\s*9\D.*slower$/);
+            await expect(page.locator('#trip-result details.route-details')).toHaveCount(0);
+            await card.focus();
+            await expect(card).toBeFocused();
             await page.clock.resume();
             expect(await axe(page), 'axe-core violations').toEqual([]);
         });

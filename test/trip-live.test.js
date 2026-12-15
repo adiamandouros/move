@@ -951,7 +951,7 @@ for (const lang of ['en', 'el']) {
         assert.deepEqual(notices(gone).map(({ tone, text }) => [tone, text]), [['warn', s['trip.take-gone']]]);
         assert.deepEqual(notices(drawnDecided(way, { onward, following: { kind: 'ride', ride: 0, stop: 1 } })), []);
         const plain = sooner.map(other => other.option);
-        const heads = [...others.matchAll(/<span class="trip-arrives">([^<]*)<\/span>/g)].map(m => m[1]);
+        const heads = [...others.matchAll(/<span class="trip-arrives">([^<]*)/g)].map(m => m[1]);
         assert.deepEqual(heads, plain.map(o => s['trip.arrive'].replace('{time}', `${String(Math.floor(o.arrives / 3600)).padStart(2, '0')}:${String(Math.floor(o.arrives / 60) % 60).padStart(2, '0')}`)), 'the soonest there first');
         assert.ok(others.includes('trip-live'), 'its bus as OASA has it');
         assert.ok(html.slice(0, html.indexOf(s['trip.other-ways'])).includes('line-t6'), 'the tram in the way shown');
