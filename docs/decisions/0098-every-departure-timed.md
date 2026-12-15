@@ -61,8 +61,10 @@ Everything [97](0097-a-lost-pick-said-briefly.md) decided stands, and
 - On the 322 answers measured: 18 decisions, not 54. Leaving the last
   chance aside, the way shown first changes in 90 of them, 78 of those to
   the first by the weights; it is the first by the weights in 300 (266
-  before), the others clear answers, whose way is within a tie of the
-  quickest on 80% of the departures or more. "Leave by"
+  before). Of the other 22, 12 are clear answers, whose way is within a
+  tie of the quickest on 80% of the departures or more, and in 10 the
+  first by the weights is never within a tie of the quickest, so isn't
+  shown. "Leave by"
   ([96](0096-the-last-chance.md)) changes in 17 of them: 9 at 21:00, where
   a way was the last chance only because the first way wasn't found for
   leaving now.
