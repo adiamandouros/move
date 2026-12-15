@@ -1592,11 +1592,15 @@ body {
     display: block;
 }
 
+/* At least 24 px to tap (1.5rem): its line of words (1.3125rem) with half
+   the rest above and half below, taken from the notice's padding, so the
+   words sit as far from the edges as a plain notice's */
 .closable-notice > summary {
     display: flex;
     align-items: flex-start;
     gap: var(--wh-space-2);
-    min-height: 1.5rem;
+    padding-block: 0.09375rem;
+    margin-block: -0.09375rem;
     font-weight: 600;
     cursor: pointer;
     list-style: none;

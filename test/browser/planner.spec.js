@@ -87,9 +87,18 @@ test.describe('noon on 2 November, after the OASA timetable ended (31 October)',
         await expect(summary).toHaveText('The OASA timetable ended on 31/10/2026');
         await expect(warning).not.toHaveAttribute('open');
         await expect(warning.locator('.notice-body')).toBeHidden();
-        // One line: no taller than the lines of words beside it
+        // One line: no taller than the lines of words beside it, at least 24 px to tap
         const { height } = await summary.boundingBox();
         expect(height).toBeLessThan(40);
+        expect(height).toBeGreaterThanOrEqual(24);
+        // Its words in the middle of the box, as a plain notice's are
+        const space = await warning.evaluate(box => {
+            const words = document.createRange();
+            words.selectNodeContents(box.querySelector('.closable-summary'));
+            const [outer, inner] = [box.getBoundingClientRect(), words.getBoundingClientRect()];
+            return { above: inner.top - outer.top, below: outer.bottom - inner.bottom };
+        });
+        expect(Math.abs(space.above - space.below)).toBeLessThanOrEqual(1);
         expect(await axe(page)).toEqual([]);
 
         // With the keyboard
