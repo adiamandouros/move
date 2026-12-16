@@ -66,7 +66,7 @@ decisions, or makes one of the same weight, comes with its page.
 | 52 | [The trip page: the trip kept on the device for 3 hours](0052-trip-kept-on-the-device.md) | Replaced by 58 |
 | 53 | [The trip page: a bus ride timed by OASA where it gets off, and its stops on the way](0053-trip-bus-ride-from-oasa.md) | Replaced by 60 |
 | 54 | [The Info page: a map of the suburban railway in the city](0054-suburban-railway-map.md) | Replaced by 100 |
-| 55 | [Station pages for the tram and the suburban railway: one page per network](0055-tram-and-suburban-station-pages.md) | In force |
+| 55 | [Station pages for the tram and the suburban railway: one page per network](0055-tram-and-suburban-station-pages.md) | Replaced by 101 |
 | 56 | [The trip page: the last three places picked, kept on the device](0056-trip-recent-places.md) | In force |
 | 57 | [The trip page: walks through a metro station's exits, OpenStreetMap's where no field trip has been](0057-osm-exits-until-field-trips.md) | Replaced by 68 |
 | 58 | [The trip page: the ride followed kept with the trip](0058-trip-ride-kept.md) | In force |
@@ -112,3 +112,4 @@ decisions, or makes one of the same weight, comes with its page.
 | 98 | [The trip page: each way of the half hour timed on every departure, and a decision on the way only when it stays on the first way](0098-every-departure-timed.md) | In force |
 | 99 | [Bus line pages, timed by OASA's schedules, on each line's own days](0099-each-bus-line-its-own-days.md) | In force |
 | 100 | [The Info page's maps: a station opens its own page](0100-info-maps-open-station-pages.md) | In force |
+| 101 | [Every tram stop step-free from the street](0101-tram-stops-step-free.md) | In force |

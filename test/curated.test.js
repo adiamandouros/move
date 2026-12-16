@@ -228,6 +228,21 @@ test('tram.json: lines with a colour and directions, stops with names and their 
     ].sort());
 });
 
+test('tram.json: every stop step-free from the street (decision 101); the whole network\'s and a stop\'s own are each one of positions.json\'s values', () => {
+    assert.equal(real().tram.stepFree, 'yes');
+    const c = real();
+    c.tram.stepFree = 'stairs';
+    c.tram.stops.edem.stepFree = 'by ramp';
+    c.tram.stops.batis.stepFree = 'no';
+    assert.deepEqual(validateCurated(c).errors.sort(), [
+        'tram.json: edem.stepFree must be one of lift, ramp, level, yes, no',
+        'tram.json: stepFree must be one of lift, ramp, level, yes, no',
+    ]);
+    delete c.tram.stepFree;
+    delete c.tram.stops.edem.stepFree;
+    assert.deepEqual(validateCurated(c).errors, [], 'or left out: not known yet');
+});
+
 test('tram.json: a stop\'s place where the tram stops, where the feed has it wrong, is [latitude, longitude] around Athens; Zappio has one', () => {
     assert.deepEqual(real().tram.stops.zappeio.coords, [37.96934, 23.73636]);
     const c = real();

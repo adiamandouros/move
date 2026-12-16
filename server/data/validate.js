@@ -274,9 +274,11 @@ function checkAirport(airport, stationIds, lines, errors) {
 // tram.json: the tram's lines and stops (build-tram.js), in the style of
 // lines.json and stations.json; `coords` where a stop's tram stops, where the
 // feed has it wrong; `metro` is the metro station a stop changes to, and
-// `walks` the stations and stops a short walk from it, each in one place
+// `walks` the stations and stops a short walk from it, each in one place;
+// `stepFree`, the whole network's and a stop's own, one of positions.json's
 /** @param {import('../../types/data.js').CuratedTram} tram @param {Set<string>} stationIds @param {Map<string, string>} metroCodes @param {string[]} errors */
 function checkTram(tram, stationIds, metroCodes, errors) {
+    if (tram?.stepFree !== undefined && !STEP_FREE.includes(tram.stepFree)) errors.push(`tram.json: stepFree must be one of ${STEP_FREE.join(', ')}`);
     for (const [lineId, line] of Object.entries(tram?.lines ?? {})) {
         if (!line.name || !/^#[0-9a-f]{6}$/i.test(line.color ?? '')) errors.push(`tram.json: ${lineId} needs a name and a #rrggbb color`);
         const gtfsDirs = new Set();
@@ -301,6 +303,7 @@ function checkTram(tram, stationIds, metroCodes, errors) {
             if (user) errors.push(`tram.json: gtfs code ${code} is used by both ${user} and ${id}`);
             seen.set(code, id);
         }
+        if (s.stepFree !== undefined && !STEP_FREE.includes(s.stepFree)) errors.push(`tram.json: ${id}.stepFree must be one of ${STEP_FREE.join(', ')}`);
         if (s.metro !== undefined && !stationIds.has(s.metro)) errors.push(`tram.json: ${id} changes to an unknown metro station "${s.metro}"`);
         else if (s.metro !== undefined && !s.walks?.some(walk => walk.metro === s.metro)) errors.push(`tram.json: ${id} needs a walk to ${s.metro}, the metro station it changes to`);
         for (const walk of s.walks ?? []) {

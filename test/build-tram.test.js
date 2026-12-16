@@ -66,6 +66,23 @@ test('a walk to the metro that needs one of its exits has that exit\'s place in 
     assert.ok(warnings.includes('tram.json: e\'s walk to b uses the exit "Αλλού", which street.json doesn\'t have with a place'));
 });
 
+test('each stop says how it\'s reached from the street as tram.json does: the whole network\'s, a stop\'s own in its place, nothing without either (decision 101)', async () => {
+    const stops = data => data.lines.T1.directions.out.stops;
+    const tram = tramCurated();
+    assert.deepEqual(stops((await built(tram)).data), ['p', 'a', 'n', 'c', 'e'].map(station => ({ station })), 'not known yet');
+    tram.stops.e.stepFree = 'ramp';
+    assert.deepEqual(stops((await built(tram)).data).map(stop => stop.stepFree), [undefined, undefined, undefined, undefined, 'ramp'], 'a stop alone');
+    tram.stepFree = 'yes';
+    tram.stops.c.stepFree = 'no';
+    const { data } = await built(tram);
+    assert.deepEqual(stops(data), [
+        { station: 'p', stepFree: 'yes' }, { station: 'a', stepFree: 'yes' }, { station: 'n', stepFree: 'yes' },
+        { station: 'c', stepFree: 'no' }, { station: 'e', stepFree: 'ramp' },
+    ]);
+    assert.deepEqual(data.lines.T1.directions.back.stops.find(stop => stop.station === 'c'), { station: 'c', stepFree: 'no' }, 'both directions');
+    assert.ok(data.lines.T2.directions.up.stops.every(stop => stop.stepFree), 'every line');
+});
+
 test('each direction has a timetable, on the same days as the metro', async () => {
     const { data } = await built();
     const { timetable } = data.lines.T1.directions.out;

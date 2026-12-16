@@ -48,7 +48,8 @@ export interface TramLine {
     /** #rrggbb ('' for the suburban railway's) */
     color: string;
     /** By direction id, e.g. "voula"; the directions may call at different stops (T7's Piraeus loop) */
-    directions: Record<string, { toward: Names; stops: { station: string }[]; timetable: Timetable }>;
+    /** A stop's `stepFree`: how it's reached from the street (the tram's, decision 101); absent: not known yet */
+    directions: Record<string, { toward: Names; stops: { station: string; stepFree?: StepFree }[]; timetable: Timetable }>;
 }
 
 export interface Station {
@@ -393,9 +394,11 @@ export interface CuratedAirport {
 
 /** data/curated/tram.json: the tram's lines, and its stops with the metro station each changes to and the walks from it */
 export interface CuratedTram {
+    /** How every stop is reached from the street, unless a stop says otherwise (decision 101) */
+    stepFree?: StepFree;
     lines: CuratedLines;
-    /** coords: where the tram stops, measured on the spot, where the feed's place is wrong (Zappio) */
-    stops: Record<string, { name: Names; gtfs: string[]; coords?: [number, number]; metro?: string; walks?: { metro?: string; stop?: string; minutes: number; exit?: string }[] }>;
+    /** coords: where the tram stops, measured on the spot, where the feed's place is wrong (Zappio); stepFree: this stop's, in place of the network's */
+    stops: Record<string, { name: Names; gtfs: string[]; coords?: [number, number]; metro?: string; walks?: { metro?: string; stop?: string; minutes: number; exit?: string }[]; stepFree?: StepFree }>;
 }
 
 /** A suburban railway station (suburban.json, decision 41) */

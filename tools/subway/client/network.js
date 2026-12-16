@@ -90,6 +90,8 @@ export function athensDate(date = new Date()) {
 // metro station's id and name, like Syntagma, gets an id of its own and says
 // "(tram)" in its name. Each stop's `walks` go both ways, and `walkExits`
 // says which of a metro station's exits one goes through, where tram.json says.
+// A stop keeps its `stepFree`, so the step-free notice names one with steps
+// only, as it does a metro platform (decision 101).
 /** @param {Rail} rail @returns {Rail} */
 export function withTram(rail) {
     const { tram } = rail;
@@ -123,7 +125,8 @@ export function withTram(rail) {
             tram: true,
             directions: Object.fromEntries(Object.entries(line.directions).map(([dir, direction]) => [dir, {
                 ...direction,
-                stops: direction.stops.map(({ station }) => ({ station: stationId(station), exits: [] })),
+                // How each stop is reached from the street (decision 101), as a metro platform's
+                stops: direction.stops.map(({ station, stepFree }) => ({ station: stationId(station), exits: [], ...(stepFree && { stepFree }) })),
             }])),
         };
     }

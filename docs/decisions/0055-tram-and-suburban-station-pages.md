@@ -1,6 +1,6 @@
 # 55. Station pages for the tram and the suburban railway: one page per network
 
-Decided 2026-11-15 · In force
+Decided 2026-11-15 · Replaced by [101](0101-tram-stops-step-free.md)
 
 ## Situation
 

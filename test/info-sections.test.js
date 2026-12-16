@@ -40,3 +40,12 @@ for (const path of ['/info', '/el/info']) {
         assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), []);
     });
 }
+
+// Decision 101: every tram stop is at street level, reached without steps
+test('Accessibility says every tram stop is reached without steps, linked to the tram\'s stops, in both languages', () => {
+    const access = path => sections(pages[path]).find(s => s.panel === 'access').body;
+    assert.match(access('/info'), /^<p>Getting around the Athens metro and tram without steps:/);
+    assert.match(access('/info'), /<li><a href="\/tram\/stops">Every tram stop<\/a> is at street level, reached without steps\.<\/li>/);
+    assert.match(access('/el/info'), /^<p>Μετακίνηση χωρίς σκαλοπάτια στο μετρό και στο τραμ της Αθήνας:/);
+    assert.match(access('/el/info'), /<li><a href="\/el\/tram\/stops">Όλες οι στάσεις του τραμ<\/a> είναι στο επίπεδο του δρόμου και φτάνετε σε αυτές χωρίς σκαλοπάτια\.<\/li>/);
+});
