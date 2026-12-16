@@ -32,7 +32,19 @@ jobs:
       - name: Check wayhop.gr
         id: check
         continue-on-error: true
-        run: node scripts/health-check.js https://wayhop.gr > report.md
+        run: node scripts/health-check.js https://wayhop.gr "$RUNNER_TEMP/answers" > report.md
+      # Any answer that should have been JSON and wasn't, whole (scripts/answers.js),
+      # also when the recheck found the site well again
+      - name: Keep the answers that weren't JSON
+        if: always()
+        # The issue comes first: a failed upload doesn't keep it from being opened
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: answers
+          path: ${{ runner.temp }}/answers
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Open, update or close the health issue
         env:
           GH_TOKEN: ${{ github.token }}

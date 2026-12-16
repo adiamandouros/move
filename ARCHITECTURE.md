@@ -851,7 +851,13 @@ health page, and rechecks a problem after 2 minutes. While the site is
 unhealthy, an issue labelled `health` stays open; GitHub emails it. A run
 fails, and comments on the issue, only when the problems change (the
 report's mark: which problems, without their numbers), so a known problem
-doesn't send an email every half hour. `/admin/diagnostics` has the details. How the data stands (the build's age
+doesn't send an email every half hour. `/admin/diagnostics` has the details.
+An answer that should be JSON and isn't (in December 2026 some of GitHub's
+runners got an HTML page with status 200 from every address, requests the
+site's access log doesn't have) is reported as what it was: its status,
+type, size, server and title. Both this and the station edits workflow keep
+it whole with the run, with the runner's address and the address that
+answered (`scripts/answers.js`). How the data stands (the build's age
 and parts, the timetable's end, STASY's copy, the airport check) is judged
 once, in `server/data/status.js`, so the two always agree.
 
