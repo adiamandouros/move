@@ -162,6 +162,36 @@ test('a line\'s other codes count on the direction most of their stops are on; O
     assert.ok(warnings.includes('1 routes of another line code along neither direction of their line, left out: 040 7000'), warnings.join('\n'));
 });
 
+test('another code\'s route that runs on past the line counts on the direction it shares stops with, in order, however few of its own; one sharing a single stop is left out (decision 99)', async () => {
+    const net = await network();
+    /** @param {string} code @param {string} route @param {string[]} stops */
+    const otherCode = (code, route, stops) => {
+        net.lines.push({ code, line: 'Α10', name: { el: 'ΠΕΡΑ ΑΠΟ ΤΗ ΓΡΑΜΜΗ', en: 'PAST THE LINE' } });
+        net.routes[code] = [{ code: route, type: '1', name: { el: 'Α10 [ΕΩΣ ΑΚΑΔΗΜΙΑ]', en: 'A10 [TO AKADIMIA]' } }];
+        net.stops[route] = { at: AT, stops: stops.map((stop, i) => ({ code: stop, el: 'Χ', en: 'X', lat: 37.98 + i / 1000, lng: 23.73 })) };
+    };
+    // On along the line's back (10005, 10006), then four stops of its own,
+    // as the 164's one bus a day runs on to Akadimia: 2 of its 6 stops the line's
+    otherCode('2001', '7001', ['10005', '10006', '20011', '20012', '20013', '20014']);
+    // One stop of the line's, then elsewhere
+    otherCode('2002', '7002', ['10005', '20021', '20022']);
+    const { data, warnings } = buildBusSchedules(net, {
+        fetched: AT, today: null,
+        codes: {
+            1020: { at: AT, days: [WEEKDAY], trips: { 54: [[[400, 410]], [[500, 510]]] } },
+            2001: { at: AT, days: [WEEKDAY], trips: { 54: [[[450, 470]], []] } },
+            2002: { at: AT, days: [WEEKDAY], trips: { 54: [[[460, 470]], []] } },
+        },
+    }, null, '20261203');
+    assert.deepEqual(checkOutput('bus-schedules.json', data), []);
+    const back = /** @type {NonNullable<typeof data.lines[number]>} */ (data.lines.find(l => l.line === 'Α10')).directions[1];
+    const past = back.ways.findIndex(way => way.route === '7001');
+    assert.deepEqual(back.ways[past].stops, ['10005', '10006', '20011', '20012', '20013', '20014'], 'on the line\'s back, all its stops its way\'s');
+    assert.deepEqual(back.trips[0], [[450, 20, past], [500, 10, 0]], 'its bus among the line\'s, at the stops it shares');
+    assert.ok(!back.ways.some(way => way.route === '7002'));
+    assert.ok(warnings.includes('1 routes of another line code along neither direction of their line, left out: Α10 7002'), warnings.join('\n'));
+});
+
 test('a line timed by the feed takes its other codes\' trips from the feed too, each on its own route', async () => {
     const week = { ...WEEK, routes: [...WEEK.routes, {
         line: 'Α10', mode: 'trolley', stops: ['10006', '10007', '10008'], profiles: [[0, 120, 180]],
