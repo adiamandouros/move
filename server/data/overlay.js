@@ -203,7 +203,8 @@ function tidyElevators(elevators) {
 // A station's entry in street.json: its exits, then its lifts, each in the
 // order they were recorded, with names trimmed, places to 5 decimals (about
 // 1 m), an exit's ways in their own order and the lines it serves each
-// once (decision 73). One with neither a name nor
+// once (decision 73), and whether it has no sign or a step or two at the
+// street (decision 102). One with neither a name nor
 // a place, and empty fields, are left out. OpenStreetMap's exits dealt
 // with come last, each once, in order.
 /** @param {unknown} saved */
@@ -218,7 +219,7 @@ export function tidyStreet(saved) {
         if (!el && !en && !coords) return [];
         return [{
             ...((el || en) && { name: { ...(el && { el }), ...(en && { en }) } }), ...(coords && { coords }), ...(way.length && { way }),
-            ...(lines.length && { lines }),
+            ...(lines.length && { lines }), ...(exit?.signed === false && { signed: false }), ...(exit?.fewSteps === true && { fewSteps: true }),
         }];
     });
     const lifts = (Array.isArray(entry?.lifts) ? entry.lifts : []).flatMap(lift => {

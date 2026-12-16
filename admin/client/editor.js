@@ -15,7 +15,7 @@ const RETRY_MS = 30_000;
 
 const $ = id => document.getElementById(id);
 const POSITION_LABELS = { 'back': 'Back', 'center-back': 'Near back', 'center': 'Center', 'center-front': 'Near front', 'front': 'Front' };
-const WAY_LABELS = { 'stairs': 'Stairs', 'escalator-up': 'Escalator up', 'escalator-down': 'Escalator down', 'lift': 'Elevator', 'ramp': 'Ramp' };
+const WAY_LABELS = { 'stairs': 'Stairs', 'escalator-up': 'Escalator up', 'escalator-down': 'Escalator down', 'lift': 'Elevator', 'ramp': 'Ramp', 'level': 'Level, walked straight through' };
 
 let state = null;
 let selection = { line: null, dir: null, station: null };
@@ -214,12 +214,13 @@ function elevatorRow(fields, lift) {
 }
 
 // One exit to the street: its name as the signs inside write it, in English
-// too when they do, where it comes out, how it's reached from inside and,
-// at a station of more than one line, the lines it serves when that's not
-// all of them: a station that's two buildings (decision 73). None ticked,
-// or all, is every line. One of OpenStreetMap's (`osm`, its ids) needs data
-// until it's checked on site, which changing any of it says too; only then
-// is it saved as ours.
+// too when they do, or, for one with no sign, the street or square it opens
+// on; where it comes out, how it's reached from inside, whether it has a
+// step or two at the street (decision 102) and, at a station of more than
+// one line, the lines it serves when that's not all of them: a station
+// that's two buildings (decision 73). None ticked, or all, is every line.
+// One of OpenStreetMap's (`osm`, its ids) needs data until it's checked on
+// site, which changing any of it says too; only then is it saved as ours.
 function exitRow(fields, exit) {
     if (exit.osm) {
         const note = document.createElement('p');
@@ -229,13 +230,18 @@ function exitRow(fields, exit) {
     }
     const el = field(fields, 'Name, as signed', exit.name?.el, { wide: true });
     const en = field(fields, 'In English, if signed', exit.name?.en, { wide: true });
+    const sign = checks(fields, 'Sign', [['none', 'No sign: the name is the street or square it opens on']], exit.signed === false ? ['none'] : []);
     const coords = place(fields, exit.coords);
     const way = checks(fields, 'How it\'s reached', state.exitWays.map(w => [w, WAY_LABELS[w] ?? w]), exit.way);
+    const steps = checks(fields, 'At the street', [['few', 'A step or two (not step-free)']], exit.fewSteps ? ['few'] : []);
     const all = state.stations[selection.station].lines;
     const lines = all.length > 1 ? checks(fields, 'Lines it serves, if not all (two buildings)', all.map(line => [line, line]), exit.lines) : () => [];
     const read = () => {
         const serves = lines();
-        return { name: { el: el.value.trim(), en: en.value.trim() }, coords: coords(), way: way(), ...(serves.length && serves.length < all.length && { lines: serves }) };
+        return {
+            name: { el: el.value.trim(), en: en.value.trim() }, coords: coords(), way: way(), ...(serves.length && serves.length < all.length && { lines: serves }),
+            ...(sign().length && { signed: false }), ...(steps().length && { fewSteps: true }),
+        };
     };
     if (!exit.osm) return read;
     const checked = checks(fields, 'OpenStreetMap\'s exit', [['checked', 'Checked on site']]);

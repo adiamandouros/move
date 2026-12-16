@@ -84,7 +84,7 @@ decisions, or makes one of the same weight, comes with its page.
 | 70 | [The rest of the strict type check, file by file, written `any` counted](0070-strict-types-step-by-step.md) | In force |
 | 71 | [Strikes from apergia.gr, in their words, in the disruption box](0071-strikes-from-apergia.md) | In force |
 | 72 | [The trip page: a way quicker by OASA's live times comes first](0072-trip-first-way-by-live-times.md) | Replaced by 83 |
-| 73 | [The trip page: a station that's two buildings, its exits by line](0073-trip-stations-of-two-buildings.md) | In force |
+| 73 | [The trip page: a station that's two buildings, its exits by line](0073-trip-stations-of-two-buildings.md) | Replaced by 102 |
 | 74 | [A warning that's the same every day is one closed line](0074-a-warning-the-same-every-day-is-one-line.md) | In force |
 | 75 | [The car to ride in is the station sign's off-white](0075-the-car-to-ride-in-is-the-sign-off-white.md) | In force |
 | 76 | [From and To are one block](0076-from-and-to-are-one-block.md) | In force |
@@ -113,3 +113,4 @@ decisions, or makes one of the same weight, comes with its page.
 | 99 | [Bus line pages, timed by OASA's schedules, on each line's own days](0099-each-bus-line-its-own-days.md) | In force |
 | 100 | [The Info page's maps: a station opens its own page](0100-info-maps-open-station-pages.md) | In force |
 | 101 | [Every tram stop step-free from the street](0101-tram-stops-step-free.md) | In force |
+| 102 | [The trip page: exits with no sign said in words, and exits reached level or by a ramp](0102-exits-unsigned-and-level.md) | In force |

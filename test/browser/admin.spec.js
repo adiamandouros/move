@@ -339,6 +339,33 @@ test('the station editor records the lines an exit serves at a station that\'s t
     await expect(page.getByRole('group', { name: 'Lines it serves, if not all (two buildings)' })).toHaveCount(0);
 });
 
+test('the station editor records an exit with no sign by the street it opens on, one reached level or by a ramp, and a step or two at the street (decision 102)', async ({ page }) => {
+    const saved = await fakeSaves(page);
+    await openEditor(page);
+    await page.getByRole('button', { name: 'Add exit' }).click();
+    const exit = page.getByRole('group', { name: 'Exit 1' });
+    await exit.getByLabel('Name, as signed').fill('Ακτή Κονδύλη');
+    await exit.getByRole('checkbox', { name: 'No sign: the name is the street or square it opens on' }).check();
+    await exit.getByLabel('Where it is (latitude, longitude)').fill('37.94803, 23.64239');
+    const how = exit.getByRole('group', { name: 'How it\'s reached' });
+    await how.getByRole('checkbox', { name: 'Level, walked straight through' }).check();
+    await exit.getByRole('group', { name: 'At the street' }).getByRole('checkbox', { name: 'A step or two (not step-free)' }).check();
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => saved.filter(s => s.kind === 'street').length).toBe(1);
+    expect(saved.find(s => s.kind === 'street').entry.exits).toEqual([
+        { name: { el: 'Ακτή Κονδύλη', en: '' }, coords: [37.94803, 23.64239], way: ['level'], signed: false, fewSteps: true },
+    ]);
+
+    // Signed after all, by a ramp, no steps
+    await exit.getByRole('checkbox', { name: 'No sign: the name is the street or square it opens on' }).uncheck();
+    await how.getByRole('checkbox', { name: 'Ramp', exact: true }).check();
+    await exit.getByRole('checkbox', { name: 'A step or two (not step-free)' }).uncheck();
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => saved.filter(s => s.kind === 'street').length).toBe(2);
+    expect(saved.filter(s => s.kind === 'street')[1].entry.exits).toEqual([{ name: { el: 'Ακτή Κονδύλη', en: '' }, coords: [37.94803, 23.64239], way: ['ramp', 'level'] }]);
+});
+
 test('the station editor offers OpenStreetMap\'s exits as needing data: checked on site or changed, they\'re saved as ours; removed, they\'re gone (decision 57)', async ({ page }) => {
     const saved = await fakeSaves(page, () => true, {
         piraeus: [

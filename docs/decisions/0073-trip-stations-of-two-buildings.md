@@ -1,6 +1,6 @@
 # 73. The trip page: a station that's two buildings, its exits by line
 
-Decided 2026-11-25 · In force
+Decided 2026-11-25 · Replaced by [102](0102-exits-unsigned-and-level.md)
 
 ## Situation
 

@@ -1,13 +1,14 @@
 // Piraeus's exits as the field trip of 25 November found them (decision
-// 73): two buildings, the M3's exits (the port's, by escalators only, and
-// Odissou Square's) and the M1's, both unsigned (one toward the port, by a
-// slight ramp, and one by stairs beside Odissou Square), as rail.json
+// 73): two buildings, the M3's exits (the port's, by escalators only, with
+// a step or two at the street, and Odissou Square's) and the M1's, both
+// with no sign, named by where they open (decision 102): Akti Kondyli's,
+// level, and the stairs toward Odissou Square, beside the M3's; as rail.json
 // carries them
 export const PIRAEUS_EXITS = [
-    { name: { el: 'Λιμάνι Πειραιά', en: 'Piraeus Port' }, at: [37.94808, 23.64197], way: ['escalator-up', 'escalator-down'], lines: ['M3'] },
+    { name: { el: 'Λιμάνι Πειραιά', en: 'Piraeus Port' }, at: [37.94808, 23.64197], way: ['escalator-up', 'escalator-down'], lines: ['M3'], fewSteps: /** @type {const} */ (true) },
     { name: { el: 'Πλατεία Οδησσού', en: 'Odissou Square' }, at: [37.9478, 23.64253], lines: ['M3'] },
-    { at: [37.94803, 23.64239], lines: ['M1'] },
-    { at: [37.94787, 23.64267], way: ['stairs'], lines: ['M1'] },
+    { name: { el: 'Ακτή Κονδύλη', en: 'Akti Kondyli' }, at: [37.94803, 23.64239], way: ['level'], lines: ['M1'], signed: /** @type {const} */ (false) },
+    { name: { el: 'Πλατεία Οδησσού', en: 'Odissou Square' }, at: [37.94787, 23.64267], way: ['stairs'], lines: ['M1'], signed: /** @type {const} */ (false) },
 ];
 
 // rail.json with Piraeus as two buildings
