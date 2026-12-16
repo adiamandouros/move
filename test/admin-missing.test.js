@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { browserModule } from './support/browser-modules.js';
 
-const { missing, missingAtStation, unplaced } = await browserModule('admin/client/missing.js');
+const { missing, missingAtStation, unplaced, unplacedNote } = await browserModule('admin/client/missing.js');
 
 test('the station editor marks what a platform still needs: its exits, its elevators, their names', () => {
     assert.deepEqual(missing({ exits: [] }), ['exits', 'elevators']);
@@ -46,4 +46,17 @@ test('STASY\'s lifts at a station not recorded yet, on a platform or the street;
     assert.deepEqual(unplaced(stasy, lifts, platforms), ['Εξωτερικός Ακτή Καλλιμασιώτη', 'Προς Δημοτικό Θέατρο']);
     assert.deepEqual(unplaced(stasy, [...lifts, ...lifts], [...platforms, { exits: [], elevators: [{ at: 'back', name: 'Προς Δημοτικό Θέατρο' }] }]), []);
     assert.ok(missingAtStation({ exits: [], lifts }, stasy, platforms).includes('unplaced elevators'));
+});
+
+test('the station form names STASY\'s lifts not placed yet, and how many it lists where it gives a name to more than one', () => {
+    // Chalandri, 16 Dec: a pair of lifts each side, side by side, from the
+    // street to the platform; one of the Vrilissia side's not recorded
+    const [athens, vrilissia] = ['Εξωτερικός προς Αθήνα και προς Δημ. Θέατρο', 'Εξωτερικός προς Βριλήσια και προς Αεροδρόμιο'];
+    const stasy = [vrilissia, vrilissia, athens, athens];
+    const lifts = [{ name: athens, coords: [38.02187, 23.82112] }, { name: vrilissia, coords: [38.02153, 23.82126] }, { name: athens, coords: [38.02196, 23.82101] }];
+    const platforms = [{ exits: ['center-back'], elevators: [{ at: 'center-front', name: athens }] }, { exits: ['center'], elevators: [{ at: 'center', name: vrilissia }] }];
+    assert.equal(unplacedNote(stasy, lifts, platforms), `STASY's lifts not placed yet: «${vrilissia}» (2 on its list, 1 recorded).`);
+    assert.equal(unplacedNote(stasy, [...lifts, { name: vrilissia, coords: [38.02154, 23.82127] }], platforms), '');
+    // Names it gives one lift, as they are; none recorded anywhere
+    assert.equal(unplacedNote(['Προς Α', 'Προς Β', 'Προς Β'], [], []), 'STASY\'s lifts not placed yet: «Προς Α», «Προς Β» (2 on its list, 0 recorded).');
 });

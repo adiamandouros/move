@@ -447,6 +447,8 @@ test('the station editor: a place that can\'t be read stops the save, one far of
     await openEditor(page);
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Nothing has changed.')).toBeVisible();
+    // Which of STASY's lifts aren't placed, not only that some aren't
+    await expect(page.locator('#street-missing')).toHaveText(/STASY's lifts not placed yet: «Προς Α», «Προς Β»\.$/);
 
     await page.getByRole('button', { name: 'Add street elevator' }).click();
     const lift = page.getByRole('group', { name: 'Street elevator 1' });
@@ -463,6 +465,7 @@ test('the station editor: a place that can\'t be read stops the save, one far of
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.locator('#street-state')).toHaveAttribute('data-state', 'edited');
     expect(saved).toEqual([{ kind: 'street', ref: ['piraeus'], entry: { exits: [], lifts: [{ name: 'Προς Α', coords: [37.9755, 23.7348] }] } }]);
+    await expect(page.locator('#street-missing')).toHaveText(/STASY's lifts not placed yet: «Προς Β»\.$/);
 
     await page.getByRole('button', { name: 'Revert station' }).click();
     await expect(page.locator('#street-state')).toHaveAttribute('data-state', 'committed');

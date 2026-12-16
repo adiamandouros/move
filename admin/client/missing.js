@@ -47,3 +47,17 @@ export function unplaced(stasy, lifts, platforms) {
         return seen.get(name) > recorded(name);
     });
 }
+
+// The station form's note on them, which and how many: the list only offers
+// each name once, so a name STASY gives two lifts looks done once one is
+// recorded (Chalandri, 16 Dec). '' when every lift is placed.
+/** @returns {string} */
+export function unplacedNote(stasy, lifts, platforms) {
+    const left = unplaced(stasy, lifts, platforms);
+    const count = (names, name) => names.filter(n => n === name).length;
+    const each = [...new Set(left)].map(name => {
+        const listed = count(stasy, name);
+        return listed > 1 ? `«${name}» (${listed} on its list, ${listed - count(left, name)} recorded)` : `«${name}»`;
+    });
+    return each.length ? `STASY's lifts not placed yet: ${each.join(', ')}.` : '';
+}
