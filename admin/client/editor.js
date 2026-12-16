@@ -5,7 +5,7 @@ import { distanceMeters } from '/js/core/geo.js';
 import { offeredExits } from '/js/core/osm-exits.js';
 import { namesToward } from './lift-names.js';
 import { checks, field, rowList } from './lists.js';
-import { missing, missingAtStation } from './missing.js';
+import { missing, missingAtStation, unplacedNote } from './missing.js';
 import { here, placeField } from './place.js';
 
 const STATE_URL = '/admin/api/state';
@@ -103,6 +103,9 @@ const offeredAt = station => offeredExits(state.osm?.[station], currentEntry(sta
 // What the station needs, whichever platform it's seen from
 const stationGaps = station => missingAtStation(
     currentEntry(stationRef(station)), state.stasyLifts?.[station] ?? [], platformsOf(station).map(currentEntry), offeredAt(station));
+// Which of STASY's lifts aren't placed yet, for the station's part of the form
+const unplacedAt = station => unplacedNote(
+    state.stasyLifts?.[station] ?? [], currentEntry(stationRef(station)).lifts ?? [], platformsOf(station).map(currentEntry));
 
 // ── Pickers ─────────────────────────────────────────────────────────────────
 
@@ -264,16 +267,16 @@ function renderStatus() {
         'pending-revert': 'Revert saved on this device — waiting to sync.',
     });
     const parts = [
-        [{ ...selection }, 'entry', 'positions.json', $('revert-platform'), missing(currentEntry(selection))],
-        [stationRef(selection.station), 'street', 'street.json', $('revert-station'), stationGaps(selection.station)],
+        [{ ...selection }, 'entry', 'positions.json', $('revert-platform'), missing(currentEntry(selection)), ''],
+        [stationRef(selection.station), 'street', 'street.json', $('revert-station'), stationGaps(selection.station), unplacedAt(selection.station)],
     ];
-    for (const [ref, id, file, revert, gaps] of parts) {
+    for (const [ref, id, file, revert, gaps, note] of parts) {
         const st = entryState(ref);
         $(`${id}-state`).textContent = labels(file)[st];
         $(`${id}-state`).dataset.state = st;
         revert.hidden = st === 'committed';
         $(`${id}-missing`).hidden = !gaps.length;
-        $(`${id}-missing`).textContent = `Missing: ${gaps.join(', ')}.`;
+        $(`${id}-missing`).textContent = [`Missing: ${gaps.join(', ')}.`, note].filter(Boolean).join(' ');
     }
 }
 

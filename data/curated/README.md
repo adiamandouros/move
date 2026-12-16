@@ -85,7 +85,9 @@ phone's location ("Here") or as written, like a map copies them, and says how
 far each is from the station. A station without an entry has nothing
 recorded yet; the editor marks it, an exit missing its Greek name, its place
 or how it's reached, an elevator missing its name or place, STASY's lifts
-recorded nowhere at the station yet, and OpenStreetMap's exits not dealt with.
+recorded nowhere at the station yet (the form names them; a name STASY gives
+two lifts needs two, as at Chalandri, where each side has a pair from the
+street to the platform), and OpenStreetMap's exits not dealt with.
 
 ## osm.json — OpenStreetMap's exits at the metro's stations
 
