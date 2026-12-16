@@ -10,7 +10,7 @@ import { readCsv, readCsvAll } from './csv.js';
 //
 // {
 //   stations: { id: { name: { el, en }, coords: [lat, lng], lines: ['T6', …], metro?: { station, lines }, walks?: [{ metro | stop, minutes, exit? }, …] } },
-//   lines: { T6: { name, color, directions: { pikrodafni: { toward: { el, en }, stops: [{ station }, …], timetable } } } }
+//   lines: { T6: { name, color, directions: { pikrodafni: { toward: { el, en }, stops: [{ station, stepFree? }, …], timetable } } } }
 // }
 //
 // A direction's stops are its most common stop pattern in the feed. Other runs
@@ -25,7 +25,9 @@ import { readCsv, readCsvAll } from './csv.js';
 // stops it's a short walk from, with the minutes: to change there, or instead
 // of riding. A walk to a metro station that uses one of its exits (tram.json's
 // `exit`, by its Greek name in street.json) has that exit's place in the
-// station's `exits` (decision 51).
+// station's `exits` (decision 51). A direction's stop has `stepFree`, how it's
+// reached from the street, as a metro platform has: tram.json's for the
+// whole network unless the stop has its own (decision 101).
 //
 // The timetable is the feed's, on the metro's week and dates (`calendar`, from
 // buildRail). Unlike the metro's it isn't held to STASY's: its first and last
@@ -152,7 +154,7 @@ export async function buildTram({ dir, tram, metroStations, calendar }) {
             }
             directions[dirKey] = {
                 toward: dir.toward,
-                stops: main.ids.map(station => ({ station })),
+                stops: main.ids.map(station => stepFreeStop(tram, station)),
                 timetable: directionTimetable(runs.get(`${lineId}/${dirKey}`) ?? [], main.ids, calendar, `${lineId}/${dirKey}`, warnings),
             };
         }
@@ -201,6 +203,15 @@ function walkExit(id, { exit, ...walk }, metroStations, warnings) {
         return walk;
     }
     return { ...walk, exit: at };
+}
+
+// A stop of a direction, with how it's reached from the street: its own
+// `stepFree` in tram.json, or the whole network's (decision 101); left out
+// when neither says
+/** @param {import('../../types/data.js').CuratedTram} tram @param {string} station */
+function stepFreeStop(tram, station) {
+    const stepFree = tram.stops[station]?.stepFree ?? tram.stepFree;
+    return stepFree ? { station, stepFree } : { station };
 }
 
 // A direction's timetable, on its stops only: a tram's calls anywhere else are

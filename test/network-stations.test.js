@@ -12,6 +12,7 @@ import {
     firstAndLastByDate, suburbanIndexView, suburbanStationPage, suburbanStationView, tramIndexView, tramStopPage, tramStopView,
 } from '../server/pages/network-stations.js';
 import { stationView } from '../server/pages/stations.js';
+import { STASY_LIFTS_PAGE } from '../public/js/core/metro.js';
 import { browserModule, strings } from './support/browser-modules.js';
 import { listen } from './support/listen.js';
 
@@ -45,7 +46,7 @@ test('first and last trains by date: only trains that go on from the stop, none 
     assert.deepEqual(firstAndLastByDate(timetable, 2, ['2026-10-21']), [{ date: '2026-10-21', first: null, last: null }], 'the last stop: no departures');
 });
 
-test('a tram stop\'s page: its own sign, the walk to the metro station of the same name, a card per direction leaving, nothing said of steps', () => {
+test('a tram stop\'s page: its own sign, the walk to the metro station of the same name, a card per direction leaving, step-free from the street', () => {
     const view = tramStopView(rail, 'syntagma', 'en', en, trains);
     assert.equal(view.plannerId, 'syntagma-tram', 'the planner\'s id, as Syntagma the metro station has its own');
     assert.equal(text(view.here), 'Tram stop on');
@@ -59,11 +60,28 @@ test('a tram stop\'s page: its own sign, the walk to the metro station of the sa
     const [card] = cards(view);
     assert.equal(card.previous, null);
     assert.deepEqual(card.next, { href: '/tram/stops/zappeio', name: 'Zappio' });
-    assert.equal(card.stepFree.text, 'Step-free access: not known yet');
+    assert.deepEqual(card.stepFree, { text: 'Step-free from the street', none: false }, 'every tram stop (decision 101)');
     assert.deepEqual(card.times.map(row => row.days), ['Mon-Thu', 'Fri', 'Sat', 'Sun']);
     assert.equal(card.arriving, null, 'no exits recorded for the tram');
-    assert.ok(!view.lifts && !view.liftCaution, 'no lifts, no step-free claim');
+    assert.ok(!view.lifts && !view.liftCaution, 'no lifts: no lift status, no lift caution');
     assert.deepEqual(view.timetable.gtfs, { old: true, date: '31/10/2026' }, 'the metro\'s feed, which ended on 31 Oct');
+});
+
+// Decision 101: every tram stop is at street level, reached without steps;
+// there are no lifts, so no lift caution. The railway's is not known yet.
+test('every tram stop\'s cards say step-free from the street, in both languages; a rail.json from before says not known yet, as the railway\'s', () => {
+    const tram = rail.tram;
+    for (const id of Object.keys(tram.stations)) {
+        const view = tramStopView(rail, id, 'en', en, trains);
+        assert.ok(cards(view).length && cards(view).every(card => card.stepFree.text === 'Step-free from the street'), id);
+        assert.equal(view.liftCaution, undefined, id);
+    }
+    assert.deepEqual(cards(tramStopView(rail, 'fix', 'el', s('el'))).map(card => card.stepFree.text), ['Πρόσβαση από τον δρόμο χωρίς σκαλοπάτια', 'Πρόσβαση από τον δρόμο χωρίς σκαλοπάτια']);
+    // Deployed before the build that adds it: the old file
+    const old = structuredClone(rail);
+    for (const line of Object.values(old.tram.lines)) for (const direction of Object.values(line.directions)) for (const stop of direction.stops) delete stop.stepFree;
+    assert.ok(cards(tramStopView(old, 'fix', 'en', en)).every(card => card.stepFree.text === 'Step-free access: not known yet'));
+    assert.ok(cards(suburbanStationView(rail, trains, 'piraeus', 'en', en, TODAY)).every(card => card.stepFree.text === 'Step-free access: not known yet'));
 });
 
 test('a tram stop named as a metro station elsewhere isn\'t joined to it: Kallithea on T7 is not M1\'s Kallithea', () => {
@@ -236,6 +254,10 @@ test('the pages in both languages, a 404 for a stop that isn\'t one, and the sit
     const { html } = await get('/tram/stops/syntagma');
     assert.match(html, /href="\/subway\?from=syntagma-tram"/, 'planned from the planner\'s id');
     assert.ok(!html.includes('id="lift-status"'), 'no lift status: STASY lists the metro\'s lifts');
+    assert.match(html, /<li class="station-step-free"><svg class="icon me-1"[^>]*><use href="[^"#]*#step-free"><\/use><\/svg>Step-free from the street<\/li>/, 'step-free (decision 101)');
+    // The lift caution links to STASY's lift page, as a metro station's page does
+    assert.ok(!html.includes(STASY_LIFTS_PAGE.en), 'no lifts, no lift caution');
+    assert.ok((await get('/subway/stations/syntagma')).html.includes(STASY_LIFTS_PAGE.en));
     for (const path of ['/tram/stops/kifisia', '/suburban/stations/syntagma', '/tram/stops/constructor', '/el/suburban/stations/__proto__']) {
         assert.equal((await get(path)).status, 404, path);
     }

@@ -176,6 +176,12 @@ by Αμαλίας/Εθνικός Κήπος). The Trip page then says to leave b
 it names none. A name street.json doesn't have with a place is a warning on
 `/admin/diagnostics`, and the walk names no exit.
 
+`stepFree` at the top is how every tram stop is reached from the street, with
+positions.json's values (`yes`: step-free, how isn't recorded): every stop is
+at street level, reached without steps (decision 101). A stop found to be
+otherwise gets its own `stepFree`, which wins. The tram's stop pages say it on
+each direction's card.
+
 ## suburban.json — the suburban railway's lines and stations
 
 The suburban railway's timetable comes from railway.gov.gr, OSE's train site,

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'fs';
 import { departures, findRoutes, planJourney, tripTime, withTram } from '../tools/subway/client/network.js';
+import { browserModule } from './support/browser-modules.js';
 
 // The route finder over the metro and the tram together (tools/subway/client/
 // network.js), on the test data's real network: T7's one-way loop, the walks
@@ -50,6 +51,19 @@ test('a stop with a metro station\'s name has an id of its own and says it\'s th
     assert.deepEqual(network.stations.fix.name, rail.tram.stations.fix.name);
     assert.ok(network.lines.T6.directions.syntagma.stops.some(stop => stop.station === 'syntagma-tram'));
     assert.ok(!network.lines.T6.directions.syntagma.stops.some(stop => stop.station === 'syntagma'));
+});
+
+test('a tram stop keeps how it\'s reached from the street: the step-free notice names none, as every one is step-free, and would name one with steps only (decision 101)', async () => {
+    const { stationPlatforms, stepFreeGaps } = await browserModule('public/js/core/lifts.js', 'en');
+    const tramStops = Object.values(rail.tram.lines).flatMap(line => Object.values(line.directions)).flatMap(direction => direction.stops);
+    assert.ok(tramStops.length > 100 && tramStops.every(stop => stop.stepFree === 'yes'));
+    const lines = Object.entries(network.lines).filter(([, line]) => line.tram);
+    assert.ok(lines.every(([, line]) => Object.values(line.directions).every(direction => direction.stops.every(stop => stop.stepFree === 'yes'))));
+    const every = lines.flatMap(([line, { directions }]) => Object.entries(directions).flatMap(([dir, { stops }]) => stops.map(({ station }) => ({ line, dir, station }))));
+    assert.deepEqual(stepFreeGaps(network, every), []);
+    const old = structuredClone(rail);
+    old.tram.lines.T6.directions.syntagma.stops.find(stop => stop.station === 'zappeio').stepFree = 'no';
+    assert.deepEqual(stepFreeGaps(withTram(old), stationPlatforms(withTram(old), 'zappeio')), [{ station: 'zappeio', toward: 'Syntagma (tram)' }]);
 });
 
 test('walks go both ways, between stations and stops alike', () => {

@@ -1,4 +1,5 @@
 {
+  "stepFree": "yes",
   "lines": {
     "T6": {"name": "T6", "color": "#b6d433", "directions": {"pikrodafni": {"gtfsDirection": "1", "toward": {"el": "Πικροδάφνη", "en": "Pikrodafni"}}, "syntagma": {"gtfsDirection": "0", "toward": {"el": "Σύνταγμα", "en": "Syntagma"}}}},
     "T7": {"name": "T7", "color": "#b6d433", "directions": {"voula": {"gtfsDirection": "1", "toward": {"el": "Ασκληπιείο Βούλας", "en": "Asklipiio Voulas"}}, "piraeus": {"gtfsDirection": "0", "toward": {"el": "Ακτή Ποσειδώνος", "en": "Akti Posidonos"}}}}

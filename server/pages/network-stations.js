@@ -21,8 +21,9 @@ import { busesHere } from './bus-near.js';
 // page per network, Syntagma the tram stop apart from Syntagma the metro
 // station, joined by the walk between them (decision 55). They show what the
 // data has: the stops either side, the walks to other stations, and first
-// and last trains. No exits or lifts are recorded for them, so nothing about
-// step-free access is claimed.
+// and last trains. No exits or lifts are recorded for them. Every tram stop
+// is step-free from the street, as rail.json's tram says (decision 101); the
+// suburban railway's access is not known yet. No lifts, so no lift caution.
 //   /tram/stops, /tram/stops/<id>: rail.json's tram, by its timetable's typical week
 //   /suburban/stations, /suburban/stations/<id>: trains.json, by date, for the days it holds
 
@@ -61,10 +62,12 @@ function dateText(date, today, s) {
 }
 
 // The cards of a station on a network (rail.json's shape): one per direction
-// of each of its lines that leaves from there, with its neighbours (link(id))
-// and the first and last trains from here (times(direction, index), table
-// rows). None for a direction that ends here: with no exits recorded, its
-// card would only say the stop before, which the other direction's names.
+// of each of its lines that leaves from there, with its neighbours (link(id)),
+// how its platform is reached from the street (the stop's stepFree, not known
+// yet without one) and the first and last trains from here
+// (times(direction, index), table rows). None for a direction that ends
+// here: with no exits recorded, its card would only say the stop before,
+// which the other direction's names.
 // network: the tram's (trams: its cards say trams), or the suburban
 // railway's (suburbanNetwork), typed by the tram's lines, which have the
 // least of rail.json's shape.
@@ -90,7 +93,7 @@ function directionCards(network, id, lang, s, link, times) {
                     return {
                         ...directionCard({
                             n: n++, lineId, lineName: line.name, dirId, end: localName(direction.toward, lang),
-                            previous: link(direction.stops[index - 1]?.station), next: link(next), trams: network.trams, s,
+                            previous: link(direction.stops[index - 1]?.station), next: link(next), stepFree: direction.stops[index].stepFree, trams: network.trams, s,
                         }),
                         arriving: null,
                         times: times(direction, index),
