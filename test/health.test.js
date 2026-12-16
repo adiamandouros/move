@@ -312,6 +312,24 @@ test('the check collects every problem, its own and the health page\'s', async (
     assert.match(report('https://wayhop.example', { problems: [], health: null }), /: healthy/);
 });
 
+test('an answer that isn\'t JSON is reported as what it was, not as OASA unreachable, and kept', async () => {
+    // As GitHub's runners got from every address some days in December 2026
+    const page = '<!DOCTYPE html>\n<html><head><title>One moment, please...</title></head></html>\n';
+    const fetch = async () => new Response(page, { status: 200, headers: { 'Content-Type': 'text/html', Server: 'LiteSpeed' } });
+    const result = await runChecks('https://wayhop.example', fetch);
+    const what = `HTTP 200, not JSON: text/html, ${page.length} bytes, server LiteSpeed, titled "One moment, please..."`;
+    assert.deepEqual(result.problems, [`Live arrivals: ${what}`, `Health page: ${what}`]);
+    assert.deepEqual(result.strays?.map(s => [s.url, s.answer.body]), [
+        ['https://wayhop.example/api/arrivals?stops=10361', page],
+        ['https://wayhop.example/api/health', page],
+    ]);
+    // The command says where they're kept, before the mark
+    const text = report('https://wayhop.example', { ...result, kept: ['2 answers weren\'t JSON; each is kept whole in /tmp/x', '', '- wayhop.example resolves to: 1.2.3.4'] }, new Date(NOW));
+    assert.match(text, /\n\n2 answers weren't JSON; each is kept whole in \/tmp\/x\n\n- wayhop\.example resolves to: 1\.2\.3\.4\n\n<!-- problems: [0-9a-f]+ -->$/);
+    // A request that got no answer isn't kept: there's nothing to show
+    assert.deepEqual((await runChecks('https://wayhop.example', async () => { throw new Error('timeout'); })).strays, []);
+});
+
 test('the report ends with a mark of which problems there are, which their numbers don\'t change', () => {
     const failing = n => `OASA: ${n} of ${n * 10} stop answers in the past hour were older ones or none, as OASA didn't answer (details on /admin/usage)`;
     const ended = 'Timetable: the metro timetable ended on 2026-10-31 and no newer one has been published yet';

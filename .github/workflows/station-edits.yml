@@ -65,14 +65,29 @@ jobs:
         env:
           KEY: ${{ secrets.STATION_EXPORT_KEY }}
           EXPORTED: ${{ runner.temp }}/exported
+          ANSWERS: ${{ runner.temp }}/answers
         run: |
           mkdir -p "$EXPORTED"
-          curl -fsS --max-time 60 -H "Authorization: Bearer $KEY" https://wayhop.gr/admin/api/export -o "$EXPORTED/positions.json"
-          # street.json: not there (404) on a server from before it, which has no edits of it
-          code=$(curl -sS --max-time 60 -H "Authorization: Bearer $KEY" -w '%{http_code}' https://wayhop.gr/admin/api/export/street.json -o "$EXPORTED/street.json")
-          if [ "$code" = 404 ]; then cp data/curated/street.json "$EXPORTED/street.json"
-          elif [ "$code" != 200 ]; then echo "street.json: HTTP $code"; exit 1; fi
-          for file in positions street; do node -e "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'))" "$EXPORTED/$file.json"; done
+          failed=
+          for file in positions street; do
+            url="https://wayhop.gr/admin/api/export/$file.json"
+            # With its headers and the address that answered: an answer that
+            # isn't the file is printed and kept for the run (scripts/answers.js)
+            read -r code address < <(curl -sS --max-time 60 -H "Authorization: Bearer $KEY" -D "$EXPORTED/$file.headers" \
+              -w '%{http_code} %{remote_ip}\n' "$url" -o "$EXPORTED/$file.json" || true)
+            # street.json: not there (404) on a server from before it, which has no edits of it
+            if [ "$file" = street ] && [ "$code" = 404 ]; then cp data/curated/street.json "$EXPORTED/street.json"; continue; fi
+            node scripts/answers.js "$url" "$EXPORTED/$file.json" "$EXPORTED/$file.headers" "$ANSWERS" "$address" || failed=1
+          done
+          [ -z "$failed" ]
+      - name: Keep the answers that weren't the files
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: answers
+          path: ${{ runner.temp }}/answers
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Open, update or close the pull request
         env:
           GH_TOKEN: ${{ secrets.STATION_EDITS_TOKEN }}
