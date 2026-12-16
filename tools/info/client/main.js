@@ -3,7 +3,7 @@ import '/js/core/announcements.js';
 import './sections.js';
 import { html, setHtml } from '/js/core/html.js';
 import { t } from '/js/core/i18n.js';
-import { createMetroMap, createSuburbanMap, createTramMap, metroChanges, metroChangesOfRailway, metroStationChanges, stationList, suburbanLink, suburbanNetwork, subwayLink } from './map.js';
+import { createMetroMap, createSuburbanMap, createTramMap, metroChanges, metroChangesOfRailway, metroLink, metroStationChanges, stationList, suburbanLink, suburbanNetwork, tramLink } from './map.js';
 import * as metroLayout from './map-layout.js';
 import * as suburbanLayout from './suburban-layout.js';
 import * as tramLayout from './tram-layout.js';
@@ -32,9 +32,9 @@ import * as tramLayout from './tram-layout.js';
 // throws), nor the railway's without trains.json (needed)
 /** @type {MapPart[]} */
 const MAPS = [
-    { part: 'metro', map: 'metro-map', list: 'station-list', trains: 'if-any', draw: (el, rail, trains) => createMetroMap(el, rail, trains, metroLayout), stations: (rail, trains) => stationList(rail, { link: subwayLink, changes: metroStationChanges(rail, trains) }) },
-    { part: 'tram', map: 'tram-map', list: 'tram-stop-list', draw: (el, rail) => createTramMap(el, rail, tramLayout), stations: rail => stationList(/** @type {import('../../../types/data.js').Tram} */ (rail.tram), { changes: metroChanges(rail) }) },
-    { part: 'suburban', map: 'suburban-map', list: 'suburban-station-list', trains: 'needed', draw: (el, rail, trains) => createSuburbanMap(el, rail, /** @type {Trains} */ (trains), suburbanLayout), stations: (rail, trains) => stationList(suburbanNetwork(/** @type {Trains} */ (trains)), { link: suburbanLink(rail), changes: metroChangesOfRailway(rail, /** @type {Trains} */ (trains)), shown: id => !!suburbanLayout.STATIONS[id] }) },
+    { part: 'metro', map: 'metro-map', list: 'station-list', trains: 'if-any', draw: (el, rail, trains) => createMetroMap(el, rail, trains, metroLayout), stations: (rail, trains) => stationList(rail, { link: metroLink, changes: metroStationChanges(rail, trains) }) },
+    { part: 'tram', map: 'tram-map', list: 'tram-stop-list', draw: (el, rail) => createTramMap(el, rail, tramLayout), stations: rail => stationList(/** @type {import('../../../types/data.js').Tram} */ (rail.tram), { link: tramLink, changes: metroChanges(rail) }) },
+    { part: 'suburban', map: 'suburban-map', list: 'suburban-station-list', trains: 'needed', draw: (el, rail, trains) => createSuburbanMap(el, rail, /** @type {Trains} */ (trains), suburbanLayout), stations: (rail, trains) => stationList(suburbanNetwork(/** @type {Trains} */ (trains)), { link: suburbanLink, changes: metroChangesOfRailway(rail, /** @type {Trains} */ (trains)), shown: id => !!suburbanLayout.STATIONS[id] }) },
 ];
 
 const files = new Map();

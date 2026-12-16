@@ -58,7 +58,7 @@ test.describe('on one phone (the same everywhere)', () => {
         await openSection(page, '#toggle-map');
         await openSection(page, '#toggle-metro');
         await page.locator('#toggle-station-list').click();
-        await expect(page.locator('#station-list a').first()).toHaveAttribute('href', /^\/el\/subway\?to=/);
+        await expect(page.locator('#station-list a').first()).toHaveAttribute('href', /^\/el\/subway\/stations\//);
         await expect(page.locator('.map-btn').first()).toHaveAttribute('aria-label', 'Μεγέθυνση');
     });
 });

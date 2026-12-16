@@ -1,15 +1,15 @@
 import { format, html, icon, localName, setHtml } from '/js/core/html.js';
 import { language, localHref, t } from '/js/core/i18n.js';
 import { linePill, pillList } from '/js/core/lines.js';
-import { suburbanId } from '/tools/subway/network.js';
+import { STATION_PAGES } from '/js/core/metro.js';
 
 // The schematic maps of the metro, the tram and the suburban railway: drawn
 // as SVG from a layout (map-layout.js, tram-layout.js, suburban-layout.js:
 // positions) and a network (names, colours and stop order: rail.json's metro
 // part, its `tram`, or trains.json's lines, suburbanNetwork). Pinch, drag,
 // double-click, Ctrl+wheel (trackpad pinch), the +/− buttons and the
-// keyboard all zoom. A metro or railway station opens the subway page with
-// it as the destination; tram stops open nothing yet. The railway's map has
+// keyboard all zoom. A station opens its own page (decision 100), a tram
+// stop and a railway station too. The railway's map has
 // only the city's stations and the Airport (decision 54): where a line goes
 // on, an arrow says where to.
 //
@@ -522,11 +522,14 @@ function createRailMap(container, network, layout, { label, describedBy, colors 
     draw();
 }
 
-// The metro's stations open the directions to them
-export const subwayLink = (/** @type {string | null | undefined} */ id) => id ? localHref(`/subway?to=${encodeURIComponent(id)}`) : null;
-// And the railway's, by the id the subway page gives them
-/** @param {import('../../../types/data.js').Rail} rail */
-export const suburbanLink = rail => (/** @type {string} */ id) => id ? subwayLink(suburbanId(rail, id)) : null;
+// A station opens its own page (decision 100), each network's by its own
+// ids: the metro's and the tram's as in rail.json, the railway's as in
+// trains.json, the ids its map and list draw it by
+/** @param {keyof typeof STATION_PAGES} network */
+const pageLink = network => (/** @type {string | null | undefined} */ id) => id ? localHref(`${STATION_PAGES[network]}/${encodeURIComponent(id)}`) : null;
+export const metroLink = pageLink('metro');
+export const tramLink = pageLink('tram');
+export const suburbanLink = pageLink('suburban');
 
 // The suburban railway as drawMap and stationList take a network, from
 // trains.json: each line's ways of running that no other of its ways holds
@@ -611,27 +614,27 @@ export const allColors = (rail, trains) => ({ ...rail.lines, ...rail.tram?.lines
 
 /** @param {HTMLElement} container @param {Rail} rail @param {Trains | null} trains @param {Layout} layout */
 export function createMetroMap(container, rail, trains, layout) {
-    createRailMap(container, rail, layout, { label: t('info.map-label'), describedBy: 'map-help subway-map-help', colors: allColors(rail, trains), link: subwayLink, changes: metroStationChanges(rail, trains) });
+    createRailMap(container, rail, layout, { label: t('info.map-label'), describedBy: 'map-help subway-map-help', colors: allColors(rail, trains), link: metroLink, changes: metroStationChanges(rail, trains) });
 }
 
 /** @param {HTMLElement} container @param {Rail} rail @param {Layout} layout */
 export function createTramMap(container, rail, layout) {
     if (!rail.tram) throw new Error('No tram in rail.json');
-    createRailMap(container, rail.tram, layout, { label: t('info.tram-map-label'), describedBy: 'map-help tram-map-help', colors: allColors(rail), changes: metroChanges(rail) });
+    createRailMap(container, rail.tram, layout, { label: t('info.tram-map-label'), describedBy: 'map-help tram-map-help', colors: allColors(rail), link: tramLink, changes: metroChanges(rail) });
 }
 
 /** @param {HTMLElement} container @param {Rail} rail @param {Trains} trains @param {Layout} layout */
 export function createSuburbanMap(container, rail, trains, layout) {
     createRailMap(container, suburbanNetwork(trains), layout, {
         label: t('info.suburban-map-label'), describedBy: 'map-help suburban-map-help', colors: allColors(rail, trains),
-        link: suburbanLink(rail), changes: metroChangesOfRailway(rail, trains), walks: suburbanWalks(trains),
+        link: suburbanLink, changes: metroChangesOfRailway(rail, trains), walks: suburbanWalks(trains),
     });
 }
 
 // The stations of each line in order, with the changes to other lines (of
 // its own network, and `changes` to the other one): the
-// accessible counterpart of a map. Metro stations are links to the
-// directions to them. Where a line's other direction goes another way (T7's
+// accessible counterpart of a map. Its stations are links to their pages,
+// as on the map. Where a line's other direction goes another way (T7's
 // Piraeus loop), a sentence says which way. `shown`: the stations on its map
 // (the railway's in the city), the others said in a sentence after them.
 /** @param {Network} network @param {{ link?: (id: string) => string | null, changes?: (id: string) => string[], shown?: (id: string) => boolean }} [options] */

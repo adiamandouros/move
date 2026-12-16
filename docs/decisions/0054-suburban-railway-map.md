@@ -1,6 +1,6 @@
 # 54. The Info page: a map of the suburban railway in the city
 
-Decided 2026-11-15 · In force
+Decided 2026-11-15 · Replaced by [100](0100-info-maps-open-station-pages.md)
 
 ## Situation
 

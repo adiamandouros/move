@@ -58,7 +58,8 @@ for (const lang of ['', '/el']) {
         await expect(tram.locator('.map-svg')).toHaveAttribute('aria-label', lang ? 'Χάρτης τραμ' : 'Tram map');
         await press('#toggle-tram-stop-list', ' ');
         await expect(page.locator('#tram-stop-list h5')).toHaveCount(2);
-        await expect(page.locator('#tram-stop-list a')).toHaveCount(0);
+        // Every stop listed a link to its page (decision 100), but for the loop's other way, said in a sentence
+        await expect(page.locator('#tram-stop-list a')).toHaveCount(56);
         await expect(page.locator('#tram-stop-list .station-way')).toContainText(lang ? 'Προς Ακτή Ποσειδώνος' : 'Toward Akti Posidonos');
 
         // The railway: the city's stations and the Airport, where lines go on, and its stations as links
@@ -112,13 +113,33 @@ test('the tram map zooms with the keyboard and its buttons', async ({ page }) =>
     await expect(page.locator('#metro-map .map-svg')).toHaveCount(0);
 });
 
-test('a station on the suburban railway map opens the subway page with it as the destination, the railway switched on', async ({ page }) => {
+// A station on any of the maps opens its own page (decision 100)
+for (const { part, station, path, name } of [
+    { part: 'metro', station: '[data-station="dafni"] circle', path: '/subway/stations/dafni', name: 'Dafni' },
+    { part: 'tram', station: '[data-station="kolymvitirio"] circle', path: '/tram/stops/kolymvitirio', name: 'Kolymvitirio' },
+]) {
+    test(`a stop on the ${part} map opens its page`, async ({ page }) => {
+        await page.goto('/info');
+        await openSection(page, '#toggle-map');
+        await page.locator(`#toggle-${part}`).click();
+        const stop = page.locator(`#${part}-map ${station}`);
+        await expect(stop).toBeAttached();
+        await stop.click();
+        await expect(page).toHaveURL(url => url.pathname === path);
+        await expect(page.locator('h1.station-name')).toContainText(name);
+    });
+}
+
+test('a station on the suburban railway map opens its page, and from there the subway page with it as the destination, the railway switched on', async ({ page }) => {
     await page.goto('/info');
     await openSection(page, '#toggle-map');
     await page.locator('#toggle-suburban').click();
     const piraeus = page.locator('#suburban-map [data-station="piraeus"] .map-capsule');
     await expect(piraeus).toBeAttached();
     await piraeus.click();
+    await expect(page).toHaveURL(url => url.pathname === '/suburban/stations/piraeus');
+    await expect(page.locator('h1.station-name')).toContainText('Piraeus');
+    await page.getByRole('link', { name: 'Plan a trip to here' }).click();
     // Piraeus is where it goes; From is the nearest station once the location
     // answers (from=syntagma joins the address then, sooner or later than this looks)
     await expect(page).toHaveURL(url => url.pathname === '/subway' && url.searchParams.get('to') === 'piraeus-suburban');
@@ -146,8 +167,8 @@ test.describe('with a keyboard', () => {
         await athens.focus();
         await expect(athens).toBeFocused();
         await page.keyboard.press('Enter');
-        await expect(page).toHaveURL(/\/subway\?to=athens$/);
-        await expect(page.locator('#stop-search-to')).toHaveValue('Athens');
+        await expect(page).toHaveURL(/\/suburban\/stations\/athens$/);
+        await expect(page.locator('h1.station-name')).toContainText('Athens');
     });
 });
 
