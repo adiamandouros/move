@@ -203,13 +203,16 @@
   },
   "doukissis-plakentias": {
     "exits": [
-      { "name": { "el": "Οδ. Δ. Πλακεντίας προς Αθήνα", "en": "D. Plakentias Ave. To Athens" }, "coords": [38.02467, 23.83275], "way": ["stairs", "escalator-up", "escalator-down"] },
-      { "name": { "el": "Οδ. Δ. Πλακεντίας προς Βριλήσσια", "en": "D. Plakentias Ave. To Vrilissia" }, "coords": [38.02444, 23.83377], "way": ["stairs", "escalator-up"] },
-      { "name": { "el": "Οδός Γαρυττού", "en": "Garyttou Str." }, "coords": [38.02366, 23.83314] }
+      { "name": { "el": "Οδ. Δ. Πλακεντίας προς Αθήνα", "en": "D. Plakentias Ave. To Athens" }, "coords": [38.02469, 23.83269], "way": ["stairs", "escalator-up", "escalator-down"] },
+      { "name": { "el": "Οδ. Δ. Πλακεντίας προς Βριλήσσια", "en": "D. Plakentias Ave. To Vrilissia" }, "coords": [38.02442, 23.8338], "way": ["stairs", "escalator-up"] },
+      { "name": { "el": "Οδός Γαρυττού", "en": "Garyttou Str." }, "coords": [38.02319, 23.83295] },
+      { "name": { "el": "Έξοδος", "en": "Exit" }, "coords": [38.02388, 23.83374], "way": ["stairs", "escalator-up", "escalator-down"] }
     ],
     "lifts": [
-      { "name": "Εξωτερικός Βριλήσσια", "coords": [38.0243, 23.83378] }
+      { "name": "Εξωτερικός Βριλήσσια", "coords": [38.02437, 23.83349] },
+      { "name": "Εξωτερικός Parking", "coords": [38.02379, 23.83399] },
+      { "name": "Εξωτερικός Αθήνα", "coords": [38.02439, 23.83299] }
     ],
-    "osm": ["n842673759", "n6185702163", "n6185702173"]
+    "osm": ["n842673759", "n888194355", "n6185702163", "n6185702173"]
   }
 }
