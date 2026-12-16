@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'fs';
 import { browserModule } from './support/browser-modules.js';
 import { bareLineProblems } from './support/markup.js';
+import { suburbanNetwork as suburbanPages } from '../server/pages/network-stations.js';
 import * as metroLayout from '../tools/info/client/map-layout.js';
 import * as tramLayout from '../tools/info/client/tram-layout.js';
 import * as suburbanLayout from '../tools/info/client/suburban-layout.js';
 
 // What the Info page's maps draw (tools/info/client/map.js), from the browser
-// tests' copies of rail.json and trains.json (real data): the metro's links,
-// the tram's loop arrows, metro stubs and line badges, the railway's lines
+// tests' copies of rail.json and trains.json (real data): stations that
+// open their pages, the tram's loop arrows, metro stubs and line badges, the railway's lines
 // side by side and where they go on, and the lists of stops beside them
 
 const rail = JSON.parse(readFileSync(new URL('./browser/data/rail.json', import.meta.url), 'utf8'));
@@ -18,9 +19,9 @@ const count = (html, pattern) => (`${html}`.match(pattern) ?? []).length;
 
 const colors = { ...rail.lines, ...rail.tram.lines };
 
-test('the metro map: stations that open the directions to them, stubs to the tram, no arrows', async () => {
-    const { drawMap, subwayLink, tramChanges } = await browserModule('tools/info/client/map.js', 'el');
-    const svg = `${drawMap(rail, metroLayout, { id: 'metro-map', colors, link: subwayLink, changes: tramChanges(rail) })}`;
+test('the metro map: stations that open their pages, stubs to the tram, no arrows', async () => {
+    const { drawMap, metroLink, tramChanges } = await browserModule('tools/info/client/map.js', 'el');
+    const svg = `${drawMap(rail, metroLayout, { id: 'metro-map', colors, link: metroLink, changes: tramChanges(rail) })}`;
     assert.equal(count(svg, /class="map-station[^"]*map-link"/g), Object.keys(rail.stations).length);
     assert.equal(count(svg, /class="map-arrow"/g), 0);
     // Syntagma, Syggrou Fix and Neos Kosmos to T6; Faliro, Piraeus and Dimotiko Theatro to T7
@@ -31,7 +32,8 @@ test('the metro map: stations that open the directions to them, stubs to the tra
     // Stations that change to the tram are drawn as interchanges too
     assert.match(svg, /class="map-station map-interchange map-link" data-station="neos-kosmos"/);
     assert.match(svg, /class="map-station map-link" data-station="dafni"/);
-    assert.equal(subwayLink('omonia'), '/el/subway?to=omonia');
+    // Its page, in the page's language (decision 100)
+    assert.equal(metroLink('omonia'), '/el/subway/stations/omonia');
     assert.match(svg, /<title>Σύνταγμα<\/title>/);
     // The ends of the lines are bold, as interchanges are: what directions are called by
     assert.deepEqual(terminalsOf(svg), ['airport', 'anthoupoli', 'dimotiko-theatro', 'doukissis-plakentias', 'elliniko', 'kifisia', 'piraeus']);
@@ -39,10 +41,9 @@ test('the metro map: stations that open the directions to them, stubs to the tra
 
 const terminalsOf = svg => [...`${svg}`.matchAll(/class="map-station[^"]* map-terminal[^"]*" data-station="([^"]+)"/g)].map(m => m[1]).sort();
 
-test('the tram map: one-way arrows round the loop, stubs in the metro\'s colours, badges, nothing to open', async () => {
-    const { drawMap } = await browserModule('tools/info/client/map.js', 'en');
-    const { metroChanges } = await browserModule('tools/info/client/map.js', 'en');
-    const svg = `${drawMap(rail.tram, tramLayout, { id: 'tram-map', colors, link: () => null, changes: metroChanges(rail) })}`;
+test('the tram map: one-way arrows round the loop, stubs in the metro\'s colours, badges, stops that open their pages', async () => {
+    const { drawMap, metroChanges, tramLink } = await browserModule('tools/info/client/map.js', 'en');
+    const svg = `${drawMap(rail.tram, tramLayout, { id: 'tram-map', colors, link: tramLink, changes: metroChanges(rail) })}`;
     // 7 hops out along the loop's upper side, 7 back along the lower
     assert.equal(count(svg, /class="map-arrow"/g), 14);
     // Syntagma M2 + M3, Fix, Neos Kosmos, Neo Faliro, Akti Posidonos M1 + M3, Dimarchio
@@ -56,7 +57,9 @@ test('the tram map: one-way arrows round the loop, stubs in the metro\'s colours
     assert.equal(count(svg, /class="map-badge line-m3"/g), 3);
     assert.match(svg, /<g class="map-badge line-m2"><rect [^>]*fill="#d43333"\/><text [^>]*>M2<\/text><\/g>/);
     assert.deepEqual(terminalsOf(svg), ['akti-poseidonos', 'asklipieio-voulas', 'pikrodafni', 'syntagma']);
-    assert.equal(count(svg, /map-link/g), 0);
+    // Every stop opens its page (decision 100)
+    assert.equal(count(svg, /class="map-station[^"]*map-link"/g), Object.keys(rail.tram.stations).length);
+    assert.equal(tramLink('edem'), '/tram/stops/edem');
     // Stops that change to another line are drawn as interchanges: the metro changes, Edem and Pikrodafni
     assert.equal(count(svg, /class="map-station map-interchange[ "]/g), 8);
     // The loop's other side is a path of its own
@@ -83,16 +86,16 @@ test('two stubs at a stop end in their badges in the same order, without crossin
     }
 });
 
-test('lists of stops: metro stations are links; tram stops aren\'t, with their changes and the loop\'s other way', async () => {
-    const { stationList, subwayLink, tramChanges, metroChanges } = await browserModule('tools/info/client/map.js', 'en');
-    const metro = `${stationList(rail, { link: subwayLink, changes: tramChanges(rail) })}`;
-    assert.match(metro, /<li><a href="\/subway\?to=syntagma">Syntagma<\/a> <span class="station-change">· change to <span class="line-pill pill-s line-m3">M3<\/span><span class="sr-only">,<\/span> <span class="line-pill pill-s line-t6">T6<\/span><\/span><\/li>/);
-    assert.match(metro, /<li><a href="\/subway\?to=faliro">Faliro<\/a> <span class="station-change">· change to <span class="line-pill pill-s line-t7">T7<\/span><\/span><\/li>/);
+test('lists of stops: each a link to its page, with its changes, and the loop\'s other way', async () => {
+    const { stationList, metroLink, tramLink, tramChanges, metroChanges } = await browserModule('tools/info/client/map.js', 'en');
+    const metro = `${stationList(rail, { link: metroLink, changes: tramChanges(rail) })}`;
+    assert.match(metro, /<li><a href="\/subway\/stations\/syntagma">Syntagma<\/a> <span class="station-change">· change to <span class="line-pill pill-s line-m3">M3<\/span><span class="sr-only">,<\/span> <span class="line-pill pill-s line-t6">T6<\/span><\/span><\/li>/);
+    assert.match(metro, /<li><a href="\/subway\/stations\/faliro">Faliro<\/a> <span class="station-change">· change to <span class="line-pill pill-s line-t7">T7<\/span><\/span><\/li>/);
 
-    const tram = `${stationList(rail.tram, { changes: metroChanges(rail) })}`;
-    assert.equal(count(tram, /<a /g), 0);
-    assert.match(tram, /<li>Syntagma <span class="station-change">· change to <span class="line-pill pill-s line-m2">M2<\/span><span class="sr-only">,<\/span> <span class="line-pill pill-s line-m3">M3<\/span><\/span><\/li>/);
-    assert.match(tram, /<li>Edem <span class="station-change">· change to <span class="line-pill pill-s line-t7">T7<\/span><\/span><\/li>/);
+    const tram = `${stationList(rail.tram, { link: tramLink, changes: metroChanges(rail) })}`;
+    assert.equal(count(tram, /<a /g), count(tram, /<li>/g));
+    assert.match(tram, /<li><a href="\/tram\/stops\/syntagma">Syntagma<\/a> <span class="station-change">· change to <span class="line-pill pill-s line-m2">M2<\/span><span class="sr-only">,<\/span> <span class="line-pill pill-s line-m3">M3<\/span><\/span><\/li>/);
+    assert.match(tram, /<li><a href="\/tram\/stops\/edem">Edem<\/a> <span class="station-change">· change to <span class="line-pill pill-s line-t7">T7<\/span><\/span><\/li>/);
     assert.match(tram, /pill-m line-t7">T7<\/span> Akti Posidonos - Asklipiio Voulas<\/h5>/);
     assert.match(tram, /<p class="station-way">Toward Akti Posidonos, trams go back another way: Neo Faliro - Gipedo Karaiskaki - Mikras Asias - Lambraki - Evangelistria - Platia Deligianni - Dimarchio - Akti Posidonos\.<\/p>/);
     // Only T7 goes another way
@@ -112,13 +115,13 @@ test('the suburban railway map: the city\'s stations and the Airport, side by si
     assert.deepEqual(Object.keys(network.lines.A1.directions), ['piraeus-0', 'airport-1']);
     assert.deepEqual(Object.keys(network.lines.A3.directions), ['chalkida-0', 'athens-1']);
     assert.equal(network.lines.A2.color, '#753bbd');
-    const svg = `${drawMap(network, suburbanLayout, { id: 'suburban-map', colors: allColors(rail, trains), link: suburbanLink(rail), changes: metroChangesOfRailway(rail, trains), walks: suburbanWalks(trains) })}`;
+    const svg = `${drawMap(network, suburbanLayout, { id: 'suburban-map', colors: allColors(rail, trains), link: suburbanLink, changes: metroChangesOfRailway(rail, trains), walks: suburbanWalks(trains) })}`;
 
-    // 25 stations, each opening the subway page with it as the destination, by the id the planner gives it
+    // 25 stations, each opening its page, by trains.json's id (decision 100)
     assert.equal(count(svg, /class="map-station[^"]*map-link"/g), 25);
     assert.doesNotMatch(svg, /data-station="megara"/);
-    assert.equal(suburbanLink(rail)('piraeus'), '/el/subway?to=piraeus-suburban');
-    assert.equal(suburbanLink(rail)('ska'), '/el/subway?to=ska');
+    assert.equal(suburbanLink('piraeus'), '/el/suburban/stations/piraeus');
+    assert.equal(suburbanLink('ska'), '/el/suburban/stations/ska');
 
     // Into Athens from Agioi Anargyroi (44 px a unit): A3 to the east of A1, A4 to the west, 11 px apart
     assert.ok(lineOf(svg, '#ffcd00').some(([x, y]) => x === 0 && y === 0));
@@ -158,19 +161,19 @@ test('the suburban railway map: the city\'s stations and the Airport, side by si
 });
 
 test('a trains.json from before its lines\' colours still draws both maps: the railway\'s lines grey, by their ids', async () => {
-    const { drawMap, suburbanNetwork, subwayLink, metroStationChanges, allColors } = await browserModule('tools/info/client/map.js', 'en');
+    const { drawMap, suburbanNetwork, metroLink, metroStationChanges, allColors } = await browserModule('tools/info/client/map.js', 'en');
     const { lines, ...old } = trains;
     const network = suburbanNetwork(old);
     assert.deepEqual(Object.keys(network.lines), Object.keys(lines).sort());
     assert.deepEqual(network.lines.A1.name, 'A1');
     assert.match(`${drawMap(network, suburbanLayout, { id: 'suburban-map', colors: allColors(rail, old), link: () => null, changes: () => [] })}`, /class="map-line" d="[^"]+" stroke="#6c757d"/);
-    const svg = `${drawMap(rail, metroLayout, { id: 'metro-map', colors: allColors(rail, old), link: subwayLink, changes: metroStationChanges(rail, old) })}`;
+    const svg = `${drawMap(rail, metroLayout, { id: 'metro-map', colors: allColors(rail, old), link: metroLink, changes: metroStationChanges(rail, old) })}`;
     assert.equal(count(svg, /id="metro-map-stub-larissa-station-A\d"/g), 3);
 });
 
 test('the metro map with the railway: its stubs at the walks to it, after the tram\'s; without trains.json, the tram\'s only', async () => {
-    const { drawMap, subwayLink, metroStationChanges, allColors } = await browserModule('tools/info/client/map.js', 'en');
-    const svg = `${drawMap(rail, metroLayout, { id: 'metro-map', colors: allColors(rail, trains), link: subwayLink, changes: metroStationChanges(rail, trains) })}`;
+    const { drawMap, metroLink, metroStationChanges, allColors } = await browserModule('tools/info/client/map.js', 'en');
+    const svg = `${drawMap(rail, metroLayout, { id: 'metro-map', colors: allColors(rail, trains), link: metroLink, changes: metroStationChanges(rail, trains) })}`;
     const stubs = [...svg.matchAll(/id="metro-map-stub-([^"]+)"/g)].map(m => m[1]);
     assert.deepEqual(stubs.filter(id => id.startsWith('piraeus-')), ['piraeus-T7', 'piraeus-A1', 'piraeus-A4']);
     assert.deepEqual(stubs.filter(id => id.startsWith('larissa-station-')), ['larissa-station-A1', 'larissa-station-A3', 'larissa-station-A4']);
@@ -191,19 +194,29 @@ test('the metro map with the railway: its stubs at the walks to it, after the tr
     const larissaY = badgeYs.find(([line]) => line === 'a3')[1];
     assert.deepEqual(badgeYs.filter(([, y]) => y === larissaY).map(([line]) => line), ['a1', 'a3', 'a4']);
 
-    const without = `${drawMap(rail, metroLayout, { id: 'metro-map', colors: allColors(rail, null), link: subwayLink, changes: metroStationChanges(rail, null) })}`;
+    const without = `${drawMap(rail, metroLayout, { id: 'metro-map', colors: allColors(rail, null), link: metroLink, changes: metroStationChanges(rail, null) })}`;
     assert.equal(count(without, /class="map-stub"/g), 6);
 });
 
 test('the railway\'s list: only the stations on its map, as links, with their changes, then where the trains go on', async () => {
     const { stationList, suburbanNetwork, suburbanLink, metroChangesOfRailway } = await browserModule('tools/info/client/map.js', 'en');
-    const list = `${stationList(suburbanNetwork(trains), { link: suburbanLink(rail), changes: metroChangesOfRailway(rail, trains), shown: id => !!suburbanLayout.STATIONS[id] })}`;
+    const list = `${stationList(suburbanNetwork(trains), { link: suburbanLink, changes: metroChangesOfRailway(rail, trains), shown: id => !!suburbanLayout.STATIONS[id] })}`;
     // A1 19, A2 12, A3 3, A4 13
     assert.equal(count(list, /<li>/g), 47);
     assert.equal(count(list, /<a href=/g), 47);
     assert.match(list, /pill-m line-a4">A4<\/span> Kiato - Piraeus<\/h5>/);
-    assert.match(list, /<li><a href="\/subway\?to=athens">Athens<\/a> <span class="station-change">· change to <span class="line-pill pill-s line-a1">A1<\/span><span class="sr-only">,<\/span> <span class="line-pill pill-s line-a3">A3<\/span><span class="sr-only">,<\/span> <span class="line-pill pill-s line-m2">M2<\/span><\/span><\/li>/);
+    assert.match(list, /<li><a href="\/suburban\/stations\/athens">Athens<\/a> <span class="station-change">· change to <span class="line-pill pill-s line-a1">A1<\/span><span class="sr-only">,<\/span> <span class="line-pill pill-s line-a3">A3<\/span><span class="sr-only">,<\/span> <span class="line-pill pill-s line-m2">M2<\/span><\/span><\/li>/);
     assert.doesNotMatch(list, /Megara/);
     assert.deepEqual([...list.matchAll(/<p class="station-way">([^<]+)<\/p>/g)].map(m => m[1]), ['Trains go on to Chalkida, outside the city.', 'Trains go on to Kiato, outside the city.']);
     assert.deepEqual(bareLineProblems(list), []);
+});
+
+// The railway's map draws the stations of every date trains.json holds, its
+// pages those of the first date with trains (server/pages/network-stations.js):
+// a station on the map with no page would open a 404
+test('every station on the railway\'s map has a page (decision 100)', async () => {
+    const { suburbanNetwork } = await browserModule('tools/info/client/map.js', 'en');
+    const pages = Object.keys(suburbanPages(trains)?.stations ?? {});
+    assert.deepEqual(Object.keys(suburbanNetwork(trains).stations).filter(id => !pages.includes(id)), []);
+    assert.ok(pages.length > 40);
 });
