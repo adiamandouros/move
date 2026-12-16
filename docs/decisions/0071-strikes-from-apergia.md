@@ -18,7 +18,8 @@ with a category (`strikeTransportation` for transport), a network
 (`mmm.metro`, `mmm.isap`, `mmm.bus`…), a title, its day and an id. The
 hours a network runs are only in the title and the text, as their
 editors write them, often "pending confirmation". Nothing on the site
-grants or refuses reuse; the rider is contacting them.
+grants or refuses reuse; the rider wrote to them, and on 6 December 2026
+they answered that Wayhop can keep using their strikes.
 
 ## Decision
 
@@ -57,7 +58,7 @@ Agreed with the rider on 24 November 2026.
 
 ## Look again when
 
-- apergia.gr answers the rider, asks us to stop, or publishes an API.
+- apergia.gr asks us to stop, or publishes an API.
 - A strike's notice comes too late at 12 hours, or a strike shows up
   that isn't on Wayhop's networks.
 - Wayhop sends notifications to phones: strikes would be a first case.
