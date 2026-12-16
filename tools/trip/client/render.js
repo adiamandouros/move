@@ -149,14 +149,25 @@ const railOf = line => `strip-${line.toLowerCase()}`;
 const directionsTo = (place, name) => externalLink({ class: 'directions-btn d-flex align-items-center justify-content-center', href: walkingUrl(place.lat, place.lng) },
     html`${icon('walk')}<span class="sr-only">${format(t('trip.walking-directions-to'), { place: name })}</span>`, t('shell.new-tab'));
 
+// How an exit with no sign is left by, said when it's its only way out
+// (decision 102)
+/** @type {Record<string, string>} */
+const LEFT_BY = { 'stairs': 'trip.exit-stairs', 'escalator-up': 'trip.exit-escalator', 'ramp': 'trip.exit-ramp', 'level': 'trip.exit-level' };
+
 // A metro station's exit, by its place in the station's `exits`: its name,
 // in the page's language or the other one, and where it is; none without a
-// name (decision 51)
+// name (decision 51). One with no sign (decision 102): `unsigned`, the way
+// it's left by when it has one alone, and whether a step or two is said
 /** @param {import('../../../types/data.js').Exit[] | undefined} exits @param {number | undefined} i */
 function exitOf(exits, i) {
     const exit = i === undefined ? null : exits?.[i];
     const name = exit?.name?.[language] || exit?.name?.el || exit?.name?.en;
-    return exit && name ? { name, place: { lat: exit.at[0], lng: exit.at[1] } } : null;
+    if (!exit || !name) return null;
+    const out = (exit.way ?? []).filter(way => way in LEFT_BY);
+    return {
+        name, place: { lat: exit.at[0], lng: exit.at[1] },
+        ...(exit.signed === false && { unsigned: { by: out.length === 1 ? out[0] : null, fewSteps: exit.fewSteps === true } }),
+    };
 }
 
 // A walk to `place`, `name`: from the door, or between two stations or stops,
@@ -184,9 +195,13 @@ const METRO = /^M\d+$/;
 /** @param {Rail} rail @param {string | undefined} id @param {string} line */
 const signLines = (rail, id, line) => id && METRO.test(line) ? rail.stations[id]?.lines ?? null : null;
 
-// "Way out: [exit]", the exit as its sign in the station (decision 68)
-/** @param {{ name: string }} out */
-const wayOut = out => formatHtml(t('trip.way-out'), { exit: exitSign(out.name) });
+// "Way out: [exit]", the exit as its sign in the station (decision 68); one
+// with no sign in words, as there's no sign to look for: "Way out: no sign,
+// towards Akti Kondyli, by the ramp, a step or two" (decision 102)
+/** @param {NonNullable<ReturnType<typeof exitOf>>} out */
+const wayOut = ({ name, unsigned }) => unsigned
+    ? [format(t('trip.way-out-unsigned'), { street: name }), unsigned.by && t(LEFT_BY[unsigned.by]), unsigned.fewSteps && t('trip.exit-few-steps')].filter(Boolean).join(', ')
+    : formatHtml(t('trip.way-out'), { exit: exitSign(name) });
 
 // After a metro ride, the exit to leave the station by, a step of its own
 // before the walk from it (decision 51); `mark`: the walk's, the exit
@@ -196,7 +211,8 @@ const exitStep = (out, mark = NONE) => out && step('', html`<div>${wayOut(out)}<
 
 // Between two rides at a station that's two buildings, from line `from` to
 // line `to`, the exit to leave the first by, a step of its own (decision 73);
-// nothing where one building serves both, or the exit has no sign
+// nothing where one building serves both, or the exit has no name; one with
+// no sign said in words (decision 102)
 /** @param {{ exits?: import('../../../types/data.js').Exit[] } | undefined} station @param {string} from @param {string} to @param {Mark} [mark] */
 const changeStep = (station, from, to, mark = NONE) => station && exitStep(exitOf(station.exits, changeExit(station, from, to) ?? undefined), mark);
 

@@ -74,10 +74,14 @@ export interface Exit {
     name?: { el?: string; en?: string };
     /** [latitude, longitude] */
     at: [number, number];
-    /** How it's reached from inside, when that's not every way: 'stairs', 'escalator-up' (toward the street), 'escalator-down' */
+    /** How it's reached from inside, when that's not stairs and escalators both ways: 'stairs', 'escalator-up' (toward the street), 'escalator-down', 'ramp', 'level' (decision 102) */
     way?: string[];
     /** The lines it serves, at a station that's two buildings (decision 73); none: every line there */
     lines?: string[];
+    /** An exit with no sign, its name the street or square it opens on (decision 102) */
+    signed?: false;
+    /** A step or two at the street (decision 102) */
+    fewSteps?: true;
 }
 
 export interface Line {
@@ -259,8 +263,8 @@ export interface Trains {
     lines: Record<string, { name: string, color: string }>;
     /** By id in data/curated/suburban.json: [lat, lng, Greek name, English name] */
     stations: Record<string, [number, number, string, string]>;
-    /** suburban.json's walks, as the trip search names its stops ('train:piraeus', 'rail:piraeus'): [from, to, seconds, note where the way needs one, the metro station's exit it goes through by its Greek name where one is said (decision 73)] */
-    walks: ([string, string, number] | [string, string, number, Names] | [string, string, number, Names | null, string])[];
+    /** suburban.json's walks, as the trip search names its stops ('train:piraeus', 'rail:piraeus'): [from, to, seconds, note where the way needs one, the metro station's exit it goes through by its Greek name where one is said (decision 73), or a list of them, the first serving the ride's line (decision 102)] */
+    walks: ([string, string, number] | [string, string, number, Names] | [string, string, number, Names | null, string | string[]])[];
     /** The stations OASA's ticket doesn't cover: a Hellenic Train ticket */
     outside: string[];
     /** By date (YYYY-MM-DD): yesterday's, today's and the next days' trains, as many as were fetched */
@@ -368,12 +372,14 @@ export interface CuratedPlatform {
 /** data/curated/positions.json: by line, direction and station */
 export type CuratedPositions = Record<string, Record<string, Record<string, CuratedPlatform>>>;
 
-/** A station's exit to the street (street.json): its name as signed, where it is, how it's reached from inside */
+/** A station's exit to the street (street.json): its name as signed (with no sign, the street it opens on), where it is, how it's reached from inside */
 export interface StreetExit {
     name?: { el?: string; en?: string };
     coords?: [number, number];
     way?: string[];
     lines?: string[];
+    signed?: false;
+    fewSteps?: true;
 }
 
 /** data/curated/street.json: each station's exits and lifts on the street, and OpenStreetMap's exits there the field trips have dealt with */
@@ -408,7 +414,8 @@ export interface SuburbanStation {
     lines?: string[];
     coords: [number, number];
     metro?: string;
-    walks?: { metro?: string; station?: string; minutes: number; note?: Names; exit?: string }[];
+    /** `exit`: the metro station's exit it goes through by its Greek name, or a list of them, the first serving the ride's line (decision 102) */
+    walks?: { metro?: string; station?: string; minutes: number; note?: Names; exit?: string | string[] }[];
     oasaTicket?: false;
 }
 

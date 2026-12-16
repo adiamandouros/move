@@ -286,15 +286,21 @@ export const exitLabel = name => {
 // out as up toward the street, in as down from it
 const ONE_WAY = { out: ['escalator-up'], in: ['escalator-down'] };
 
+// The ways an exit with stairs and escalators both ways has: the Trip page
+// is told nothing more by them than by none
+const EVERY_STEPPED_WAY = ['stairs', 'escalator-up', 'escalator-down'];
+
 // A station's exits in street.json as the Trip page walks to them: those
 // with a place, each with its name (either language, while the other isn't
 // known), where it is, and how it's reached from inside when that's
-// recorded and isn't every way (EXIT_WAYS); then OpenStreetMap's exits
-// there that street.json doesn't stand for (offeredExits), the same way.
-// Nothing says which is which: it's the same for a rider. At a station
+// recorded and isn't stairs and escalators both ways; then OpenStreetMap's
+// exits there that street.json doesn't stand for (offeredExits), the same
+// way. Nothing says which is which: it's the same for a rider. At a station
 // that's two buildings, each exit says the lines it serves (decision 73).
+// One with no sign says so, its name the street it opens on, and one with a
+// step or two at the street says that (decision 102).
 /**
- * @param {import('../../public/js/core/osm-exits.js').StreetEntry & { exits?: { way?: string[], lines?: string[] }[] } | undefined} entry
+ * @param {import('../../public/js/core/osm-exits.js').StreetEntry & { exits?: { way?: string[], lines?: string[], signed?: false, fewSteps?: true }[] } | undefined} entry
  * @param {import('../../public/js/core/osm-exits.js').OsmExit[]} [osm]
  * @returns {import('../../types/data.js').Exit[]}
  */
@@ -308,11 +314,14 @@ export function streetExits(entry, osm) {
         const en = exitLabel(exit.name?.en);
         const ways = exit.way;
         const way = ways && EXIT_WAYS.filter(w => ways.includes(w));
+        const everyWay = way?.length === EVERY_STEPPED_WAY.length && EVERY_STEPPED_WAY.every(w => way.includes(w));
         return [{
             ...((el || en) && { name: { ...(el && { el }), ...(en && { en }) } }),
             at,
-            ...(way && way.length < EXIT_WAYS.length && { way }),
+            ...(way?.length && !everyWay && { way }),
             ...('lines' in exit && exit.lines?.length && { lines: exit.lines }),
+            ...('signed' in exit && exit.signed === false && { signed: /** @type {const} */ (false) }),
+            ...('fewSteps' in exit && exit.fewSteps === true && { fewSteps: /** @type {const} */ (true) }),
         }];
     });
 }

@@ -290,11 +290,12 @@ for (const lang of ['en', 'el']) {
         assert.ok(!plain.includes(s['trip.way-out'].split('{exit}')[0]) && !plain.includes('exit-sign'), 'from Tavros, Kallithea or Petralona, none recorded');
     });
 
-    test(`${lang}: a change between Piraeus's two buildings: out of the M3 by Odissou Square, a step of its own between the cards; out of the M1 by an exit with no sign, nothing (decision 73)`, () => {
+    test(`${lang}: a change between Piraeus's two buildings: out of the M3 by Odissou Square, a step of its own between the cards; out of the M1 by its stairs toward Odissou Square, which have no sign, in words (decisions 73, 102)`, () => {
         const planned = withTram(twoBuildings);
         const station = id => ({ lat: planned.stations[id].coords[0], lng: planned.stations[id].coords[1], station: id, title: id, exact: null });
-        const out = `<div>${format(s['trip.way-out'], { exit: '' })}${exitSign(lang === 'el' ? 'Πλατεία Οδησσού' : 'Odissou Square')}</div>`;
-        const between = (view, first, second) => view.indexOf(`line-${first}`) < view.indexOf(out) && view.indexOf(out) < view.lastIndexOf(`line-${second}`);
+        const odissou = lang === 'el' ? 'Πλατεία Οδησσού' : 'Odissou Square';
+        const signed = `<div>${format(s['trip.way-out'], { exit: '' })}${exitSign(odissou)}</div>`;
+        const between = (view, first, second, out = signed) => view.indexOf(`line-${first}`) < view.indexOf(out) && view.indexOf(out) < view.lastIndexOf(`line-${second}`);
         // By metro alone: Maniatika to Faliro, the M3 then the M1, and back
         const trip = doorToDoor(planned, station('maniatika'), station('faliro'), NOW);
         assert.deepEqual(trip.options[0].plan.legs.map(leg => [leg.line, leg.to]), [['M3', 'piraeus'], ['M1', 'faliro']]);
@@ -303,7 +304,10 @@ for (const lang of ['en', 'el']) {
         assert.ok(between(view, 'm3', 'm1'), 'between the M3 and the M1');
         const back = doorToDoor(planned, station('faliro'), station('maniatika'), NOW);
         assert.deepEqual(back.options[0].plan.legs.map(leg => leg.line), ['M1', 'M3']);
-        assert.ok(!String(drawTrip(planned, back, station('maniatika'))).includes(s['trip.way-out'].split('{exit}')[0]), 'the M1\'s exit has no sign');
+        const backView = String(drawTrip(planned, back, station('maniatika')));
+        check(backView);
+        assert.ok(between(backView, 'm1', 'm3', `<div>${format(s['trip.way-out-unsigned'], { street: odissou })}, ${s['trip.exit-stairs']}</div>`), 'the M1\'s stairs, in words');
+        assert.ok(!backView.includes('exit-sign'), 'no sign drawn for an exit with none');
         // The city's search, on a way with a bus: the M3 to Piraeus, the M1 to Faliro, a bus on
         const { planner: small, end } = piraeusPlanner(createPlanner, planned);
         const [way] = busOptions(small, station('maniatika'), end, NOW);
@@ -314,6 +318,34 @@ for (const lang of ['en', 'el']) {
         // One building: no step at a change (Syntagma, M2 to M3)
         const plain = String(drawTrip(network, doorToDoor(network, station('maniatika'), station('faliro'), NOW), station('faliro')));
         assert.ok(!plain.includes(s['trip.way-out'].split('{exit}')[0]), 'Piraeus with no exits recorded: nothing');
+    });
+
+    test(`${lang}: off the M1 at Piraeus by Akti Kondyli, which has no sign: in words, with how it's left by and a step or two where recorded; a signed exit with steps stays its sign (decision 102)`, () => {
+        const planned = withTram(twoBuildings);
+        const port = { lat: 37.9490, lng: 23.6415, title: 'Λιμάνι', exact: null };
+        const faliro = { lat: planned.stations.faliro.coords[0], lng: planned.stations.faliro.coords[1], station: 'faliro', title: 'faliro', exact: null };
+        const kondyli = lang === 'el' ? 'Ακτή Κονδύλη' : 'Akti Kondyli';
+        const trip = doorToDoor(planned, faliro, port, NOW);
+        const [m1] = trip.options.filter(o => o.end.station === 'piraeus' && o.plan.legs.at(-1).line === 'M1');
+        assert.equal(m1?.end.walk.out, 2, 'off the M1 by Akti Kondyli');
+        const view = String(drawTrip(planned, { ...trip, options: [m1] }, port));
+        check(view);
+        const said = format(s['trip.way-out-unsigned'], { street: kondyli });
+        assert.ok(view.includes(`<div>${said}, ${s['trip.exit-level']}</div>`), 'no sign, towards it, no stairs');
+        assert.ok(!view.includes('exit-sign'));
+        assert.ok(view.indexOf('line-m1') < view.indexOf(said) && view.indexOf(said) < view.indexOf(format(s['trip.walk-to'], { place: 'Λιμάνι' })), 'after the ride, before the walk');
+        // With a step or two at the street
+        const stepped = structuredClone(planned);
+        Object.assign(stepped.stations.piraeus.exits[2], { fewSteps: true });
+        assert.ok(String(drawTrip(stepped, { ...trip, options: [m1] }, port)).includes(`<div>${said}, ${s['trip.exit-level']}, ${s['trip.exit-few-steps']}</div>`));
+        // More than one way out: the street alone
+        Object.assign(stepped.stations.piraeus.exits[2], { way: ['level', 'stairs'], fewSteps: undefined });
+        assert.ok(String(drawTrip(stepped, { ...trip, options: [m1] }, port)).includes(`<div>${said}</div>`));
+        // The M3's Piraeus Port, signed, with a step or two: its sign alone
+        const [m3] = doorToDoor(planned, { lat: planned.stations.maniatika.coords[0], lng: planned.stations.maniatika.coords[1], station: 'maniatika', title: 'maniatika', exact: null }, { lat: 37.9483, lng: 23.6410, title: 'Λιμάνι', exact: null }, NOW).options.filter(o => o.end.station === 'piraeus');
+        assert.equal(planned.stations.piraeus.exits[m3.end.walk.out].fewSteps, true);
+        const m3View = String(drawTrip(planned, { options: [m3], walk: { minutes: 99, meters: 9_000 }, walkFirst: false, longWalk: false }, port));
+        assert.ok(m3View.includes(`${exitSign(lang === 'el' ? 'Λιμάνι Πειραιά' : 'Piraeus Port')}</div>`) && !m3View.includes(s['trip.exit-few-steps']));
     });
 
     test(`${lang}: to the tram at Syntagma, out by the exit tram.json says, and the walk to the tram's stop on from there`, () => {

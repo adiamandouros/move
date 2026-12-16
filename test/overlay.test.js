@@ -119,6 +119,14 @@ test('a station\'s street entry: names trimmed, places to about 1 m, ways in the
     // The lines an exit serves, at a station that's two buildings: each once (decision 73)
     assert.deepEqual(tidyStreet({ exits: [{ coords: [37.9478, 23.64253], lines: ['M3', 'M3'] }, { coords: [37.948, 23.6424], lines: [] }] }),
         { exits: [{ coords: [37.9478, 23.64253], lines: ['M3'] }, { coords: [37.948, 23.6424] }] });
+    // No sign, a ramp or level, a step or two at the street: as the editor saves them (decision 102)
+    assert.deepEqual(tidyStreet({ exits: [
+        { name: { el: 'Ακτή Κονδύλη' }, coords: [37.94803, 23.64239], way: ['level', 'ramp'], signed: false, fewSteps: true },
+        { name: { el: 'Λιμάνι' }, signed: true, fewSteps: false },
+    ] }), { exits: [
+        { name: { el: 'Ακτή Κονδύλη' }, coords: [37.94803, 23.64239], way: ['ramp', 'level'], signed: false, fewSteps: true },
+        { name: { el: 'Λιμάνι' } },
+    ] });
     // OpenStreetMap's exits dealt with: each once, in order, after the rest
     assert.deepEqual(tidyStreet({ osm: ['n12', 'n9', 'n12'], lifts: [{ name: 'x' }] }), { lifts: [{ name: 'x' }], osm: ['n9', 'n12'] });
     assert.deepEqual(tidyStreet({ osm: [] }), {});

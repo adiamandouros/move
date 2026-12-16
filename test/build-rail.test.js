@@ -63,6 +63,20 @@ test('a station\'s exits with a place, for the Trip page\'s walks (decision 51):
     assert.deepEqual(streetExits({ exits: [{ coords: [37.1, 23.1], lines: ['M1'] }] }), [{ at: [37.1, 23.1], lines: ['M1'] }], 'the lines it serves, at a station that\'s two buildings (decision 73)');
 });
 
+test('an exit with no sign, one by a ramp or level, and one with a step or two at the street reach the Trip page as recorded (decision 102)', () => {
+    assert.deepEqual(streetExits({ exits: [
+        { name: { el: 'Ακτή Κονδύλη', en: 'Akti Kondyli' }, coords: [37.1, 23.1], way: ['level'], lines: ['M1'], signed: false },
+        { name: { el: 'Λιμάνι' }, coords: [37.2, 23.2], way: ['escalator-down', 'escalator-up'], fewSteps: true },
+        { coords: [37.3, 23.3], way: ['ramp', 'stairs', 'escalator-up', 'escalator-down'] },
+        { coords: [37.4, 23.4], way: ['escalator-up', 'stairs', 'escalator-down'] },
+    ] }), [
+        { name: { el: 'Ακτή Κονδύλη', en: 'Akti Kondyli' }, at: [37.1, 23.1], way: ['level'], lines: ['M1'], signed: false },
+        { name: { el: 'Λιμάνι' }, at: [37.2, 23.2], way: ['escalator-up', 'escalator-down'], fewSteps: true },
+        { at: [37.3, 23.3], way: ['stairs', 'escalator-up', 'escalator-down', 'ramp'] },
+        { at: [37.4, 23.4] },
+    ], 'stairs and escalators both ways say nothing more than none; a ramp beside them does');
+});
+
 test('OpenStreetMap\'s exits no field trip has dealt with join a station\'s, the same to the Trip page; a way one way only as its escalator (decision 57)', async () => {
     const street = { a: { exits: [{ name: { el: 'Πλατεία' }, coords: [37.1, 23.1], way: ['stairs'] }], osm: ['n9'] } };
     const osm = {

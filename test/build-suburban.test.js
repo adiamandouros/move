@@ -51,8 +51,8 @@ test('each date\'s suburban trains by their stops: one route each way, its profi
     const odd = structuredClone(withExits);
     odd.walks = [['train:athens', 'rail:b', 60, null], ['train:athens', 'rail:b', 60, null, 7]];
     assert.deepEqual(checkOutput('trains.json', odd), [
-        'trains.json: walk ["train:athens","rail:b",60,null] must be [a station, a station or the metro\'s, seconds, a note in both languages or none, the metro\'s exit by its Greek name or none]',
-        'trains.json: walk ["train:athens","rail:b",60,null,7] must be [a station, a station or the metro\'s, seconds, a note in both languages or none, the metro\'s exit by its Greek name or none]',
+        'trains.json: walk ["train:athens","rail:b",60,null] must be [a station, a station or the metro\'s, seconds, a note in both languages or none, the metro\'s exit by its Greek name or a list of them, or none]',
+        'trains.json: walk ["train:athens","rail:b",60,null,7] must be [a station, a station or the metro\'s, seconds, a note in both languages or none, the metro\'s exit by its Greek name or a list of them, or none]',
     ], 'no note only before an exit; an exit by its name');
     assert.deepEqual(data.outside, ['airport']);
     // The freight train is left out; the two to the airport run the same way
@@ -136,9 +136,9 @@ test('trains.json\'s checks catch a broken file', () => {
     assert.deepEqual(checkOutput('trains.json', broken), [
         'trains.json: line A2 must have its name and a #rrggbb colour',
         'trains.json: station athens must be [lat, lng, Greek name, English name]',
-        'trains.json: walk ["train:nowhere","rail:b",60] must be [a station, a station or the metro\'s, seconds, a note in both languages or none, the metro\'s exit by its Greek name or none]',
-        'trains.json: walk ["train:athens","rail:b",-60] must be [a station, a station or the metro\'s, seconds, a note in both languages or none, the metro\'s exit by its Greek name or none]',
-        'trains.json: walk ["train:athens","train:ska2",60,{"el":"Μόνο ελληνικά"}] must be [a station, a station or the metro\'s, seconds, a note in both languages or none, the metro\'s exit by its Greek name or none]',
+        'trains.json: walk ["train:nowhere","rail:b",60] must be [a station, a station or the metro\'s, seconds, a note in both languages or none, the metro\'s exit by its Greek name or a list of them, or none]',
+        'trains.json: walk ["train:athens","rail:b",-60] must be [a station, a station or the metro\'s, seconds, a note in both languages or none, the metro\'s exit by its Greek name or a list of them, or none]',
+        'trains.json: walk ["train:athens","train:ska2",60,{"el":"Μόνο ελληνικά"}] must be [a station, a station or the metro\'s, seconds, a note in both languages or none, the metro\'s exit by its Greek name or a list of them, or none]',
         'trains.json: outside must list stations',
         'trains.json: 2026-11-08 line A1: needs its line and two of the stations or more',
         'trains.json: 2026-11-08 line A1: each profile needs the seconds from its first stop to each, going forward',

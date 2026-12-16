@@ -678,7 +678,11 @@ rules, with a picture of a way shown in full.
   "Way out:" and then the exit sign, with nothing on the left, and the walk
   after it starts there. The exit's name is as its sign says it, in the
   page's language or the other one when only one is recorded. A station
-  without exits recorded, or an exit without a name, says nothing. Before
+  without exits recorded, or an exit without a name, says nothing. An exit
+  with no sign is never drawn as one (decision 102): it's words, "Way out:
+  no sign, towards Akti Kondyli", its name the street it opens on, then how
+  it's left by when it has one way out ("by the stairs", "by the escalator",
+  "by the ramp", "no stairs") and "a step or two" where recorded. Before
   "Then any of these buses", each stop can be nearest a different exit, so
   each says its own, "Way out: [exit]" above its row, and its walk is from
   there.

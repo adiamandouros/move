@@ -200,7 +200,7 @@ test('a station\'s exits and elevators on the street: saved to street.json\'s ov
     const state = await (await api('/state', cookie)).json();
     assert.deepEqual(state.street, { committed: {}, overlay: {} });
     // What the editor offers and checks, as the server does
-    assert.deepEqual(state.exitWays, ['stairs', 'escalator-up', 'escalator-down']);
+    assert.deepEqual(state.exitWays, ['stairs', 'escalator-up', 'escalator-down', 'ramp', 'level']);
     assert.deepEqual(state.crossingWays, ['stairs', 'escalator-up', 'escalator-down', 'lift', 'ramp']);
     assert.deepEqual(Object.keys(state.bounds), ['lat', 'lng']);
 

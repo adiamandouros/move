@@ -20,14 +20,15 @@ const ELEVATOR_KEYS = new Set(['at', 'name']);
 const POSITION_KEYS = new Set(['exits', 'elevators', 'escalators', 'stairs', 'centralPlatform', 'stepFree', 'transfers', 'transferEscalators', 'transferStairs', 'crossing', 'note']);
 
 // How a street exit is reached from inside: up the stairs, an escalator up
-// (toward the street), an escalator down
-export const EXIT_WAYS = ['stairs', 'escalator-up', 'escalator-down'];
+// (toward the street), an escalator down, a ramp, or level, walked straight
+// through (decision 102)
+export const EXIT_WAYS = ['stairs', 'escalator-up', 'escalator-down', 'ramp', 'level'];
 
 // A platform's way to the other side of the tracks (an M1 surface station's):
 // over a footbridge or through an underpass, reached from the platform up
 // or down the stairs, an escalator, an elevator or a ramp
 export const CROSSING_VIA = ['bridge', 'underpass'];
-export const CROSSING_WAYS = [...EXIT_WAYS, 'lift', 'ramp'];
+export const CROSSING_WAYS = ['stairs', 'escalator-up', 'escalator-down', 'lift', 'ramp'];
 const CROSSING_KEYS = ['at', 'via', 'way'];
 
 // Where a place on the street can be, [lat, lng]: around the metro, wide.
@@ -200,7 +201,7 @@ function checkStreet(street, stationIds, linesAt, errors) {
         for (const key of /** @type {const} */ (['exits', 'lifts'])) if (entry[key] !== undefined && !Array.isArray(entry[key])) errors.push(`${where}.${key} must be a list`);
         for (const [i, exit] of (Array.isArray(entry.exits) ? entry.exits : []).entries()) {
             const at = `${where}.exits[${i}]`;
-            if (!checkFields(at, exit, ['name', 'coords', 'way', 'lines'])) continue;
+            if (!checkFields(at, exit, ['name', 'coords', 'way', 'lines', 'signed', 'fewSteps'])) continue;
             const serving = [...linesAt.get(stationId) ?? []];
             if (exit.lines !== undefined && (!Array.isArray(exit.lines) || !exit.lines.length || exit.lines.some(line => !serving.includes(line)))) {
                 errors.push(`${at}.lines must list lines that call there (${serving.join(', ')})`);
@@ -210,6 +211,9 @@ function checkStreet(street, stationIds, linesAt, errors) {
             if (exit.name === undefined && exit.coords === undefined) errors.push(`${at} needs its name or where it is`);
             checkCoords(at, exit.coords);
             if (exit.way !== undefined && (!Array.isArray(exit.way) || exit.way.some(w => !EXIT_WAYS.includes(w)))) errors.push(`${at}.way must be a list of ${EXIT_WAYS.join(', ')}`);
+            // An exit with no sign: its name is the street or square it opens on; a step or two at the street (decision 102)
+            if (exit.signed !== undefined && exit.signed !== false) errors.push(`${at}.signed is false for an exit with no sign, and left out for one with a sign`);
+            if (exit.fewSteps !== undefined && exit.fewSteps !== true) errors.push(`${at}.fewSteps is true for a step or two at the street, and left out otherwise`);
         }
         for (const [i, lift] of (Array.isArray(entry.lifts) ? entry.lifts : []).entries()) {
             const at = `${where}.lifts[${i}]`;
@@ -376,9 +380,14 @@ function checkSuburban(suburban, stationIds, street, errors, warnings) {
             // 0: to the metro station it shares the platforms with, a change as within one station
             else if (walk.minutes === 0 && (walk.metro === undefined || walk.metro !== s.metro)) errors.push(`suburban.json: ${id}'s walk to ${to} can be 0 minutes only to the metro station it shares, on the same platforms`);
             if (walk.note !== undefined && !isNote(walk.note)) errors.push(`suburban.json: ${id}'s walk to ${to} needs its note in both languages`);
-            if (walk.exit !== undefined && (!walk.metro || typeof walk.exit !== 'string' || !walk.exit.trim())) errors.push(`suburban.json: ${id}'s walk to ${to}: "exit" is the Greek name of the metro station's exit it uses, as in street.json`);
-            else if (walk.exit !== undefined && walk.metro && street && !street[walk.metro]?.exits?.some(exit => exit.name?.el === walk.exit && exit.coords)) {
-                warnings.push(`suburban.json: ${id}'s walk to ${to} uses the exit "${walk.exit}", which street.json doesn't have with a place`);
+            // One exit's Greek name, or a list: the first that serves the ride's line (decision 102)
+            const exits = typeof walk.exit === 'string' ? [walk.exit] : walk.exit;
+            if (walk.exit !== undefined && (!walk.metro || !Array.isArray(exits) || !exits.length || exits.some(name => typeof name !== 'string' || !name.trim()))) {
+                errors.push(`suburban.json: ${id}'s walk to ${to}: "exit" is the Greek name of the metro station's exit it uses, as in street.json, or a list of them, the first serving the ride's line`);
+            } else if (exits && walk.metro && street) {
+                for (const name of exits) {
+                    if (!street[walk.metro]?.exits?.some(exit => exit.name?.el === name && exit.coords)) warnings.push(`suburban.json: ${id}'s walk to ${to} uses the exit "${name}", which street.json doesn't have with a place`);
+                }
             }
         }
         if (s.oasaTicket !== undefined && s.oasaTicket !== false) errors.push(`suburban.json: ${id}.oasaTicket is false outside OASA's ticket, and left out inside it`);

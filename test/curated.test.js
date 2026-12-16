@@ -96,7 +96,7 @@ test('street.json: each station\'s exits and elevators on the street, by name an
         'street.json: omonia.exits[1].name must be { "el": …, "en": … }, either one while the other isn\'t known',
         'street.json: omonia.exits[1].coords must be [latitude, longitude] around Athens, like [37.97552, 23.73481]',
         'street.json: omonia.exits[2]: unknown field "gate"',
-        'street.json: omonia.exits[2].way must be a list of stairs, escalator-up, escalator-down',
+        'street.json: omonia.exits[2].way must be a list of stairs, escalator-up, escalator-down, ramp, level',
         'street.json: omonia.lifts[0] needs its name or where it is',
         'street.json: omonia.lifts[1].coords must be [latitude, longitude] around Athens, like [37.97552, 23.73481]',
         'street.json: monastiraki.exits must be a list',
@@ -111,6 +111,40 @@ test('street.json: at a station that\'s two buildings, an exit says the lines it
     assert.deepEqual(validateCurated(c).errors, [0, 1, 2].map(i => `street.json: piraeus.exits[${i}].lines must list lines that call there (M1, M3)`));
 });
 
+test('street.json: an exit reached by a ramp or level, one with no sign (its name the street it opens on), one with a step or two at the street (decision 102)', () => {
+    const c = real();
+    c.street = { piraeus: { exits: [
+        { name: { el: 'Ακτή Κονδύλη' }, coords: [37.94803, 23.64239], way: ['level'], signed: false },
+        { name: { el: 'Λιμάνι Πειραιά' }, coords: [37.94808, 23.64197], way: ['ramp', 'escalator-up'], fewSteps: true },
+    ] } };
+    assert.deepEqual(validateCurated(c).errors, []);
+    c.street = { piraeus: { exits: [{ coords: [37.94803, 23.64239], signed: true, fewSteps: false }, { coords: [37.94808, 23.64197], way: ['lift'], signed: 'no' }] } };
+    assert.deepEqual(validateCurated(c).errors, [
+        'street.json: piraeus.exits[0].signed is false for an exit with no sign, and left out for one with a sign',
+        'street.json: piraeus.exits[0].fewSteps is true for a step or two at the street, and left out otherwise',
+        'street.json: piraeus.exits[1].way must be a list of stairs, escalator-up, escalator-down, ramp, level',
+        'street.json: piraeus.exits[1].signed is false for an exit with no sign, and left out for one with a sign',
+    ]);
+});
+
+test('suburban.json: a walk to the metro can say a list of exits, the first serving the ride\'s line, each of which street.json should have with a place (decision 102)', () => {
+    const c = real();
+    c.street = { piraeus: { exits: [{ name: { el: 'Πλατεία Οδησσού' }, coords: [37.9478, 23.64253], lines: ['M3'] }, { name: { el: 'Ακτή Κονδύλη' }, coords: [37.94803, 23.64239], lines: ['M1'] }] } };
+    c.suburban.stations.piraeus.walks = [{ metro: 'piraeus', minutes: 4, exit: ['Ακτή Κονδύλη', 'Πλατεία Οδησσού'] }];
+    const { errors, warnings } = validateCurated(c);
+    assert.deepEqual([errors, warnings.filter(w => w.startsWith('suburban.json'))], [[], []]);
+    c.suburban.stations.piraeus.walks = [{ metro: 'piraeus', minutes: 4, exit: ['Ακτή Κονδύλη', 'Λιμάνι'] }];
+    assert.deepEqual(validateCurated(c).warnings.filter(w => w.startsWith('suburban.json')), [
+        'suburban.json: piraeus\'s walk to piraeus uses the exit "Λιμάνι", which street.json doesn\'t have with a place',
+    ]);
+    for (const exit of [[], ['Ακτή Κονδύλη', ' '], ['Ακτή Κονδύλη', 3]]) {
+        c.suburban.stations.piraeus.walks = [{ metro: 'piraeus', minutes: 4, exit }];
+        assert.deepEqual(validateCurated(c).errors.filter(e => e.includes('"exit"')), [
+            'suburban.json: piraeus\'s walk to piraeus: "exit" is the Greek name of the metro station\'s exit it uses, as in street.json, or a list of them, the first serving the ride\'s line',
+        ], JSON.stringify(exit));
+    }
+});
+
 test('suburban.json: a walk to the metro says the exit it goes through by its Greek name, which street.json should have with a place', () => {
     const c = real();
     c.street = { piraeus: { exits: [{ name: { el: 'Πλατεία Οδησσού' }, coords: [37.9478, 23.64253] }, { name: { el: 'Λιμάνι Πειραιά' } }] } };
@@ -123,8 +157,8 @@ test('suburban.json: a walk to the metro says the exit it goes through by its Gr
     c.suburban.stations.ska.walks = [{ station: 'ska-a3', minutes: 6, exit: 'Γέφυρα' }];
     c.suburban.stations.piraeus.walks = [{ metro: 'piraeus', minutes: 4, exit: ' ' }];
     assert.deepEqual(validateCurated(c).errors.filter(e => e.includes('"exit"')).sort(), [
-        'suburban.json: piraeus\'s walk to piraeus: "exit" is the Greek name of the metro station\'s exit it uses, as in street.json',
-        'suburban.json: ska\'s walk to ska-a3: "exit" is the Greek name of the metro station\'s exit it uses, as in street.json',
+        'suburban.json: piraeus\'s walk to piraeus: "exit" is the Greek name of the metro station\'s exit it uses, as in street.json, or a list of them, the first serving the ride\'s line',
+        'suburban.json: ska\'s walk to ska-a3: "exit" is the Greek name of the metro station\'s exit it uses, as in street.json, or a list of them, the first serving the ride\'s line',
     ]);
 });
 

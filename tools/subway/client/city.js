@@ -22,8 +22,9 @@ const CELL_LAT = 0.005;
 const CELL_LNG = 0.006;
 const CELL_METERS = 450;
 // Which of a station's exits a walk goes through: in by the stairs or an
-// escalator down, out by the stairs or an escalator up (decision 51)
-const THROUGH = { in: ['stairs', 'escalator-down'], out: ['stairs', 'escalator-up'] };
+// escalator down, out by the stairs or an escalator up (decision 51); by a
+// ramp or level, either way (decision 102)
+const THROUGH = { in: ['stairs', 'escalator-down', 'ramp', 'level'], out: ['stairs', 'escalator-up', 'ramp', 'level'] };
 // Meters on the flat, as the address search measures them (server/places/search.js)
 const M_LAT = 111_320;
 const M_LNG = 111_320 * Math.cos(37.97 * Math.PI / 180);
@@ -250,28 +251,32 @@ export function joinNetwork(rail, buses, weekday, trains = null) {
             numbers: trips.map(([, , train]) => train ?? null), toward: stops[along[along.length - 1]].names,
         });
     }
-    // A walk to a metro station that says its exit (suburban.json's, by its
-    // Greek name): that exit's place in the station's exits, if it has it
-    /** @param {number} stop @param {string | undefined} name */
-    const exitNamed = (stop, name) => {
-        const i = name === undefined ? -1 : (stops[stop].exits ?? []).findIndex(exit => exit.name?.el === name);
-        return i < 0 ? null : i;
+    // A walk to a metro station that says its exits (suburban.json's, by
+    // their Greek names, decision 102): their places in the station's exits
+    // that it has, in its order; a name two exits share (one per building,
+    // decision 73) stands for both
+    /** @param {number} stop @param {string | string[] | undefined} said */
+    const exitsNamed = (stop, said) => {
+        const exits = stops[stop].exits ?? [];
+        const named = (typeof said === 'string' ? [said] : said ?? []).flatMap(name => exits.flatMap((exit, i) => exit.name?.el === name ? [i] : []));
+        return named.length ? named : null;
     };
     const knownWalks = (trains?.walks ?? []).filter(([from, to]) => index.has(from) && index.has(to))
-        .map(([from, to, seconds, note, name]) => {
-            const exit = exitNamed(at(to), name);
-            return /** @type {KnownWalk} */ (exit === null ? [at(from), at(to), seconds, ...note ? [note] : []] : [at(from), at(to), seconds, note ?? null, exit]);
+        .map(([from, to, seconds, note, said]) => {
+            const exits = exitsNamed(at(to), said);
+            return /** @type {KnownWalk} */ (exits === null ? [at(from), at(to), seconds, ...note ? [note] : []] : [at(from), at(to), seconds, note ?? null, exits]);
         });
     // The tram's walks to the metro and between its stops, as the Subway planner has them (tram.json, decision 25), each pair once
     for (const [a, to] of Object.entries(net.walks ?? {})) {
         for (const [b, minutes] of Object.entries(to)) {
-            if (a < b) knownWalks.push([at(`rail:${a}`), at(`rail:${b}`), minutes * 60, null, net.walkExits?.[a]?.[b] ?? null]);
+            const exit = net.walkExits?.[a]?.[b];
+            if (a < b) knownWalks.push([at(`rail:${a}`), at(`rail:${b}`), minutes * 60, null, exit === undefined ? null : [exit]]);
         }
     }
     return { stops, routes, index, knownWalks };
 }
 
-/** @typedef {[number, number, number] | [number, number, number, Names | null] | [number, number, number, Names | null, number | null]} KnownWalk two stops, the seconds between them, a note where the way needs one, and the metro station's exit it goes through, where one is said (tram.json's or suburban.json's, decisions 51 and 73) */
+/** @typedef {[number, number, number] | [number, number, number, Names | null] | [number, number, number, Names | null, number[] | null]} KnownWalk two stops, the seconds between them, a note where the way needs one, and the metro station's exits it goes through, where they're said, the first serving the ride's line (tram.json's or suburban.json's, decisions 51, 73 and 102) */
 
 /**
  * The search over these stops and routes (a leg's `route` is one of them),
@@ -350,11 +355,11 @@ export function createPlanner({ stops, routes, knownWalks = [] }) {
     const walkNote = (from, to) => notes.get(pair(from, to)) ?? null;
     // A known walk names its exit only where tram.json or suburban.json says
     // which (none: none named). With the lines of the rides before and
-    // after it, through exits that serve them: the one said, or else the
-    // nearest that does (decision 73)
-    /** @param {number} stop @param {number | null} said @param {number} other @param {Way} way @param {string | null} line */
-    const onLine = (stop, said, other, way, line) => said === null || serves(/** @type {Exit[]} */ (stops[stop].exits)[said], line)
-        ? said : streetEnd(stops[stop], stops[other], way, line).exit;
+    // after it, through exits that serve them: the first said that does
+    // (decision 102), or else the nearest that does (decision 73)
+    /** @param {number} stop @param {number[] | null} said @param {number} other @param {Way} way @param {string | null} line */
+    const onLine = (stop, said, other, way, line) => said === null ? null
+        : said.find(i => serves(/** @type {Exit[]} */ (stops[stop].exits)[i], line)) ?? streetEnd(stops[stop], stops[other], way, line).exit;
     /**
      * @param {number} from @param {number} to @param {{ from?: string | null, to?: string | null }} [lines]
      * @returns {{ out: number | null, in: number | null }}

@@ -231,7 +231,7 @@ test('the stops near a place are timed through the exits the way the rider walks
 
 test('a known walk keeps its minutes, and names the exit it goes through only where it\'s said', () => {
     const tram = { id: 'rail:t', name: 'Τ', station: 't', lat: 37.97, lng: 23.7005 };
-    const planner = createPlanner({ stops: [metro, tram, stopNorth], routes: [], knownWalks: [[0, 1, 240, null, 1], [1, 2, 300]] });
+    const planner = createPlanner({ stops: [metro, tram, stopNorth], routes: [], knownWalks: [[0, 1, 240, null, [1]], [1, 2, 300]] });
     assert.equal(planner.walks[0][planner.walks[0].indexOf(1) + 1], 240);
     assert.deepEqual(planner.walkExits(0, 1), { out: 1, in: null });
     assert.deepEqual(planner.walkExits(1, 0), { out: null, in: 1 });
@@ -265,29 +265,43 @@ test('a change between a station\'s two buildings leaves by the exit nearest the
 });
 
 test('a known walk at a station that\'s two buildings goes through the exit it says from a line that exit serves, and from another line through that line\'s nearest', () => {
-    const planner = createPlanner({ stops: [piraeus, suburbanPiraeus], routes: [], knownWalks: [[1, 0, 240, null, 1]] });
+    const planner = createPlanner({ stops: [piraeus, suburbanPiraeus], routes: [], knownWalks: [[1, 0, 240, null, [1]]] });
     assert.deepEqual(planner.walkExits(0, 1, { from: 'M3' }), { out: 1, in: null }, 'from the M3: Odissou Square, as said');
     // By the straight line the M1's stairs are about a metre nearer the
-    // trains than its ramp; neither has a sign, so neither is named
+    // trains than its level exit on Akti Kondyli
     assert.deepEqual(planner.walkExits(0, 1, { from: 'M1' }), { out: 3, in: null }, 'from the M1: its exit nearest the trains');
     assert.deepEqual(planner.walkExits(1, 0, { to: 'M1' }), { out: null, in: 3 });
     assert.deepEqual(planner.walkExits(0, 1), { out: 1, in: null }, 'no line: as said');
 });
 
-test('the suburban railway\'s walks to the metro go through the exit suburban.json names, where the station has it', () => {
+test('a known walk that says a list of exits goes through the first serving the ride\'s line: Akti Kondyli from the M1, Odissou Square from the M3 (decision 102)', () => {
+    const planner = createPlanner({ stops: [piraeus, suburbanPiraeus], routes: [], knownWalks: [[1, 0, 240, null, [2, 1, 3]]] });
+    assert.deepEqual(planner.walkExits(0, 1, { from: 'M1' }), { out: 2, in: null }, 'from the M1: by Akti Kondyli, not the stairs a metre nearer');
+    assert.deepEqual(planner.walkExits(1, 0, { to: 'M1' }), { out: null, in: 2 });
+    assert.deepEqual(planner.walkExits(0, 1, { from: 'M3' }), { out: 1, in: null }, 'from the M3: Odissou Square');
+    assert.deepEqual(planner.walkExits(1, 0, { to: 'M3' }), { out: null, in: 1 });
+});
+
+test('the suburban railway\'s walks to the metro go through the exits suburban.json names, where the station has them, in its order (decision 102)', () => {
     const rail = { stations: { piraeus: { name: { el: 'Πειραιάς', en: 'Piraeus' }, coords: [piraeus.lat, piraeus.lng], lines: ['M1', 'M3'], exits: piraeus.exits } }, lines: {} };
-    /** @type {import('../tools/subway/client/city.js').Trains} */
-    const trains = {
-        stations: { piraeus: [suburbanPiraeus.lat, suburbanPiraeus.lng, 'Πειραιάς', 'Piraeus'], athens: [37.99, 23.72, 'Αθήνα', 'Athens'] },
-        walks: [['train:piraeus', 'rail:piraeus', 240, null, 'Πλατεία Οδησσού'], ['train:athens', 'rail:piraeus', 900, { el: 'Μ', en: 'N' }, 'Άγνωστη']],
-        outside: [], routes: [],
+    /** @param {import('../tools/subway/client/city.js').Trains['walks']} walks */
+    const known = walks => {
+        /** @type {import('../tools/subway/client/city.js').Trains} */
+        const trains = {
+            stations: { piraeus: [suburbanPiraeus.lat, suburbanPiraeus.lng, 'Πειραιάς', 'Piraeus'], athens: [37.99, 23.72, 'Αθήνα', 'Athens'] },
+            walks, outside: [], routes: [],
+        };
+        const network = joinNetwork(rail, { day: 3, stops: {}, routes: [] }, 3, trains);
+        const at = id => network.index.get(id);
+        return { walks: network.knownWalks, piraeus: at('train:piraeus'), athens: at('train:athens'), metro: at('rail:piraeus') };
     };
-    const network = joinNetwork(rail, { day: 3, stops: {}, routes: [] }, 3, trains);
-    const at = id => network.index.get(id);
-    assert.deepEqual(network.knownWalks, [
-        [at('train:piraeus'), at('rail:piraeus'), 240, null, 1],
-        [at('train:athens'), at('rail:piraeus'), 900, { el: 'Μ', en: 'N' }],
-    ], 'Odissou Square; an exit the station doesn\'t have, none');
+    const one = known([['train:piraeus', 'rail:piraeus', 240, null, 'Πλατεία Οδησσού'], ['train:athens', 'rail:piraeus', 900, { el: 'Μ', en: 'N' }, 'Άγνωστη']]);
+    assert.deepEqual(one.walks, [
+        [one.piraeus, one.metro, 240, null, [1, 3]],
+        [one.athens, one.metro, 900, { el: 'Μ', en: 'N' }],
+    ], 'Odissou Square, the M3\'s and the M1\'s by that name; an exit the station doesn\'t have, none');
+    const listed = known([['train:piraeus', 'rail:piraeus', 240, null, ['Ακτή Κονδύλη', 'Άγνωστη', 'Πλατεία Οδησσού']]]);
+    assert.deepEqual(listed.walks, [[listed.piraeus, listed.metro, 240, null, [2, 1, 3]]], 'in the order said, one it doesn\'t have left out');
 });
 
 test('the tram\'s walks to the metro are the search\'s known walks, with the exit tram.json says they go through', () => {
@@ -295,7 +309,7 @@ test('the tram\'s walks to the metro are the search\'s known walks, with the exi
     const network = joinNetwork(rail, busDay(buses, 3), 3);
     const [syntagma, tram] = ['rail:syntagma', 'rail:syntagma-tram'].map(id => network.index.get(id));
     const walk = network.knownWalks.find(([a, b]) => [a, b].includes(syntagma) && [a, b].includes(tram));
-    assert.deepEqual([walk[2], rail.stations.syntagma.exits[walk[4]].name.en], [240, 'Amalias/National Garden']);
+    assert.deepEqual([walk[2], rail.stations.syntagma.exits[walk[4][0]].name.en, walk[4].length], [240, 'Amalias/National Garden', 1]);
     assert.equal(network.stops[syntagma].exits, rail.stations.syntagma.exits);
     assert.equal(network.stops[tram].exits, undefined);
 });
