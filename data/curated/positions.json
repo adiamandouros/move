@@ -24,7 +24,7 @@
       "nerantziotissa": { "exits": ["center-back", "center"] },
       "marousi": { "exits": ["center-back", "center-front"], "stepFree": "lift" },
       "kat": { "exits": ["back"], "stepFree": "lift" },
-      "kifisia": { "exits": ["front"], "stepFree": "yes" }
+      "kifisia": { "exits": ["front"], "stepFree": "yes", "crossing": { "at": ["front"], "way": ["lift"] } }
     },
     "piraeus": {
       "kifisia": { "exits": ["back"], "stepFree": "yes" },
