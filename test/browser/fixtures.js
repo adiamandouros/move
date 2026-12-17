@@ -69,10 +69,12 @@ function fakeLocation(settings) {
 // WebKit reports a fetch to the site that's cut off by leaving the page (like
 // the background /data/buses.json when a test goes to the next page) as
 // "Fetch API cannot load http://…/x due to access control checks.", in the
-// console or as a page error. The page catches it; there's no cross-origin
-// request to fail for real.
+// console or as a page error, and a script it was still loading (the Trip
+// page's planner worker's modules) as "Cannot load http://…/x due to access
+// control checks.". The page catches it; there's no cross-origin request to
+// fail for real.
 export function cancelledFetchMessage(text, pageUrl) {
-    const url = /^Fetch API cannot load (\S+) due to access control checks\.$/.exec(text)?.[1];
+    const url = /^(?:Fetch API cannot load|Cannot load) (\S+) due to access control checks\.$/.exec(text)?.[1];
     return Boolean(url) && URL.canParse(url) && new URL(url).origin === new URL(pageUrl).origin;
 }
 // As a page error, Playwright hands it on split at its first colon, the

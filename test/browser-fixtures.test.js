@@ -33,3 +33,13 @@ test('in the console too: a fetch to the site cut off by leaving the page is Web
     assert.equal(cancelledFetchMessage('Fetch API cannot load http://localhost:3457/data/trains.json due to something else.', PAGE), false);
     assert.equal(cancelledFetchMessage('Failed to load resource: the server responded with a status of 500', PAGE), false);
 });
+
+// As it made "Trip from here" fail on CI's iPhone again (16 December 2026, on
+// #415): leaving the Trip page cut off its planner worker's modules
+test('a script of the site cut off by leaving the page is WebKit\'s too, another site\'s isn\'t', () => {
+    const TRIP = 'http://localhost:3457/trip';
+    assert.equal(cancelledFetchMessage('Cannot load http://localhost:3457/tools/subway/raptor.js due to access control checks.', TRIP), true);
+    assert.equal(cancelledFetch(pageError('Cannot load http://localhost:3457/tools/subway/network.js due to access control checks.'), TRIP), true);
+    assert.equal(cancelledFetchMessage('Cannot load https://example.com/x.js due to access control checks.', TRIP), false);
+    assert.equal(cancelledFetchMessage('Cannot load http://localhost:3457/tools/subway/raptor.js due to something else.', TRIP), false);
+});
