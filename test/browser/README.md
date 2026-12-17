@@ -79,7 +79,9 @@ Import `test` and `expect` from `./fixtures.js`. Every test gets:
 - **no script errors**: a test fails if the page throws or logs an error.
   Not for WebKit's "Fetch API cannot load … due to access control checks"
   on a fetch to the site that going to the next page cut off (the
-  background `buses.json`, say): the page caught it.
+  background `buses.json`, say), or its "Cannot load … due to access
+  control checks" on a script it was still loading (the Trip page's
+  planner worker): the page caught it.
 - **no service worker**, so pages don't come from the offline cache at
   random; `offline.spec.js` turns it on to test that cache.
 
