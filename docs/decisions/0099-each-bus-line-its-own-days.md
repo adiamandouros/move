@@ -40,7 +40,8 @@ row a range too ("Sat-Sun").
 ## Decision
 
 Everything [86](0086-bus-line-pages-from-oasa-schedules.md) decided stands,
-the numbers asked of OASA too, but for its kinds of day:
+the numbers asked of OASA too, but for its kinds of day and, since 16
+December 2026, where another line code's route counts:
 
 - **A line's days are its own**: the days of the week with the very same
   buses, in both directions and on every line code, are one day on its
@@ -62,6 +63,20 @@ the numbers asked of OASA too, but for its kinds of day:
 - **The buses not on their way yet** at a stop
   ([87](0087-buses-not-yet-on-their-way.md)) are today's too: on the 811's
   Wednesday, the Wednesday's.
+- **Another line code's route counts however far it runs past the line**
+  (corrected in place on 16 December 2026): it goes on the direction it
+  shares the most stops with, in order, two at least, even where most of
+  its own stops are off the line. 86's "the direction most of its stops are
+  on" had been built as at least half of the route's own stops, which left
+  out 9 routes that are the line's own buses running on past it: one a day
+  each into the centre (the 164 and the 416 to Akadimia, the 728 to Larissis
+  station, the 730, the 806 and the 822 to Omonia), to a school (the 727) or
+  to Aspropyrgos (the 866, Monday to Saturday), and the 871Τ's loop by
+  Elefsina, 3 a weekday and 4 on Saturdays and Sundays. A page says where
+  such a way starts and ends, as for a short working, with OASA's note on
+  the trip. The 871Τ's loop starts and ends at Piraeus, as the line does, so
+  its whole-line facts count it: its Sunday's first bus is the 08:40, and
+  its ride 45-105 minutes.
 
 ## What follows
 

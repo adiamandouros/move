@@ -29,8 +29,8 @@ import { DAY_KINDS, STOP_CODE } from './check-output.js';
 // published. A line with no times from either is left out.
 //
 // Its trips are its own line code's, and its other codes' (short workings,
-// "ΑΠΟ ΣΤΑΣΗ ΚΑΡΑΒΟΣ"), each on the direction most of its stops are on
-// (decision 86). Each trip takes one of its direction's ways: a route with
+// "ΑΠΟ ΣΤΑΣΗ ΚΑΡΑΒΟΣ", and buses running on past the line), each on the
+// direction it shares the most stops with, in order (decisions 86 and 99). Each trip takes one of its direction's ways: a route with
 // its stops, and OASA's note on the trip, where it has one. The first way is
 // the direction's own route, bus-lines.json's. OASA doesn't say which of a
 // code's routes a trip takes: a route whose name has hours ("[22:00-06:00]",
@@ -59,8 +59,9 @@ import { DAY_KINDS, STOP_CODE } from './check-output.js';
 const SCHEDULES_SCHEMA = 3;
 // A ride's share, in thousandths
 const SHARE = 1000;
-// Another code's route counts on a direction when this much of its stops are on it, in order, and two at least
-const ALONG = 0.5;
+// Another code's route counts on a direction when it shares this many stops with it, in order,
+// however far it runs past the line (a bus on into the centre, to a school, to Elefsina)
+const ALONG = 2;
 // A day's buses run until 04:30 (decision 86)
 const DAY_ENDS = 4 * 60 + 30;
 /** @typedef {import('../../types/data.js').DayKind} DayKind */
@@ -323,7 +324,8 @@ function ownDays(byDay) {
 /**
  * The routes of every line code of a line number that run along one of its
  * directions: its own code's by their type, another code's (a short
- * working) the direction most of its stops are on, in order. left: another
+ * working, or one running on past the line) the direction it shares the
+ * most stops with, in order, two at least (decision 99). left: another
  * code's routes along neither, by route code.
  * @param {Network} network @param {ReturnType<typeof lineDirections>[number]} line @param {string[]} left
  * @returns {LineRoute[]}
@@ -341,7 +343,7 @@ function lineRoutes(network, { line, own, directions }, left) {
         else {
             const along = mains.map(main => shared(stops.map(stop => stop.code), main).length);
             const most = Math.max(...along);
-            if (most >= 2 && most >= stops.length * ALONG) dir = along.indexOf(most);
+            if (most >= ALONG) dir = along.indexOf(most);
             else left.push(`${line} ${route.code}`);
         }
         if (dir < 0) return [];
