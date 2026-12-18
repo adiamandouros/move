@@ -100,12 +100,17 @@ export function renderPages(tools = loadTools(), config = loadConfig({}), rail =
             if (page.rail) railPages[path] = () => renderPage(page, lang);
         }
     }
-    // The 404 page for a path, in its language, with the language link to the same path
+    // The 404 page for a path, in its language, with the language link to the
+    // same path. Slashes at its start are one: /el//evil.example would
+    // otherwise link (and send anyone who chose English) to //evil.example,
+    // another site; a browser reads /\evil.example the same
     /** @param {string} path */
-    const notFound = path => renderPage(NOT_FOUND, langOf(path), basePath(path));
+    const asked = path => basePath(path).replace(/^[/\\]+/, '/');
+    /** @param {string} path */
+    const notFound = path => renderPage(NOT_FOUND, langOf(path), asked(path));
     // The same for the error page (server/errors.js)
     /** @param {string} path */
-    const errorPage = path => renderPage(SERVER_ERROR, langOf(path), basePath(path));
+    const errorPage = path => renderPage(SERVER_ERROR, langOf(path), asked(path));
     // The pages search engines should find (English paths), for the sitemap
     const indexed = list.filter(page => page.index !== false).map(page => page.path);
     // A page's fingerprint in one language, for the sitemap's dates
