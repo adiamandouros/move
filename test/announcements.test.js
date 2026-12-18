@@ -316,6 +316,15 @@ test('only links to web addresses are kept: a javascript: link would run in the 
     assert.deepEqual(posts, [{ title: 'Κλειστός ο σταθμός Ομόνοια', link: 'https://www.stasy.gr/l1/' }]);
 });
 
+test('a STASY post off www.stasy.gr is left out: the server would fetch its page', () => {
+    const posts = parseStasyList(
+        stasyArticle(1, 'l3', 'Κυκλοφοριακές ρυθμίσεις στη Γραμμή 3').replace('https://www.stasy.gr/l3/', 'http://127.0.0.1:2083/')
+        + stasyArticle(2, 'l2', 'Κλειστός ο σταθμός Σύνταγμα').replace('https://www.stasy.gr/', 'https://www.stasy.gr.example/')
+        + stasyArticle(3, 'l1', 'Κλειστός ο σταθμός Ομόνοια'),
+    );
+    assert.deepEqual(posts, [{ title: 'Κλειστός ο σταθμός Ομόνοια', link: 'https://www.stasy.gr/l1/' }]);
+});
+
 test('on the English pages, a STASY announcement carries an "Only available in Greek" badge', async () => {
     const { item } = await browserModule('public/js/core/announcements.js', 'en');
     const date = '2026-10-20T10:00:00.000Z';

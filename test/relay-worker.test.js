@@ -72,6 +72,23 @@ test('relays STASY pages: one path segment on www.stasy.gr, with the key', async
     assert.equal((await call('?act=stasyPage&path=news', {})).status, 401);
 });
 
+test('a STASY page\'s redirects are followed on www.stasy.gr only: never into the network the relay runs on', async () => {
+    globalThis.fetch = async (url, init) => {
+        upstream.push(url);
+        assert.equal(init.redirect, 'manual');
+        if (url === 'https://www.stasy.gr/l3/') return new Response(null, { status: 301, headers: { Location: '/l3-new/' } });
+        if (url === 'https://www.stasy.gr/router/') return new Response(null, { status: 302, headers: { Location: 'http://192.168.1.1/' } });
+        return new Response('<html>post</html>', { headers: { 'Content-Type': 'text/html' } });
+    };
+    const res = await call('?act=stasyPage&path=l3');
+    assert.equal(res.status, 200);
+    assert.equal(await res.text(), '<html>post</html>');
+    const off = await call('?act=stasyPage&path=router');
+    assert.equal(off.status, 502);
+    assert.equal(await off.text(), 'Upstream error: not on www.stasy.gr: http://192.168.1.1/');
+    assert.deepEqual(upstream, ['https://www.stasy.gr/l3/', 'https://www.stasy.gr/l3-new/', 'https://www.stasy.gr/router/']);
+});
+
 test('refuses STASY paths that could reach anything else', async () => {
     for (const path of ['', '..', 'a/b', '../etc', 'wp-admin/x', '.hidden', 'a?b=1', 'a#b', '//evil.example', 'a b', 'https:']) {
         assert.equal((await call(`?act=stasyPage&path=${encodeURIComponent(path)}`)).status, 400, JSON.stringify(path));

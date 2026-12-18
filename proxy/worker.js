@@ -22,7 +22,7 @@
 // GET /?act=stasyPage&path=<one path segment> relays a page of www.stasy.gr
 // (its news page and its posts, for the announcements): STASY refuses the
 // server's data-centre address too. Only single-segment paths on that one
-// site are allowed.
+// site are allowed, and only redirects that stay there are followed.
 //
 // GET /?act=stasyTimetable&line=<1, 2 or 3> relays STASY's timetable page for
 // that metro line, in Greek (its first and last trains, for the nightly data
@@ -34,7 +34,7 @@
 
 // Bump with every change a deployed relay needs (proxy/README.md): the
 // server's health check reports relays that answer an older version
-export const RELAY_VERSION = 6;
+export const RELAY_VERSION = 7;
 
 const OASA_API = 'https://telematics.oasa.gr/api/';
 // Each action the relay passes on, and whether it takes a numeric code (p1)
@@ -43,6 +43,9 @@ const ALLOWED_ACTIONS = new Map([
     ['webGetLines', false], ['webGetRoutes', true], ['webGetStops', true],
 ]);
 const STASY = 'https://www.stasy.gr/';
+const STASY_ORIGIN = new URL(STASY).origin;
+// It redirects a page asked for without its trailing slash
+const STASY_REDIRECTS = 5;
 // One path segment, as STASY's links have it (percent-encoded Greek allowed)
 const STASY_PATH = /^[A-Za-z0-9%_-][A-Za-z0-9%_.-]{0,299}$/;
 // STASY's timetable page for metro line N: /δρομολόγια/γραμμή-N/
@@ -50,6 +53,25 @@ const STASY_PATH = /^[A-Za-z0-9%_-][A-Za-z0-9%_.-]{0,299}$/;
 // Greek allowed: the airport PDFs' names are 359 characters), no encoded
 // slashes or dots
 const STASY_FILE = /^wp-content\/uploads\/\d{4}\/\d{2}\/[A-Za-z0-9%_.-]{1,600}\.pdf$/;
+/** @param {string} url */
+export const onStasySite = url => new URL(url).origin === STASY_ORIGIN;
+
+// A page or file of www.stasy.gr, its redirects followed only while they stay
+// there: STASY's news page decides which posts are fetched, so it mustn't
+// lead the server, or a relay on a home network, anywhere else. Throws for
+// an address off the site.
+/** @param {string} url @param {RequestInit} init @param {typeof fetch} [fetcher] @returns {Promise<Response>} */
+export async function fetchStasy(url, init, fetcher = fetch) {
+    for (let redirects = 0; ; redirects++) {
+        if (!onStasySite(url)) throw new Error(`not on www.stasy.gr: ${url}`);
+        const res = await fetcher(url, { ...init, redirect: 'manual' });
+        const location = res.status >= 300 && res.status < 400 ? res.headers.get('Location') : null;
+        if (!location || redirects === STASY_REDIRECTS) return res;
+        await res.body?.cancel();
+        url = new URL(location, url).href;
+    }
+}
+
 /** @param {string | number} line */
 export const stasyTimetablePath = line => `%ce%b4%cf%81%ce%bf%ce%bc%ce%bf%ce%bb%cf%8c%ce%b3%ce%b9%ce%b1/%ce%b3%cf%81%ce%b1%ce%bc%ce%bc%ce%ae-${line}/`;
 // STASY's news page is large and slow; the server waits longer for it (25 s)
@@ -129,7 +151,7 @@ async function stasyFile(request, path) {
 /** @param {RelayRequest} request @param {string} url */
 async function stasyFetch(request, url, accept = 'text/html') {
     try {
-        const upstream = await fetch(url, {
+        const upstream = await fetchStasy(url, {
             headers: { 'User-Agent': request.headers.get('User-Agent') ?? 'Wayhop relay', Accept: accept },
             signal: AbortSignal.timeout(STASY_TIMEOUT_MS),
         });

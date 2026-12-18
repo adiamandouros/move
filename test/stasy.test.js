@@ -191,3 +191,27 @@ test('the STASY client: an uploaded PDF as bytes, directly or through the relays
     // The relay is sent the name percent-encoded, as its own rule allows only that
     assert.deepEqual(asked, [pdf, pdf, `https://pi.example/?act=stasyFile&path=${new URL(pdf).pathname.slice(1)}`]);
 });
+
+test('the STASY client follows redirects on www.stasy.gr only, and asks for nothing off it', async () => {
+    const asked = [];
+    const redirect = location => new Response(null, { status: 301, headers: { Location: location } });
+    const fetch = async (url, init) => {
+        asked.push(String(url));
+        assert.equal(init.redirect, 'manual');
+        if (url === 'https://www.stasy.gr/l3') return redirect('/l3/');
+        if (url === 'https://www.stasy.gr/moved/') return redirect('http://127.0.0.1:2083/');
+        if (url.startsWith('https://www.stasy.gr/loop')) return redirect(`${url}x`);
+        return new Response(`<html>${url}</html>`);
+    };
+    const stasy = createStasyClient({ fetch, now: () => NOW });
+    // STASY redirects a page asked for without its trailing slash
+    assert.equal(await stasy.page('https://www.stasy.gr/l3'), '<html>https://www.stasy.gr/l3/</html>');
+    assert.deepEqual(asked.splice(0), ['https://www.stasy.gr/l3', 'https://www.stasy.gr/l3/']);
+    // Off the site: not asked for, wherever it comes from
+    await assert.rejects(stasy.page('https://www.stasy.gr/moved/'), /^Error: direct: not on www\.stasy\.gr: http:\/\/127\.0\.0\.1:2083\/$/);
+    await assert.rejects(stasy.page('http://127.0.0.1:2083/'), /not on www\.stasy\.gr/);
+    assert.deepEqual(asked.splice(0), ['https://www.stasy.gr/moved/']);
+    // Five redirects at most
+    await assert.rejects(stasy.page('https://www.stasy.gr/loop'), /HTTP 301/);
+    assert.equal(asked.length, 6);
+});

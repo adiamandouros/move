@@ -4,6 +4,7 @@ import { userAgentFor } from '../config.js';
 import { messageOf } from '../errors.js';
 import { readJson, writeFileAtomic } from '../files.js';
 import { createStasyClient } from '../stasy.js';
+import { onStasySite } from '../../proxy/worker.js';
 
 // Service announcements for the info page, from the operators' own websites:
 //   - OASA (buses, trolleys and general notices): its RSS feeds, in Greek and English
@@ -88,9 +89,9 @@ export function parseOasaFeed(xml) {
 // STASY's news page also lists job ads, tenders and shareholder notices
 const STASY_SKIP = /ΠΡΟΚΗΡΥΞ|ΠΡΟΣΚΛΗΣ|ΔΙΑΓΩΝΙΣ|ΣΥΝΕΝΤΕΥΞ|ΠΙΝΑΚ|ΣΥΝΕΛΕΥΣ|ΑΠΟΤΕΛΕΣΜΑΤ|ΠΡΟΣΛΗΨ|ΘΕΣΗΣ|ΘΕΣΕΩΝ|ΔΙΑΒΟΥΛΕΥΣ|ΟΙΚΟΝΟΜΙΚ/;
 
-// → [{ title, link }], in page order (newest first). Only posts that link to
-// a web address are kept (each one's page is fetched for its date, and the
-// pages link to it).
+// → [{ title, link }], in page order (newest first). Only posts on STASY's
+// own site are kept: each one's page is fetched for its date, and the pages
+// link to it.
 /** @param {string} html */
 export function parseStasyList(html) {
     /** @type {Set<string>} */
@@ -98,7 +99,7 @@ export function parseStasyList(html) {
     return [...html.matchAll(/<article id="post-\d+" class="clearfix">\s*<a href="([^"]+)"[\s\S]*?<span class="light">([\s\S]*?)<\/span>/g)]
         .flatMap(([, link, title]) => {
             const url = safeUrl(decode(link));
-            return url ? [{ title: decode(title), link: url }] : [];
+            return url && onStasySite(url) ? [{ title: decode(title), link: url }] : [];
         })
         .filter(({ title, link }) => title && !STASY_SKIP.test(fold(title)) && !seen.has(link) && seen.add(link));
 }
