@@ -98,9 +98,11 @@ export function createRenderer(tools, pagePaths, config, layoutFile = 'server/vi
             styles,
             importMap: imports,
             home: active === 'home',
+            // A short name cut to fit the bottom bar ("Πληροφ.") is only seen:
+            // the whole title is heard
             tools: tools.map(tool => ({
                 id: tool.id, path: tool.path, iconName: tool.icon, active: tool.id === active,
-                titleKey: `tool.${tool.id}.title`, shortKey: `tool.${tool.id}.short`,
+                titleKey: `tool.${tool.id}.title`, shortKey: `tool.${tool.id}.short`, cut: (tool.shortTitle ?? tool.title)[lang].endsWith('.'),
             })),
             siteLinks: SITE_PAGES,
             content,

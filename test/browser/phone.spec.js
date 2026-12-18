@@ -103,6 +103,20 @@ test('the bottom bar: Home lines up with the other icons, and the labels with ea
     for (const t of labels) expect(t).toBe(labels[1]);
 });
 
+// A sixth of the phone each, at its own text size (larger text, or a phone
+// under 393 px for «Λεωφορεία», may still cut them: the link's name is the
+// whole word). A name cut short to fit («Πληροφ.») is heard whole
+test('the bottom bar: every label fits, in both languages', async ({ page }) => {
+    for (const [url, names] of [['/subway', ['Home', 'Trip', 'Subway', 'Buses', 'Info']], ['/el/subway', ['Αρχική', 'Διαδρομή', 'Μετρό', 'Λεωφορεία', 'Πληροφορίες']]]) {
+        await page.goto(url);
+        const labels = page.locator('#bottom-nav .nav-label');
+        await expect(labels).toHaveCount(5);
+        expect(await labels.evaluateAll(els => els.filter(el => el.scrollWidth > el.clientWidth).map(el => el.textContent)), url).toEqual([]);
+        for (const [i, name] of names.entries()) await expect(page.locator('#bottom-nav > a').nth(i), url).toHaveAccessibleName(name);
+    }
+    await expect(page.locator('#bottom-nav .nav-label').last()).toHaveText('Πληροφ.');
+});
+
 test('the bottom bar: the menu icon fills its button, in the middle', async ({ page }) => {
     await page.goto('/subway');
     const { button, icon } = await page.locator('#bottom-nav .menu-btn').evaluate(el => {
