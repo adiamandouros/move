@@ -3255,11 +3255,6 @@ body {
     background-color: var(--bs-secondary-bg);
 }
 
-.line-direction:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
-}
-
 .line-direction-toward {
     font-size: var(--wh-fs-xs);
     color: var(--bs-secondary-color);
@@ -3275,6 +3270,12 @@ body {
     color: var(--bs-primary);
     background-color: rgba(var(--bs-primary-rgb), 0.1);
     box-shadow: inset 0 0 0 1px var(--bs-primary);
+}
+
+/* After the one shown, or its ring would replace the focus ring */
+.line-direction:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
 }
 
 /* Under the bar: today's hours and how often now, quiet but for the times */
@@ -4659,13 +4660,13 @@ body {
     line-height: inherit;
 }
 
-/* Bootstrap's primary blue is slightly too dark on the page background */
-.message-view .btn-outline-primary,
 /* The star (/js/core/favourites.js): filled and gold when starred */
 .favourite-btn[aria-pressed="true"] .icon {
     color: var(--wh-brand-yellow);
 }
 
+/* Bootstrap's primary blue is slightly too dark on the page background */
+.message-view .btn-outline-primary,
 .station-actions .btn-outline-primary {
     --bs-btn-color: var(--bs-primary);
     --bs-btn-border-color: var(--bs-primary);

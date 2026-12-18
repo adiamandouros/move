@@ -90,7 +90,8 @@ And two helpers:
 - `axe(page)`: axe-core's WCAG 2.2 AA and best-practice violations on the
   page as it is; `expect(await axe(page)).toEqual([])`.
 - `keyboardWalk(page)`: Tabs through the page and reports focus that's
-  invisible, has no focus ring, ends up behind the navigation, or gets stuck.
+  invisible, has no focus ring (a ring the element wears without focus
+  doesn't count), ends up behind the navigation, or gets stuck.
 
 `pages.spec.js` already runs both on every page in the registry, in both
 languages (the list is `site-pages.js`), and `text-size.spec.js` checks
