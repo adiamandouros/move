@@ -3,9 +3,17 @@
 # all together, so a mistake is caught before it's committed. To skip once:
 # git commit --no-verify. Set up by `npm install` (package.json "prepare").
 echo "[pre-commit] lint, type checks, Node tests…"
-npm run --silent lint && npm run --silent typecheck && npm test --silent > /tmp/wayhop-pre-commit.log 2>&1 || {
-    status=$?
-    [ -s /tmp/wayhop-pre-commit.log ] && grep -E "^not ok|^# (pass|fail)|error|expected|actual" /tmp/wayhop-pre-commit.log | head -40
+failed() {
     echo "[pre-commit] Failed: fix it, or commit with --no-verify to skip the checks once."
-    exit $status
+    exit "$1"
 }
+# Lint and the type checks say what's wrong themselves
+npm run --silent lint && npm run --silent typecheck || failed $?
+# The tests' log is long: only the lines that say what failed, from this
+# commit's own log
+log=$(mktemp)
+npm test --silent > "$log" 2>&1
+status=$?
+[ $status -eq 0 ] || grep -E "^not ok|^# (pass|fail)|error|expected|actual" "$log" | head -40
+rm -f "$log"
+[ $status -eq 0 ] || failed $status
