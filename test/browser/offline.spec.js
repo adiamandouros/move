@@ -58,8 +58,11 @@ test('the message waits while a field has the keyboard, and comes once it\'s lef
 test('the message goes as soon as the page is scrolled, before its time is up', async ({ page }) => {
     const toast = await installed(page);
     await expect(toast).not.toHaveClass(/showing/);
-    // Its own time (4 s) stopped, so only the scroll can send it away
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 10));
+    // Its own time (4 s) stopped, so only the scroll can send it away. A
+    // second ahead: the clock runs on while the pause is sent, and pausing
+    // in the past throws (GitHub's desktop run, 18 Dec 2026, at 10 ms). The
+    // message, just shown, still has well over a second of its own then
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
     // Home fits a screen now (decision 81): made long enough to scroll
     await page.locator('#app-content').evaluate(el => {
         el.append(Object.assign(document.createElement('div'), { style: 'height: 200vh' }));
