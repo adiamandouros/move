@@ -27,7 +27,8 @@ server with 403, as it refuses data-centre addresses. Only single-segment
 paths on www.stasy.gr (`?act=stasyPage&path=…`), the three Greek
 timetable pages (`?act=stasyTimetable&line=1|2|3`) and PDFs STASY has
 uploaded (`?act=stasyFile&path=wp-content/uploads/YYYY/MM/….pdf`, for the
-weekly check of its airport timetable) are relayed. The app tries
+weekly check of its airport timetable) are relayed, following STASY's
+redirects only while they stay on www.stasy.gr. The app tries
 STASY directly first; after a refusal it uses the relays for a day. The
 home relay gzips large answers (STASY's news page: 1.1 MB → about 110 KB).
 **STASY** on `/admin/diagnostics` shows the route it came through.
@@ -204,7 +205,8 @@ Do this after any change to `proxy/` (e.g. October 2026: STASY pages; then
 version 3, the calls the nightly data build makes for the bus network:
 webGetLines, webGetRoutes, webGetStops; then version 4, STASY's timetable
 pages; then version 5, STASY's uploaded PDFs; then version 6, which
-accepts the airport PDFs' long names). If `/admin/diagnostics` says "The
+accepts the airport PDFs' long names; then version 7, which follows STASY's
+redirects only while they stay on www.stasy.gr). If `/admin/diagnostics` says "The
 relay doesn't know STASY pages yet", the relay hasn't been updated.
 
 Every change a deployed relay needs also raises `RELAY_VERSION` in

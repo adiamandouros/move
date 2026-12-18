@@ -1,4 +1,4 @@
-import { stasyTimetablePath } from '../proxy/worker.js';
+import { fetchStasy, stasyTimetablePath } from '../proxy/worker.js';
 import { userAgentFor } from './config.js';
 import { messageOf } from './errors.js';
 
@@ -7,7 +7,8 @@ import { messageOf } from './errors.js';
 // the data build's first and last trains (server/data/stasy.js). STASY
 // refuses the live server's data-centre address (403), so its pages can also
 // come through the relays (proxy/worker.js), like OASA's live API. After a
-// refusal, direct access rests for a day.
+// refusal, direct access rests for a day. Directly, only addresses on
+// www.stasy.gr are asked for, redirects too (proxy/worker.js's fetchStasy).
 
 const STASY_SITE = 'https://www.stasy.gr/';
 const TIMEOUT_MS = 15_000;
@@ -39,7 +40,7 @@ export function createStasyClient({ fetch = globalThis.fetch, now = Date.now, re
         const errors = [];
         if (now() >= directRestUntil) {
             try {
-                const res = await fetch(url, { headers: { 'User-Agent': userAgent }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+                const res = await fetchStasy(url, { headers: { 'User-Agent': userAgent }, signal: AbortSignal.timeout(TIMEOUT_MS) }, fetch);
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const body = await read(res);
                 route = 'direct';
