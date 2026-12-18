@@ -8,6 +8,7 @@ import { EDITED, applyOverlay, entryAt, removeEntry, sameEntry, setEntry, writeO
 import { ATHENS, CROSSING_WAYS, EXIT_WAYS, POSITIONS, validateCurated } from '../data/validate.js';
 import { formatReport } from '../diagnostics/index.js';
 import { sendFresh } from '../http.js';
+import { clientKey } from '../oasa/limits.js';
 import { listFiles, shellFiles, shellUrls, urlPath } from '../pages/assets.js';
 import { fill, view } from '../pages/templates.js';
 import { createAuth, createLimiter, readCookie, sameSecret } from './auth.js';
@@ -40,7 +41,13 @@ export function createAdmin({ password, exportKey = '', loadCurated, loadRail, r
     if (!password) return null;
 
     const auth = createAuth(password);
+    // Wrong passwords and export keys: 5 from one client in 15 minutes block
+    // it; 20 wrong passwords from everyone together block the login for
+    // everyone, so addresses by the thousand don't get more guesses (a
+    // session already open, and the export by key, still work)
     const limiter = createLimiter();
+    const everyone = createLimiter({ max: 20 });
+    const ALL = 'all';
     const router = express.Router();
     // The admin pages' views (admin/<name>.hbs), in English only
     const views = { login: view('admin/login.hbs'), stations: view('admin/stations.hbs'), diagnostics: view('admin/diagnostics.hbs'), usage: view('admin/usage.hbs') };
@@ -68,12 +75,13 @@ export function createAdmin({ password, exportKey = '', loadCurated, loadRail, r
     router.get('/login', (_req, res) => res.set('Cache-Control', 'no-store').type('html').send(loginPage()));
 
     router.post('/login', express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {
-        const client = req.ip;
-        if (limiter.blocked(client)) {
+        const client = clientKey(req.ip);
+        if (limiter.blocked(client) || everyone.blocked(ALL)) {
             return res.status(429).type('html').send(loginPage('Too many attempts. Try again in 15 minutes.'));
         }
         if (!auth.checkPassword(req.body?.password ?? '')) {
             limiter.fail(client);
+            everyone.fail(ALL);
             return res.status(401).type('html').send(loginPage('Wrong password.'));
         }
         limiter.reset(client);
@@ -102,10 +110,11 @@ export function createAdmin({ password, exportKey = '', loadCurated, loadRail, r
     // /api/export the first (what the nightly workflow read before there
     // was a second)
     router.get(['/api/export', '/api/export/:file'], (req, res) => {
-        if (limiter.blocked(req.ip)) return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.' });
+        const client = clientKey(req.ip);
+        if (limiter.blocked(client)) return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.' });
         if (!auth.verify(readCookie(req, COOKIE)) && !hasKey(req)) {
             // A wrong key counts like a wrong password
-            if (req.get('Authorization')) limiter.fail(req.ip);
+            if (req.get('Authorization')) limiter.fail(client);
             return res.status(401).json({ error: 'Not logged in' });
         }
         const file = req.params.file ?? 'positions.json';
