@@ -7,6 +7,11 @@
     it's there as the <body> starts (/js/core/page-transition.js). The admin
     pages have none. --}}
     <style>{{{transitionStyle}}}</style>
+    {{!-- Not drawn before the tab bar, active tab and all, is in, so the
+    highlight has somewhere to slide to: drawn as soon as it could be, a busy
+    phone's new page had no bar yet and the highlight faded out. The menu
+    comes right after the bar. --}}
+    <link rel="expect" href="#site-menu" blocking="render">
 </head>
 <body>
 

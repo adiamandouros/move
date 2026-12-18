@@ -97,6 +97,23 @@ test('every page takes part in moving between pages in its own <head>, before an
     assert.match(PAGE_TRANSITION_STYLE, /^@media \(prefers-reduced-motion: no-preference\) \{ @view-transition \{ navigation: auto; \} \}$/);
 });
 
+// Drawn as soon as it could be, a busy phone's new page had no tab bar yet
+// (it comes after the page's content) or no active tab in it: the highlight
+// had nowhere to slide to and faded out (one move in five with 14 pages at
+// once, 18 December 2026). What a person sees: test/browser/motion.spec.js.
+test('every page waits to be drawn until its tab bar, active tab and all, is in', () => {
+    const { pages, notFound, errorPage } = renderPages();
+    for (const [path, html] of Object.entries({ ...pages, '404': notFound('/'), error: errorPage('/el/') })) {
+        const expect = [...html.matchAll(/<link rel="expect" href="#([^"]+)" blocking="render">/g)].map(([, id]) => id);
+        assert.equal(expect.length, 1, `${path}: one`);
+        assert.ok(html.indexOf('<link rel="expect"') < html.indexOf('</head>'), `${path}: in <head>`);
+        const bar = html.indexOf('<nav id="bottom-nav"');
+        assert.ok(bar !== -1, `${path} has a tab bar`);
+        const barEnds = html.indexOf('</nav>', bar);
+        assert.ok(html.indexOf(` id="${expect[0]}"`) > barEnds, `${path}: what it waits for comes after the bar`);
+    }
+});
+
 test('no stylesheet says whether a page takes part, so none can come too late, and the admin pages take none', () => {
     const sheets = execFileSync('git', ['ls-files', '*.css'], { encoding: 'utf8' }).trim().split('\n');
     assert.ok(sheets.includes('public/css/style.css'));
