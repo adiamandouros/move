@@ -270,6 +270,34 @@ test('planned again, and the minute\'s refresh before its half hour is in: still
     assert.deepEqual(tell({ type: 'half', id, view: view(AT + 120), held: false })[1].half, { say: false });
 });
 
+// The answer for leaving now, held, isn't drawn by a tap either: it showed
+// in place of the half hour's ways, till the half hour came
+test('planned again from where the rider moved to: a tap while it\'s held draws nothing till the half hour, which draws it with the tap, the keyboard going on there', () => {
+    const { trip, tell } = fromHere();
+    const { id } = asked(moveOn(tell));
+    tell({ type: 'answer', id, options: OPTIONS, trains: true, timing, held: false });
+    assert.ok(trip.holding());
+    assert.deepEqual(tell({ type: 'quicker', act: 'take', keyboard: true }), [], 'the answer before stays');
+    assert.deepEqual(tell({ type: 'half', id, view: view(AT + 120), held: true }),
+        [{ do: 'timing' }, { do: 'draw', now: clock(AT + 120).now, buses: OPTIONS, speak: false, half: { say: false } }, { do: 'focus', on: 'back' }],
+        'drawn though the keyboard is in it, as it was taken from there');
+    // Tapped, nothing to go on to
+    const tapped = fromHere();
+    const again = asked(moveOn(tapped.tell)).id;
+    tapped.tell({ type: 'answer', id: again, options: OPTIONS, trains: true, timing, held: false });
+    assert.deepEqual(tapped.tell({ type: 'quicker', act: 'keep', keyboard: false }), []);
+    assert.deepEqual(did(tapped.tell({ type: 'half', id: again, view: view(AT + 120), held: false })), ['timing', 'draw']);
+});
+
+test('planned again from where the rider moved to, on the way: the minute\'s refresh while it\'s held draws nothing either', () => {
+    const { trip, tell } = followed();
+    const { id } = asked(offTheWay(tell));
+    tell({ type: 'answer', id, options: OPTIONS, trains: true, timing, held: false });
+    assert.ok(trip.holding());
+    assert.deepEqual(did(tell({ type: 'refresh', held: false }, clock(AT + 200))), ['keep', 'retime']);
+    assert.deepEqual(did(tell({ type: 'half', id, view: view(AT + 130), held: false }, clock(AT + 201))), ['timing', 'draw']);
+});
+
 // Its own search still out: nothing more asked, as the answer is on its way.
 // Asked again, the trip started over: the answer kept while planned again
 // taken away for "Working out the trip…", every stop's live times asked again
