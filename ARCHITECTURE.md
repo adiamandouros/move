@@ -944,7 +944,7 @@ and on `main` (`.github/workflows/checks.yml`), with Node 20 and 22.
 - `npm run test:browser`: the site in real browsers (phone, desktop and
   iPhone), with test data and a fake OASA: every page in both languages
   through axe-core, a keyboard walk and 200% text
-  ([decision 13](docs/decisions/0013-accessibility.md)), plus location,
+  ([decision 103](docs/decisions/0103-accessibility-checked-live-every-night.md)), plus location,
   language, the bus page's requests, the planner at night and offline use.
   See [test/browser/README.md](test/browser/README.md). The app itself is
   `server/app.js`; `server.js` only starts it.
@@ -967,11 +967,10 @@ and on `main` (`.github/workflows/checks.yml`), with Node 20 and 22.
 
 Every night `.github/workflows/nightly.yml` runs `npm run check` on `main`,
 and `npm run test:live` (`test/live/`): a few checks against wayhop.gr with
-its real data and live bus times, the bus page opened once. Either failing
-opens an issue labelled "nightly".
-
-The **Check accessibility** button on `/admin/diagnostics` runs axe-core on
-the live pages in your browser.
+its real data and live bus times, the bus page opened once, and axe-core on
+the live pages in both languages, each with its live content
+([decision 103](docs/decisions/0103-accessibility-checked-live-every-night.md)).
+Either failing opens an issue labelled "nightly".
 
 [test/README.md](test/README.md) maps the whole suite: which kind of test
 goes where, what runs on each commit (lint, types, Node tests) and push

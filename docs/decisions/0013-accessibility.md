@@ -1,6 +1,6 @@
 # 13. Accessibility is a requirement
 
-Decided 2026-10-16 · In force
+Decided 2026-10-16 · Replaced by [103](0103-accessibility-checked-live-every-night.md)
 
 ## Situation
 

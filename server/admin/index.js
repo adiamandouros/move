@@ -1,5 +1,4 @@
 import { createHash } from 'crypto';
-import { createRequire } from 'module';
 import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -17,7 +16,6 @@ import { usageView } from './usage.js';
 const ADMIN_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'admin');
 const CLIENT_DIR = join(ADMIN_DIR, 'client');
 const COOKIE = 'move_admin';
-const require = createRequire(import.meta.url);
 
 // The private station editor, mounted at /admin. Returns null when no
 // password is configured, so every /admin URL is a plain 404.
@@ -142,7 +140,7 @@ export function createAdmin({ password, exportKey = '', loadCurated, loadRail, r
         res.set('Cache-Control', 'no-store').type('html').send(adminPage({
             title: 'Diagnostics',
             content: views.diagnostics({}, english),
-            scripts: ['/admin/assets/diagnostics.js', '/admin/assets/accessibility.js'],
+            scripts: ['/admin/assets/diagnostics.js'],
         }));
     });
 
@@ -158,18 +156,6 @@ export function createAdmin({ password, exportKey = '', loadCurated, loadRail, r
         if (!diagnose) return res.status(501).json({ error: 'Diagnostics are not available' });
         const result = await diagnose();
         res.set('Cache-Control', 'no-store').json({ ...result, report: formatReport(result) });
-    });
-
-    // axe-core, for the accessibility check on the diagnostics page
-    // Looked up per request, so a missing package only breaks this check, not the app
-    router.get('/vendor/axe.min.js', (_req, res) => {
-        let file;
-        try {
-            file = require.resolve('axe-core/axe.min.js');
-        } catch {
-            return res.status(503).type('text').send('axe-core is not installed. Run "Run NPM Install" in cPanel → Setup Node.js App, then restart.');
-        }
-        res.set('Cache-Control', 'no-cache').sendFile(file);
     });
 
     // Scoped to /admin/, separate from the public service worker, so the
