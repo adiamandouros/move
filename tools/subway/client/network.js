@@ -486,27 +486,40 @@ function searchFor(rail, now, ownDay) {
     // Every stop of a line is one of rail's stations
     /** @param {string} id */
     const at = id => /** @type {number} */ (index.get(id));
-    /** @type {SearchRoute[]} */
+    const routes = railRoutes(rail, now, ownDay, at);
+    const walks = ids.map(id => walksFrom(rail, id).flatMap(([to, minutes]) => [at(to), minutes * 60]));
+    const search = { ids, index, routes, planner: createPlanner({ stops: ids, routes, walks }) };
+    made.set(key, search);
+    return search;
+}
+
+// Each direction's trains on a service day, as the searches ride them: a
+// route per profile, each trip's time at each of its stops (`stationAt`
+// numbers a station), and yesterday's trains after midnight too, unless
+// ownDay. A date with trains of its own (a holiday, a strike's timetable)
+// uses them (trainsOn), for this page's search and the Trip page's (city.js)
+/**
+ * @param {Rail} rail @param {{ weekday: number, date?: string }} day @param {boolean} ownDay @param {(station: string) => number} stationAt
+ * @returns {(SearchRoute & { toward: import('../../../types/data.js').Names })[]}
+ */
+export function railRoutes(rail, { weekday, date }, ownDay, stationAt) {
     const routes = [];
     for (const [line, { directions, tram, suburban }] of Object.entries(rail.lines)) {
-        for (const [dir, { stops, timetable }] of Object.entries(directions)) {
+        for (const [dir, { stops, timetable, toward }] of Object.entries(directions)) {
             const byProfile = new Map();
             for (const dayOffset of ownDay ? [0] : [-1, 0]) {
-                for (const [start, p] of trainsOn(timetable, now.weekday, now.date, dayOffset)) {
+                for (const [start, p] of trainsOn(timetable, weekday, date, dayOffset)) {
                     if (!byProfile.has(p)) byProfile.set(p, []);
                     byProfile.get(p).push(timetable.profiles[p].offsets.map(offset => start + offset + dayOffset * DAY));
                 }
             }
             for (const [p, trips] of byProfile) {
                 const along = timetable.profiles[p].stops;
-                routes.push({ line, dir, along, mode: tram ? 'tram' : suburban ? 'suburban' : 'metro', stops: along.map(i => at(stops[i].station)), trips });
+                routes.push({ line, dir, along, toward, mode: tram ? 'tram' : suburban ? 'suburban' : 'metro', stops: along.map(i => stationAt(stops[i].station)), trips });
             }
         }
     }
-    const walks = ids.map(id => walksFrom(rail, id).flatMap(([to, minutes]) => [at(to), minutes * 60]));
-    const search = { ids, index, routes, planner: createPlanner({ stops: ids, routes, walks }) };
-    made.set(key, search);
-    return search;
+    return routes;
 }
 
 // Whether a route gets off where it has already been: where it starts, where

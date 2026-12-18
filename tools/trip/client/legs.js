@@ -27,19 +27,19 @@ export const asLate = (trains, train, at) => at + ((train && trains?.[train]?.la
  * A metro or tram ride of the city's search (buses.js) as a leg: its line and
  * direction, where it boards and gets off among the direction's stops, and
  * its trains from there, the one the way is timed on first, then the next.
- * Timed on the weekday's trains, as the city's search is (city.js), so the
- * first is the way's own
+ * Timed on the day's trains, as the city's search is (city.js): the
+ * weekday's, or the date's own (a holiday), so the first is the way's own
  * @param {import('../../../types/data.js').Rail} rail
  * @param {RailRide} ride
- * @param {number} weekday 0 = Sunday
+ * @param {{ weekday: number, date?: string }} day
  * @returns {PlannedLeg}
  */
-function rideLeg(rail, ride, weekday) {
+function rideLeg(rail, ride, { weekday, date }) {
     const { stops } = rail.lines[ride.line].directions[ride.dir];
     const fromIndex = stops.findIndex(stop => stop.station === ride.board.station);
     const toIndex = stops.findIndex((stop, i) => i > fromIndex && stop.station === ride.alight.station);
     const leg = { line: ride.line, dir: ride.dir, from: ride.board.station, to: ride.alight.station, fromIndex, toIndex };
-    return { ...leg, departures: departures(rail, leg, { weekday, after: ride.boards }) };
+    return { ...leg, departures: departures(rail, leg, { weekday, date, after: ride.boards }) };
 }
 
 /**
@@ -85,7 +85,7 @@ export function wayLegs(rail, o, when) {
     const legs = o.city
         ? o.rides.map(ride => !CARDS.has(ride.mode) ? null : ride.mode === 'suburban'
             ? trainLeg(rail, /** @type {TrainRide} */ (ride), when)
-            : rideLeg(rail, /** @type {RailRide} */ (ride), when.weekday))
+            : rideLeg(rail, /** @type {RailRide} */ (ride), when))
         : o.plan.legs;
     return legs.map((leg, i) => leg && { leg, next: legs[i + 1] ?? null });
 }

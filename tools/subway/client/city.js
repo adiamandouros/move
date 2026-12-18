@@ -5,7 +5,7 @@
 // planner lab (scripts/planner-lab/) share it.
 
 import { createPlanner as search, CHANGE_SECONDS, MAX_RIDES } from './raptor.js';
-import { withTram } from './network.js';
+import { railRoutes, withTram } from './network.js';
 
 export { CHANGE_SECONDS, MAX_RIDES };
 const DAY = 86_400;
@@ -190,16 +190,17 @@ export function trainDay({ stations, walks, outside, dates }, date) {
 }
 
 /**
- * The stops and routes of one weekday (0 = Sunday), last night's trains that
- * run past midnight included, and the suburban railway's day when there is
- * one (trainDay). `index` finds a stop: rail:korydallos, bus:70040, train:athens.
+ * The stops and routes of one weekday (0 = Sunday), or of `date` when its
+ * metro and tram have trains of their own (a holiday, railRoutes), last
+ * night's trains that run past midnight included, and the suburban
+ * railway's day when there is one (trainDay). `index` finds a stop: rail:korydallos, bus:70040, train:athens.
  * Each route says where it goes (`toward`): a rail line's direction, a bus's or train's last stop
  * (decision 41: the train's own end, not its line's); a bus's also which of OASA's routes it is (`code`),
  * as its live times say. `knownWalks`: the trains' walks known better than the
  * straight line's, [stop, stop, seconds, note?], between stops the network has.
- * @param {import('../../../types/data.js').Rail} rail @param {Buses} buses @param {number} weekday @param {Trains | null} [trains]
+ * @param {import('../../../types/data.js').Rail} rail @param {Buses} buses @param {number} weekday @param {Trains | null} [trains] @param {string} [date]
  */
-export function joinNetwork(rail, buses, weekday, trains = null) {
+export function joinNetwork(rail, buses, weekday, trains = null, date = undefined) {
     const net = withTram(rail);
     /** @type {(Stop & { names: Names })[]} */
     const stops = [];
@@ -220,22 +221,7 @@ export function joinNetwork(rail, buses, weekday, trains = null) {
 
     /** @type {Route[]} */
     const routes = [];
-    for (const [line, { directions, tram }] of Object.entries(net.lines)) {
-        for (const [dir, { stops: calls, timetable, toward }] of Object.entries(directions)) {
-            const byProfile = new Map();
-            for (const dayOffset of [-1, 0]) {
-                const pattern = timetable.patterns[timetable.days[(weekday + dayOffset + 7) % 7]];
-                for (const [start, profile] of pattern) {
-                    if (!byProfile.has(profile)) byProfile.set(profile, []);
-                    byProfile.get(profile).push(timetable.profiles[profile].offsets.map(offset => start + offset + dayOffset * DAY));
-                }
-            }
-            for (const [profile, trips] of byProfile) {
-                const along = timetable.profiles[profile].stops.map(i => at(`rail:${calls[i].station}`));
-                routes.push({ line, dir, mode: tram ? 'tram' : 'metro', stops: along, trips, toward });
-            }
-        }
-    }
+    routes.push(...railRoutes(net, { weekday, date }, false, id => at(`rail:${id}`)));
     for (const { line, mode, code, stops: calls, profiles, trips } of buses.routes) {
         const along = calls.map(stop => at(`bus:${stop}`));
         routes.push({
