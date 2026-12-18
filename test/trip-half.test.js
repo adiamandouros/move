@@ -20,6 +20,7 @@ const buses = JSON.parse(readFileSync(new URL('browser/data/buses.json', import.
 const { cityPlanner, halfHour, halfView, liveWay, otherWay, PAST_STOPS, routeCodes, shownRows } = await browserModule('tools/trip/client/buses.js');
 const { planTrip, withTram } = await browserModule('tools/subway/client/network.js');
 const { halfWays } = await browserModule('tools/trip/client/half.js');
+const { wayLegs } = await browserModule('tools/trip/client/legs.js');
 const { format, localName, walkingUrl } = await browserModule('public/js/core/html.js');
 const { latinName } = await browserModule('public/js/core/text.js');
 const network = withTram(rail);
@@ -235,6 +236,38 @@ test('a last bus that can be any of several carries every ride it can be: each l
     // Timed with OASA's live times (liveWay) too
     const answerRow = shownRows(answered(korydallos, menelaou, at(12))).find(({ key }) => key === row.key);
     assert.deepEqual(JSON.parse(JSON.stringify(liveWay(city, korydallos, menelaou, answerRow, 0, at(12), {}).option.rides.at(-1).any)), any);
+});
+
+// A date whose metro has trains of its own (a holiday, a strike's
+// timetable) is planned on them, as the Subway page's search is: that
+// Wednesday the M3 from Korydallos toward Syntagma runs only at 12:12 and 12:42
+test('a date with trains of its own (a holiday): the Trip page\'s search and its metro cards ride them', () => {
+    const HOLIDAY = '2026-10-21';
+    const r = structuredClone(rail);
+    const { timetable, stops } = r.lines.M3.directions.doukissis;
+    const from = stops.findIndex(stop => stop.station === 'korydallos');
+    const [, profile] = timetable.patterns[timetable.days[3]].find(([, p]) => timetable.profiles[p].stops.includes(from) && timetable.profiles[p].stops.includes(stops.findIndex(stop => stop.station === 'syntagma')));
+    const there = timetable.profiles[profile].offsets[timetable.profiles[profile].stops.indexOf(from)];
+    const leaves = [12.2 * 3600, 12.7 * 3600].map(start => Math.round(start) - there);
+    timetable.patterns.push(leaves.map(start => [start, profile]));
+    timetable.dates = { [HOLIDAY]: timetable.patterns.length - 1 };
+    const m3 = (planner, now) => {
+        const steps = halfHour(planner, korydallos, menelaou, now);
+        let step = steps.next();
+        while (!step.done) step = steps.next();
+        return halfView(planner, korydallos, menelaou, step.value).rows.flatMap(row => row.options.filter(Boolean))
+            .flatMap(o => o.rides.filter(ride => ride.line === 'M3' && ride.dir === 'doukissis' && ride.board.station === 'korydallos').map(ride => ({ o, ride })));
+    };
+    const onHoliday = m3(cityPlanner(r, buses, 3, null, HOLIDAY), { ...at(12), date: HOLIDAY });
+    const atKorydallos = leaves.map(start => start + there);
+    assert.ok(onHoliday.length > 0);
+    assert.ok(onHoliday.every(({ ride }) => atKorydallos.includes(ride.boards)), JSON.stringify(onHoliday.map(({ ride }) => ride.boards)));
+    // Its card's trains are the holiday's too, from the way's own
+    const { o } = onHoliday[0];
+    const card = wayLegs(r, o, { weekday: 3, date: HOLIDAY }).find(leg => leg?.leg.dir === 'doukissis');
+    assert.deepEqual(card.leg.departures.map(d => d.departs), atKorydallos.filter(at => at >= onHoliday[0].ride.boards));
+    // Another Wednesday has the weekday's, every few minutes
+    assert.ok(m3(cityPlanner(r, buses, 3, null, '2026-10-14'), { ...at(12), date: '2026-10-14' }).some(({ ride }) => !atKorydallos.includes(ride.boards)));
 });
 
 // Road · 15 part 2 (decision 67): on one of a last bus's several, from

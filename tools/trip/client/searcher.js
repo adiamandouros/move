@@ -134,7 +134,7 @@ export function searcher({ loadBuses, loadTrains = async () => null, post, pause
         if (!rail) throw new Error('No rail');
         const started = clock();
         const trainsOf = day && date ? trainDay(day, date) : null;
-        city = { weekday, date, trains: Boolean(trainsOf), planner: cityPlanner(rail, loaded, weekday, trainsOf) };
+        city = { weekday, date, trains: Boolean(trainsOf), planner: cityPlanner(rail, loaded, weekday, trainsOf, date) };
         return { today: city, made: Math.round(clock() - started) };
     };
 

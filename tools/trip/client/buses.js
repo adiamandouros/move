@@ -186,9 +186,9 @@ const doorExit = (stop, place, way, line) => place.station ? null : streetEnd(st
  * `rail`: rail.json as the page plans on it, with its tram or without it
  * (decision 29), never already joined to it (city.js joins it)
  * @param {import('../../../types/data.js').Rail} rail @param {import('../../../types/data.js').Buses} buses @param {number} weekday
- * @param {import('/tools/subway/city.js').Trains | null} [trains]
+ * @param {import('/tools/subway/city.js').Trains | null} [trains] @param {string} [date] a date whose metro and tram have trains of their own (a holiday) uses them
  */
-export const cityPlanner = (rail, buses, weekday, trains = null) => createPlanner(joinNetwork(rail, busDay(buses, weekday), weekday, trains));
+export const cityPlanner = (rail, buses, weekday, trains = null, date = undefined) => createPlanner(joinNetwork(rail, busDay(buses, weekday), weekday, trains, date));
 
 // Walking into the stops near where the trip starts, out of those near where
 // it ends, through a metro station's exits (decision 51); a station picked
