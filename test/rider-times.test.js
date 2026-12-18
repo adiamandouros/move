@@ -73,6 +73,8 @@ test('a report with anything wrong counts for nothing', () => {
         'no line': report({ line: 'M9' }),
         'the suburban railway': report({ line: 'A1' }),
         'no direction': report({ dir: 'north' }),
+        'a direction every object has': report({ dir: 'constructor' }),
+        'another': report({ dir: '__proto__' }),
         'a day': report({ day: 'holiday' }),
         'an hour': report({ hour: 24 }),
         'an hour, not whole': report({ hour: 7.5 }),
@@ -162,10 +164,12 @@ test('POST /api/rider-times: counted (204), refused as wrong (400), counted in t
     const bad = await send(report({ line: 'M9' }));
     assert.equal(bad.status, 400);
     assert.deepEqual(await bad.json(), { error: 'no such line or direction' });
+    // Not a crash (500) logged with its stack, for as many as anyone sends
+    assert.equal((await send(report({ dir: 'constructor' }))).status, 400);
     assert.equal((await send('{not json')).status, 400);
     assert.equal((await send({ ...report(), pad: 'x'.repeat(20_000) })).status, 400, 'too big');
     assert.deepEqual(riders.totals().weeks['2026-11-23'].rides, { 'M3|doukissis|weekday|7': 1 });
-    assert.deepEqual(riders.status(), { counted: 1, refused: 3, lines: [{ line: 'M3', rides: 1, perDay: 1 / 12, perTenMinutes: 1 / (12 * 90) }] });
+    assert.deepEqual(riders.status(), { counted: 1, refused: 4, lines: [{ line: 'M3', rides: 1, perDay: 1 / 12, perTenMinutes: 1 / (12 * 90) }] });
 });
 
 test('each visitor may send 6 reports an hour; wrong ones don\'t count against them; another address is another visitor', async t => {

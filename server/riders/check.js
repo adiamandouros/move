@@ -56,8 +56,9 @@ export function timetableSeconds(timetable, a, b) {
 export function checkReport(body, net) {
     if (!isObject(body)) return { problem: 'not a report' };
     const { line, dir, day, hour, stretches = [], stops = [], wait = null } = body;
+    // Only their own: "constructor" is a key of every object
     const direction = typeof line === 'string' && typeof dir === 'string' && Object.hasOwn(net.lines, line) && !net.lines[line].suburban
-        ? net.lines[line].directions[dir] : undefined;
+        && Object.hasOwn(net.lines[line].directions, dir) ? net.lines[line].directions[dir] : undefined;
     if (!direction) return { problem: 'no such line or direction' };
     if (typeof day !== 'string' || !DAYS.includes(day)) return { problem: 'no such day' };
     if (!Number.isInteger(hour) || /** @type {number} */ (hour) < 0 || /** @type {number} */ (hour) > 23) return { problem: 'no such hour' };
