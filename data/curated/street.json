@@ -220,5 +220,15 @@
       { "name": "Οδός Τατοΐου -Υπόγεια Διάβαση", "coords": [38.0741, 23.80786] },
       { "name": "Αποβάθρα - Υπόγεια Διάβαση", "coords": [38.07373, 23.80814] }
     ]
+  },
+  "acropolis": {
+    "exits": [
+      { "name": { "el": "Μακρυγιάννη/Διονυσίου Αεροπαγίτου", "en": "Makriyianni/Dionysiou Areopaghitou" }, "coords": [37.96896, 23.72964], "way": ["stairs", "escalator-up", "escalator-down"] },
+      { "name": { "el": "Μακρυγιάννη/Αθανασίου Διάκου", "en": "Makriyianni/Athanasiou Diakou" }, "coords": [37.96871, 23.72981], "way": ["stairs", "escalator-up"] }
+    ],
+    "lifts": [
+      { "name": "Εξωτερικός Μακρυγιάννη", "coords": [37.96856, 23.72952] }
+    ],
+    "osm": ["n1449578612", "n4262379311"]
   }
 }
