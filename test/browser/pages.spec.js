@@ -44,3 +44,22 @@ test.describe('in the light mode', { tag: '@every-page' }, () => {
         });
     }
 });
+
+// axe-core can't tell: the star's yellow, which this button wore by mistake
+// for two months, reads well enough on the dark page too
+test('the not-found page\'s way home is the site\'s blue, in both modes', async ({ page }) => {
+    for (const colorScheme of ['dark', 'light']) {
+        await page.emulateMedia({ colorScheme });
+        await page.goto('/nope');
+        const blue = await page.evaluate(() => {
+            const probe = document.body.appendChild(document.createElement('i'));
+            probe.style.color = 'var(--bs-primary)';
+            const color = getComputedStyle(probe).color;
+            probe.remove();
+            return color;
+        });
+        const home = page.getByRole('link', { name: 'Go to the home page' });
+        await expect(home, colorScheme).toHaveCSS('color', blue);
+        await expect(home, colorScheme).toHaveCSS('border-top-color', blue);
+    }
+});

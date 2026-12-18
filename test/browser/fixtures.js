@@ -208,9 +208,14 @@ export async function axe(page) {
 // Tab through the page from the top, as someone using a keyboard would.
 // → { stops: ['a "Home"', …], problems: [...] }. A problem is a stop that's
 // hidden, has no visible focus indicator, or is behind the fixed navigation;
-// or focus that never moves or never comes back round (a trap).
+// or focus that never moves or never comes back round (a trap). A ring it
+// has without focus too (a chosen button's edge) isn't a focus indicator
 export async function keyboardWalk(page, { max = 120 } = {}) {
-    await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); window.__walk = new WeakMap(); });
+    await page.evaluate(() => {
+        document.activeElement?.blur(); window.scrollTo(0, 0); window.__walk = new WeakMap();
+        window.__unfocused = new WeakMap();
+        for (const el of document.querySelectorAll('a, button, input, select, textarea, summary, [tabindex]')) window.__unfocused.set(el, getComputedStyle(el).boxShadow);
+    });
     const stops = [], problems = [];
     let previous = null;
     for (let i = 0; i < max; i++) {
@@ -228,7 +233,7 @@ export async function keyboardWalk(page, { max = 120 } = {}) {
             const r = el.getBoundingClientRect();
             const style = getComputedStyle(el);
             const outline = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
-            const ring = style.boxShadow !== 'none';
+            const ring = style.boxShadow !== 'none' && style.boxShadow !== window.__unfocused.get(el);
             // Covered by something else (the fixed bottom bar, a header) at its centre
             const x = Math.min(Math.max(r.left + r.width / 2, 0), innerWidth - 1), y = Math.min(Math.max(r.top + r.height / 2, 0), innerHeight - 1);
             const top = document.elementFromPoint(x, y);
