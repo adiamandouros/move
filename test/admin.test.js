@@ -1,5 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHmac, scryptSync } from 'crypto';
 import { existsSync, mkdtempSync, readFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -20,6 +21,11 @@ test('sessions verify until they expire and depend on the password', () => {
     now += auth.sessionMs + 1;
     assert.ok(!auth.verify(token));
     assert.ok(auth.checkPassword('secret') && !auth.checkPassword('Secret'));
+});
+
+test('a session\'s key comes from the password by scrypt: a copied cookie can\'t be used to try passwords quickly', () => {
+    const [expires, signature] = createAuth('secret').issue().split('.');
+    assert.equal(signature, createHmac('sha256', scryptSync('secret', 'wayhop-admin-session', 32)).update(expires).digest('base64url'));
 });
 
 test('the limiter blocks after repeated failures and forgets them later', () => {
@@ -258,4 +264,40 @@ test('the export key reads the export without a session, and opens nothing else'
     // Wrong keys count like wrong passwords: the fifth blocks the next try, the right key too
     for (let i = 0; i < 5; i++) assert.equal((await get('/admin/api/export', `${KEY}x`)).status, 401);
     assert.equal((await get('/admin/api/export', KEY)).status, 429);
+});
+
+// ── How many wrong tries, and from whom ──────────────────────────────────────
+
+// A fresh editor whose visitors' addresses come from X-Forwarded-For, as
+// behind the host's web server
+async function fromAddresses() {
+    const KEY = 'k'.repeat(40);
+    const app = express().set('trust proxy', true);
+    app.use('/admin', createAdmin({ password: PASSWORD, exportKey: KEY, loadCurated: () => loadCurated({ overlayDir }), loadRail: () => rail, rebuild() {}, render: ({ content }) => content }));
+    const site = await listen(app);
+    after(() => site.close());
+    const tryLogin = (address, password) => fetch(`${site.url}/admin/login`, {
+        method: 'POST', redirect: 'manual',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Forwarded-For': address },
+        body: new URLSearchParams({ password }),
+    }).then(res => res.status);
+    const exportBy = (address, key) => fetch(`${site.url}/admin/api/export`, { headers: { Authorization: `Bearer ${key}`, 'X-Forwarded-For': address } }).then(res => res.status);
+    return { KEY, tryLogin, exportBy };
+}
+
+test('wrong passwords count by client: an IPv6 address\'s whole /64, not each address in it', async () => {
+    const { tryLogin } = await fromAddresses();
+    for (const host of ['a', 'b', 'c', 'd', 'e']) assert.equal(await tryLogin(`2001:db8:1:2::${host}`, 'nope'), 401);
+    // Another address in the same /64: blocked, even with the right password
+    assert.equal(await tryLogin('2001:db8:1:2::f', PASSWORD), 429);
+    // Another /64, or an IPv4 address: not blocked
+    assert.equal(await tryLogin('2001:db8:1:3::1', PASSWORD), 303);
+    assert.equal(await tryLogin('198.51.100.7', PASSWORD), 303);
+});
+
+test('20 wrong passwords from everyone together block the login for everyone; the export by key still works', async () => {
+    const { KEY, tryLogin, exportBy } = await fromAddresses();
+    for (let i = 1; i <= 20; i++) assert.equal(await tryLogin(`198.51.100.${i}`, 'nope'), 401, `try ${i}`);
+    assert.equal(await tryLogin('203.0.113.9', PASSWORD), 429);
+    assert.equal(await exportBy('192.0.2.1', KEY), 200);
 });
