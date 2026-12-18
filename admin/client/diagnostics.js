@@ -75,8 +75,7 @@ async function run() {
 $('run-btn').addEventListener('click', run);
 $('copy-btn').addEventListener('click', async () => {
     try {
-        // The accessibility check (accessibility.js) adds its results, once it has run
-        await navigator.clipboard.writeText([report, window.accessibilityReport].filter(Boolean).join('\n\n'));
+        await navigator.clipboard.writeText(report);
         $('copy-btn').textContent = 'Copied';
     } catch {
         $('copy-btn').textContent = 'Copy failed';

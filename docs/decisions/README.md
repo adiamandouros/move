@@ -24,7 +24,7 @@ decisions, or makes one of the same weight, comes with its page.
 | 10 | [The metro timetable: the open data, held to STASY's](0010-metro-timetable.md) | In force |
 | 11 | [Real data first; timetable times marked](0011-real-data-first.md) | In force |
 | 12 | [Shared hosting, and what it rules out](0012-shared-hosting.md) | Replaced by 90 |
-| 13 | [Accessibility is a requirement](0013-accessibility.md) | In force |
+| 13 | [Accessibility is a requirement](0013-accessibility.md) | Replaced by 103 |
 | 14 | [Tests with every change, and no flaky tests](0014-tests.md) | Replaced by 20 |
 | 15 | [A Content-Security-Policy by hashes](0015-content-security-policy.md) | In force |
 | 16 | [The station editor is never blocked](0016-station-editor.md) | In force |
@@ -114,3 +114,4 @@ decisions, or makes one of the same weight, comes with its page.
 | 100 | [The Info page's maps: a station opens its own page](0100-info-maps-open-station-pages.md) | In force |
 | 101 | [Every tram stop step-free from the street](0101-tram-stops-step-free.md) | In force |
 | 102 | [The trip page: exits with no sign said in words, and exits reached level or by a ramp](0102-exits-unsigned-and-level.md) | In force |
+| 103 | [Accessibility is a requirement, and the live site is checked every night](0103-accessibility-checked-live-every-night.md) | In force |

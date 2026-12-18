@@ -1,5 +1,6 @@
 // The live site with its real data (npm run test:live, nightly): the pages
-// load without errors, the planner finds a route in the real timetable, the
+// load without errors and pass axe-core with their live content, in both
+// languages (decision 103), the planner finds a route in the real timetable, the
 // lift status and the announcements come in, the Info page's facts aren't
 // too old, the bus page gets live times from OASA and has the lines, and the
 // Trip page plans with the buses' times. Only
@@ -12,13 +13,35 @@ import { FACTS_MAX_AGE_DAYS } from '../../server/diagnostics/site.js';
 // The real time, not the browser tests' fixed one; the location stays Syntagma
 test.use({ now: null });
 
-test('home, in both languages', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    expect(await axe(page)).toEqual([]);
-    await page.goto('/el');
-    await expect(page.locator('html')).toHaveAttribute('lang', 'el');
-});
+// Each page as it is with its live content, in both languages, checked with
+// axe-core (decision 103): Home with its status, a route with a change, Info
+// with every section open, and the pages a script doesn't fill. Home asks
+// OASA for the stops near you, as it did before this check; the bus page is
+// checked in its own test below, so it's opened once. Content that doesn't
+// come is another test's failure: the page is checked as it is
+const CHECKED = [
+    ['/', '#home-status .status-chip, #disruptions details'],
+    ['/subway?from=kifisia&to=airport', '.result-card'],
+    ['/info', '#sec-announcements li'],
+    ['/offline', 'h1'],
+    ['/a-page-that-isnt-there', 'h1'],
+];
+for (const lang of ['en', 'el']) {
+    for (const [path, ready] of CHECKED) {
+        const url = lang === 'el' ? `/el${path === '/' ? '' : path}` : path;
+        test(`${url}: no axe-core violations, with its live content`, async ({ page }) => {
+            await page.goto(url);
+            await expect(page.locator('html')).toHaveAttribute('lang', lang);
+            if (path === '/info') {
+                const closed = page.locator('.accordion-button.collapsed');
+                for (let n = await closed.count(); n > 0; n--) await closed.first().click();
+                await expect(closed).toHaveCount(0);
+            }
+            await page.locator(ready).first().waitFor({ timeout: 15_000 }).catch(() => {});
+            expect(await axe(page)).toEqual([]);
+        });
+    }
+}
 
 test('the planner finds a route in the real timetable', async ({ page }) => {
     await page.goto('/subway?from=syntagma&to=airport');
@@ -80,6 +103,7 @@ test('the bus page gets live times from OASA', async ({ page }) => {
     const unavailable = answers.flatMap(a => Object.entries(a.body?.stops ?? {}).filter(([, s]) => s.unavailable).map(([code]) => code));
     expect(unavailable, 'stops OASA gave no answer for').toEqual([]);
     await expect(page.locator('#bus-status')).not.toContainText('Live times are unavailable');
+    expect(await axe(page)).toEqual([]);
 });
 
 // From last night's data build; no stop is opened, so OASA isn't asked. A
