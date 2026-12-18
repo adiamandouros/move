@@ -444,8 +444,9 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
     // showed of its bus, the stop asked, whether that's answered, whether
     // it's a followed rider's, from the keyboard, the last position there was
     // and its wait's ticket); `gone`, its bus had gone, so it wasn't taken;
-    // `focusNext`, the keyboard goes to the next half hour's heading (a way
-    // taken from the keyboard walking or waiting)
+    // `focusNext`, where the keyboard goes once the next half hour is drawn
+    // (a way taken from the keyboard walking or waiting: its heading; a tap
+    // from the keyboard while the answer was held: what the tap leads to)
     const chosen = {
         /** @type {Choice} */ choice: null, offered: false,
         /** @type {{ key: string, left: number } | null} */ countdown: null,
@@ -453,7 +454,7 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
         /** @type {import('./buses.js').Ahead | null} */ switchedWay: null, declined: /** @type {Set<string>} */ (new Set()),
         /** @type {string | null} */ picked: null, pickSeen: false, lost: false, lead: /** @type {string | null} */ (null),
         /** @type {{ key: string, said: import('./buses.js').RideLive | undefined, stop: string, answered: boolean, onward: boolean, keyboard: boolean, position: Fix | null, ticket: number } | null} */ checking: null,
-        gone: false, focusNext: false,
+        gone: false, focusNext: /** @type {Focus | null} */ (null),
     };
     // The way picked when the page was last open, for the trip kept (decision 64)
     /** @type {string | null} */
@@ -1010,9 +1011,18 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
     // The answer drawn again at once, for something the rider did; from the
     // keyboard, the keyboard goes on to what's there now (`next`). A tap
     // leaves it, so the live times go on redrawing (they wait while the
-    // keyboard is in the answer)
+    // keyboard is in the answer). Held for its half hour (planned again from
+    // where the rider moved to), nothing is drawn, or the answer for leaving
+    // now would show without the half hour's ways: the half hour draws it,
+    // with what was done meanwhile, and the keyboard goes on then
     /** @param {boolean | null} keyboard @param {Focus} next @returns {TripJob[]} */
-    const drawAgain = (keyboard, next) => [{ do: 'draw-answer', always: true }, ...keyboard ? [/** @type {TripJob} */ ({ do: 'focus', on: next })] : []];
+    const drawAgain = (keyboard, next) => {
+        if (holding()) {
+            if (keyboard) chosen.focusNext = next;
+            return [];
+        }
+        return [{ do: 'draw-answer', always: true }, ...keyboard ? [/** @type {TripJob} */ ({ do: 'focus', on: next })] : []];
+    };
     // The switch on the way (T14, decision 50). Taken (by the rider, or by
     // itself when the countdown ends: `keyboard` null), the way found ahead
     // is theirs, and they stay where they are on it; kept, or gone back
@@ -1064,12 +1074,12 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
     const takeNow = ({ key, leg }, keyboard, position, moment) => {
         if (!riding()) {
             Object.assign(chosen, { picked: key, pickSeen: true, lost: false, choice: null });
-            return [{ do: 'keep-picked', key }, { do: 'draw-answer', always: true }, keyboard ? { do: 'focus', on: 'heading' } : { do: 'say', what: 'picked' }];
+            return [{ do: 'keep-picked', key }, ...drawAgain(keyboard, 'heading'), ...keyboard ? [] : [/** @type {TripJob} */ ({ do: 'say', what: 'picked' })]];
         }
         if (leg >= 0) return switchTo(key, keyboard, 'picked');
         const at = ride.state.fix ?? position;
         if (!at) return [];
-        Object.assign(chosen, { picked: key, pickSeen: true, lost: false, focusNext: keyboard });
+        Object.assign(chosen, { picked: key, pickSeen: true, lost: false, focusNext: keyboard ? 'heading' : null });
         return [{ do: 'keep-picked', key }, ...keyboard ? [] : [/** @type {TripJob} */ ({ do: 'say', what: 'picked' })], ...moveTo(at, moment)];
     };
     // The way tapped, as drawn: before the rider has left, the half hour's
@@ -1119,8 +1129,9 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
         const same = forTrip(found);
         // Followed along the way, the rider has left: the answer isn't
         // searched again for someone leaving the start now, so the way shown
-        // stays theirs (decision 50); it's timed from where they are (retime)
-        if (forTrip(found) && (!refresh || riding())) return [...jobs, drawFound(found, speak)];
+        // stays theirs (decision 50); it's timed from where they are (retime).
+        // Held for its half hour, it's drawn when that comes
+        if (forTrip(found) && (!refresh || riding())) return holding() ? jobs : [...jobs, drawFound(found, speak)];
         // Its own search still out (the minute's refresh, or the page opening,
         // before its answer came): nothing more is asked, as the answer is on
         // its way. Asked again, it would start the trip over: the answer kept
@@ -1224,8 +1235,8 @@ export function tripController({ buses, suburban, at, hereTitle, railOn, riderTi
             const say = !moving;
             moving = false;
             const focus = chosen.focusNext;
-            chosen.focusNext = false;
-            return [{ do: 'timing' }, { ...drawFound(found), half: { say } }, ...focus ? [/** @type {TripJob} */ ({ do: 'focus', on: 'heading' })] : []];
+            chosen.focusNext = null;
+            return [{ do: 'timing' }, { ...drawFound(found), half: { say } }, ...focus ? [/** @type {TripJob} */ ({ do: 'focus', on: focus })] : []];
         },
         // By metro and tram from now on
         failed: (event, moment) => {
