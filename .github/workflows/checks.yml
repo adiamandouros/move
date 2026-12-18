@@ -7,6 +7,11 @@ on:
   push:
     branches: [main]
 
+# Nothing here writes to the repository (the repository's default too, kept
+# here should that setting change)
+permissions:
+  contents: read
+
 jobs:
   checks:
     runs-on: ubuntu-latest
