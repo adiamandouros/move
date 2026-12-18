@@ -387,12 +387,14 @@ const STOPS_SHOWN = 3;
 // for the minutes; `opened`: the stops the rider opened, by code.
 // `mark`: where the ride stands against the rider's step; the one they're
 // on is only the stop the way boards at (`board`), the others are offers;
-// on the ride or past it, no times
+// on the ride or past it, no times. Under each, where its lines get off
+// (`any`, the rides the bus can be), as a bus ride's "Exit at": one stop
+// for them all said once; else each stop with its lines
 /**
  * @param {Rail} rail @param {BusStop[]} stops @param {Stop | null} before @param {Clock} clock @param {Set<string> | undefined} opened
- * @param {Mark} [mark] @param {string | null} [board]
+ * @param {Mark} [mark] @param {string | null} [board] @param {import('./buses.js').AnyRide[]} [any]
  */
-function busStops(rail, stops, before, clock, opened, mark = NONE, board = null) {
+function busStops(rail, stops, before, clock, opened, mark = NONE, board = null, any = []) {
     /** @param {BusStop} stop @param {number} i */
     const stopStep = ({ stop, walk, lines, buses = null, arrivals = [] }, i) => {
         const code = stop.id.slice('bus:'.length);
@@ -410,6 +412,16 @@ function busStops(rail, stops, before, clock, opened, mark = NONE, board = null)
         // With none of them on OASA's live times, its lines, and that it has none
         const next = coming.length ? nextBus(result) : html`<span class="sr-only">. ${t('buses.lines')}: </span>${plates('m')}${buses && !arrivals.length && html`<span class="next-bus-dest text-body-secondary fst-italic"><span class="sr-only">. </span>${t('trip.live-none')}</span>`}`;
         const out = before && exitOf(before.exits, walk?.out);
+        /** @type {Map<string, { stop: Stop, lines: string[] }>} */
+        const offs = new Map();
+        for (const line of lines) {
+            const off = any.find(ride => ride.board === stop.id && ride.line === line)?.alight;
+            if (!off) continue;
+            let at = offs.get(off.id);
+            if (!at) offs.set(off.id, at = { stop: off, lines: [] });
+            at.lines.push(line);
+        }
+        const getOff = offs.size > 0 && html`<div class="trip-stop-off">${[...offs.values()].map(({ stop: off, lines: these }) => html`<div>${icon('get-off', 'me-2')}${offs.size > 1 && html`${pillList(these.map(line => busPlate(line, 's')))} `}${t('subway.exit-at')} <strong>${stopName(rail, off)}</strong></div>`)}</div>`;
         // Marked trip-live with buses from OASA's live times, as a ride's badges are
         return html`<li class="trip-stop${coming.length ? ' trip-live' : ''}${marked(own)}>${out && html`<div class="trip-stop-exit">${wayOut(out)}</div>`}${stopRow({ code, name: { el: name, en: name }, lat: stop.lat, lng: stop.lng }, i, {
             id: 'trip-stop', star: false, open: opened?.has(code) ?? false,
@@ -417,7 +429,7 @@ function busStops(rail, stops, before, clock, opened, mark = NONE, board = null)
             next, badge: headerBadge(result), arrivals: coming.length > 0 && arrivalRows(result), lines: plates('s'),
             heard: format(t('trip.stop-buses'), { stop: name }),
             hasArrivals: coming.length > 0,
-        })}</li>`;
+        })}${getOff}</li>`;
     };
     const more = stops.slice(STOPS_SHOWN);
     return html`<li>${t(before ? 'trip.any-bus-then' : 'trip.any-bus')}</li>
@@ -460,7 +472,7 @@ function citySteps(rail, o, to, drawn, row = null, live = null, following = null
     return html`<ol class="trip-steps trip-timeline">
         ${rides.length > 0 && walkTo(o.firstWalk, o.rides[0].board, null, 0, o.rides[0].mode)}
         ${rides.map((ride, i) => html`${i > 0 && (ride.walkBefore ? walkTo(ride.walkBefore, ride.board, ride.walkNote, i * 3, ride.mode, o.rides[i - 1].alight) : ride.board.id !== o.rides[i - 1].alight.id ? samePlatformStep(mark(i * 3)) : changeStep(ride.board, o.rides[i - 1].line, ride.line, mark(i * 3)))}${cards[i] ? railCard(rail, cards[i], { seconds: drawn.now, epoch: drawn.epoch }, false, drawn.stations, mark(i * 3 + 1, 2)) : rideStep(rail, ride, drawn, mark(i * 3 + 1, 2))}`)}
-        ${bundled && row && busStops(rail, live?.way.stops ?? row.stops, rides.length > 0 ? o.rides[last - 1].alight : null, { seconds: drawn.now, epoch: drawn.epoch }, drawn.stops, mark(last * 3 + 1, 2), o.rides[last].board.id)}
+        ${bundled && row && busStops(rail, live?.way.stops ?? row.stops, rides.length > 0 ? o.rides[last - 1].alight : null, { seconds: drawn.now, epoch: drawn.epoch }, drawn.stops, mark(last * 3 + 1, 2), o.rides[last].board.id, o.rides[last].any)}
         ${o.lastWalk && html`${exitStep(exitOf(o.rides[last].alight.exits, o.lastWalk.out), mark(o.rides.length * 3))}${walkStep(o.lastWalk, to.title, to, null, mark(o.rides.length * 3))}`}
     </ol>`;
 }
