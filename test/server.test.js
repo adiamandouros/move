@@ -73,6 +73,22 @@ test('unknown addresses get the not-found page, in their language', async () => 
     }
 });
 
+test('the not-found page\'s language link stays on this site, however the address starts', async () => {
+    // /el//x.example's English is //x.example: another site, where the
+    // language link (and the head's script, for anyone who chose English)
+    // would send them. Browsers read /\\ as // too; fetch() would mend it
+    const answer = path => new Promise((resolve, reject) => http.get(`${get.base}${path}`, res => {
+        let html = '';
+        res.setEncoding('utf8').on('data', chunk => { html += chunk; }).on('end', () => resolve({ status: res.statusCode, html }));
+    }).on('error', reject));
+    for (const [path, other] of [['/el//x.example/login', '/x.example/login'], ['/el/\\x.example', '/x.example'], ['/el///x.example', '/x.example'], ['//x.example', '/el/x.example']]) {
+        const { status, html } = await answer(path);
+        assert.equal(status, 404, path);
+        assert.match(html, new RegExp(`data-other-path="${other}"`), path);
+        assert.doesNotMatch(html, /(href|data-other-path)="\/[/\\]/, path);
+    }
+});
+
 test('names every object has aren\'t stations: the not-found page, not a crash', async () => {
     for (const id of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
         for (const [lang, path] of [['en', `/subway/stations/${id}`], ['el', `/el/subway/stations/${id}`]]) {
