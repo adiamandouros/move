@@ -48,7 +48,9 @@ test('the Reporting API format: several reports in one request', async () => {
 
 test('junk, other reports and oversized bodies are thanked and ignored', async () => {
     const { post, status } = await receiver();
-    for (const body of ['not json', '{}', '[]', JSON.stringify({ 'csp-report': {} }), JSON.stringify({ 'csp-report': 'x' }), 'x'.repeat(20_000)]) {
+    for (const body of ['not json', '{}', '[]', JSON.stringify({ 'csp-report': {} }), JSON.stringify({ 'csp-report': 'x' }), 'x'.repeat(20_000),
+        // A directive CSP doesn't have
+        JSON.stringify({ 'csp-report': { 'effective-directive': 'buy-cheap-pills', 'blocked-uri': 'https://spam.example/' } })]) {
         assert.equal((await post(body)).status, 204);
     }
     assert.deepEqual(status(), { kinds: [], dropped: 0 });
@@ -71,4 +73,33 @@ test('bounded: at most 50 kinds and 120 reports a minute', async () => {
     await post(legacy('https://new.example/'));
     assert.equal(status().dropped, 10 + 40 + 1);
     assert.equal(status().kinds[0].blocked, 'https://x0.example/', 'most frequent first');
+});
+
+test('a directive the policy doesn\'t set is kept: a font is reported as font-src, under default-src', async () => {
+    const { post, status } = await receiver();
+    await post([{ type: 'csp-violation', body: { effectiveDirective: 'font-src', blockedURL: 'https://fonts.example/a.woff2' } }], 'application/reports+json');
+    assert.deepEqual(status().kinds.map(k => `${k.directive} ${k.blocked}`), ['font-src https://fonts.example/a.woff2']);
+});
+
+test('made-up reports can\'t keep real ones out for good: once all 50 places are taken, a kind not reported for a day makes room', async () => {
+    let t = 0;
+    const { post, status } = await receiver({ now: () => t });
+    const img = (i, n = 1) => Array.from({ length: n }, () => ({ type: 'csp-violation', body: { effectiveDirective: 'img-src', blockedURL: `https://x${i}.example/` } }));
+    await post(Array.from({ length: 50 }, (_, i) => img(i)).flat(), 'application/reports+json');
+    // x0 is reported again later on, so it's kept
+    t += 3_600_000;
+    await post(img(0), 'application/reports+json');
+    // Within a day nothing makes room
+    t += 22 * 3_600_000;
+    await post(legacy('https://real.example/a.js'));
+    assert.equal(status().dropped, 1);
+    // A day after the 49 others were last reported, one of them makes room
+    t += 3_600_000;
+    await post(legacy('https://real.example/a.js'));
+    await post(legacy('https://real.example/b.js'));
+    const blocked = status().kinds.map(k => k.blocked);
+    assert.equal(blocked.length, 50);
+    assert.ok(blocked.includes('https://real.example/a.js') && blocked.includes('https://real.example/b.js'));
+    assert.ok(blocked.includes('https://x0.example/'), 'reported within the day');
+    assert.equal(status().dropped, 1);
 });
