@@ -81,6 +81,33 @@ export function cancelledFetchMessage(text, pageUrl) {
 // character after it dropped ("…load http" and "/localhost…")
 export const cancelledFetch = (error, pageUrl) => cancelledFetchMessage(`${error.name}:/${error.message}`, pageUrl);
 
+// A module the page was still loading when it was left, WebKit reports as a
+// page error with no address: "Importing a module script failed.". It's
+// forgiven only when it comes as the page is left: while the main frame is
+// asking for another page (until that page takes its place), or when it asks
+// in the same moment, as Playwright hands on the two in either order. A module
+// that fails on a page a test stays on, or on the next page, is still an error.
+export const CUT_OFF_MODULE = 'Importing a module script failed.';
+const SAME_MOMENT = 50;
+// now(): whether the page is being left; askedAfter(at): whether the next page
+// was asked for in the moment after `at`
+export function whileLeaving(page, clock = Date.now) {
+    let leaving = false;
+    const asked = [];
+    const mainFrame = frame => frame === page.mainFrame();
+    page.on('request', r => {
+        if (!r.isNavigationRequest() || !mainFrame(r.frame())) return;
+        leaving = true;
+        asked.push(clock());
+    });
+    page.on('requestfailed', r => { if (r.isNavigationRequest() && mainFrame(r.frame())) leaving = false; });
+    page.on('framenavigated', frame => { if (mainFrame(frame)) leaving = false; });
+    return {
+        now: () => leaving,
+        askedAfter: at => asked.some(t => t >= at && t - at <= SAME_MOMENT),
+    };
+}
+
 export const test = base.extend({
     now: ['2026-10-21T12:00:00+03:00', { option: true }],
     location: [LOCATION, { option: true }],
@@ -99,8 +126,14 @@ export const test = base.extend({
         // browsers name its address differently, so any 404 document counts
         let notFoundPage = false;
         page.on('response', r => { if (r.status() === 404 && r.request().resourceType() === 'document') notFoundPage = true; });
+        const leaving = whileLeaving(page);
+        const cutOff = [];
         page.on('pageerror', e => {
             if (cancelledFetch(e, page.url())) return;
+            if (e.message === CUT_OFF_MODULE) {
+                if (!leaving.now()) cutOff.push({ at: Date.now(), text: `${page.url()}: ${e.message}` });
+                return;
+            }
             errors.push(`${page.url()}: ${e.message}`);
         });
         page.on('console', m => {
@@ -110,6 +143,7 @@ export const test = base.extend({
             errors.push(`${page.url()}: console: ${m.text()}`);
         });
         await use(page);
+        errors.push(...cutOff.filter(({ at }) => !leaving.askedAfter(at)).map(({ text }) => text));
         if (testInfo.status === testInfo.expectedStatus) expect(errors, 'no script errors').toEqual([]);
     },
 });

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
+import { EventEmitter } from 'node:events';
 import assert from 'node:assert/strict';
-import { cancelledFetch, cancelledFetchMessage } from './browser/fixtures.js';
+import { cancelledFetch, cancelledFetchMessage, whileLeaving } from './browser/fixtures.js';
 
 // What the browser tests' fixtures (test/browser/fixtures.js) don't take for a
 // script error. A real browser can't be made to show it on cue: it's a race
@@ -42,4 +43,48 @@ test('a script of the site cut off by leaving the page is WebKit\'s too, another
     assert.equal(cancelledFetch(pageError('Cannot load http://localhost:3457/tools/subway/network.js due to access control checks.'), TRIP), true);
     assert.equal(cancelledFetchMessage('Cannot load https://example.com/x.js due to access control checks.', TRIP), false);
     assert.equal(cancelledFetchMessage('Cannot load http://localhost:3457/tools/subway/raptor.js due to something else.', TRIP), false);
+});
+
+// As it made the Trip page's shares and "Trip from here" fail on CI's iPhone
+// (17 and 18 December 2026, on main and #420): leaving the Trip page cut off a
+// module it was loading, and WebKit said so in the same millisecond as the next
+// page was asked for, before or after it
+const fakePage = () => {
+    const main = {};
+    const page = Object.assign(new EventEmitter(), { mainFrame: () => main });
+    const request = (frame = main, navigation = true) => ({ frame: () => frame, isNavigationRequest: () => navigation });
+    return { page, main, request };
+};
+
+test('a module cut off as the page is left is forgiven while the next page is on its way, and not before or after', () => {
+    const { page, main, request } = fakePage();
+    const leaving = whileLeaving(page);
+    assert.equal(leaving.now(), false, 'on the page');
+    page.emit('request', request(main, false));
+    page.emit('request', request({}));
+    assert.equal(leaving.now(), false, 'a script, or a frame inside the page, going somewhere');
+    page.emit('request', request());
+    assert.equal(leaving.now(), true, 'the next page asked for');
+    page.emit('request', request());
+    assert.equal(leaving.now(), true, 'and redirected');
+    page.emit('framenavigated', {});
+    assert.equal(leaving.now(), true);
+    page.emit('framenavigated', main);
+    assert.equal(leaving.now(), false, 'the next page is in its place: its own modules must load');
+    page.emit('request', request());
+    page.emit('requestfailed', request());
+    assert.equal(leaving.now(), false, 'the next page never came: still on this one');
+});
+
+test('a module cut off just before the next page is asked for is forgiven too; one failing long before isn\'t', () => {
+    const { page, request } = fakePage();
+    let now = 1000;
+    const leaving = whileLeaving(page, () => now);
+    page.emit('request', request());
+    assert.equal(leaving.askedAfter(1000), true, 'the same moment');
+    assert.equal(leaving.askedAfter(990), true, 'just before');
+    assert.equal(leaving.askedAfter(500), false, 'failed on the page, long before it was left');
+    assert.equal(leaving.askedAfter(1001), false, 'after the page was asked for: now() says');
+    now = 3000;
+    assert.equal(leaving.askedAfter(2990), false, 'nothing asked for after it');
 });
