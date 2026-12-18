@@ -459,14 +459,20 @@ export function search(db, query, limit = 10) {
 
 /** @param {Places} db @param {Scored[]} list @param {number | null} n @param {number} limit */
 function rank(db, list, n, limit) {
-    return list
+    const all = list
             .flatMap(x => { const at = answer(x.e, n); return at ? [{ ...x, at }] : []; })
-            .sort((a, b) => (b.s - KIND_ORDER[b.at.kind]) - (a.s - KIND_ORDER[a.at.kind]))
-            // A street on a border is kept in both towns: once is enough here
-            .filter((x, i, all) => !all.slice(0, i).some(y => y.e.type === x.e.type && y.e.names[0] === x.e.names[0] && meters(y.at, x.at) < 150))
-            .slice(0, limit)
-            .map(x => ({
-                name: x.e.names[0], town: db.towns[x.e.town]?.name ?? '', type: x.e.type, placeKind: x.e.kind, lineNames: x.e.type === 'place' ? x.e.lines : [], n,
-                numbers: x.e.count, ...x.at, lat: round(x.at.lat), lng: round(x.at.lng),
-            }));
+            .sort((a, b) => (b.s - KIND_ORDER[b.at.kind]) - (a.s - KIND_ORDER[a.at.kind]));
+    // A street on a border is kept in both towns: once is enough here. Looked
+    // for only until there are enough: a word of one letter matches tens of
+    // thousands, and comparing them all with each other blocked the server
+    /** @type {typeof all} */
+    const kept = [];
+    for (let i = 0; i < all.length && kept.length < limit; i++) {
+        const x = all[i];
+        if (!all.slice(0, i).some(y => y.e.type === x.e.type && y.e.names[0] === x.e.names[0] && meters(y.at, x.at) < 150)) kept.push(x);
+    }
+    return kept.map(x => ({
+        name: x.e.names[0], town: db.towns[x.e.town]?.name ?? '', type: x.e.type, placeKind: x.e.kind, lineNames: x.e.type === 'place' ? x.e.lines : [], n,
+        numbers: x.e.count, ...x.at, lat: round(x.at.lat), lng: round(x.at.lng),
+    }));
 }

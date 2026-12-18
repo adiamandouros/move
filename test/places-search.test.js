@@ -217,3 +217,16 @@ test('a limit on how many', () => {
     assert.equal(search(db, 'Κύπρου').results.length, 2);
     assert.equal(search(db, 'Κύπρου', 1).results.length, 1);
 });
+
+test('one letter, matching tens of thousands, still answers at once', () => {
+    // Twenty thousand streets that all start with Α, each named apart. Looking
+    // for repeats among all of them took 2.6 s here, and the server answers
+    // nothing else meanwhile; only the first ten are needed (0.1 s)
+    const index = buildIndex(raw, rail).index;
+    const [, town, lines, pts] = index.streets[0];
+    const named = Array.from({ length: 20000 }, (_, i) => `Α${i.toString(24).replace(/./g, d => 'αβγδεζηθικλμνξοπρστυφχψω'[parseInt(d, 24)])}ου`);
+    const many = load({ ...index, streets: [...index.streets, ...named.map(name => [[name], town, lines, pts])] });
+    const started = performance.now();
+    assert.equal(search(many, 'α').results.length, 10);
+    assert.ok(performance.now() - started < 1000, `${Math.round(performance.now() - started)} ms`);
+});
