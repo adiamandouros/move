@@ -323,7 +323,12 @@ for (const lang of ['en', 'el']) {
         let several = 0;
         for (const { stop, lines } of first.stops) {
             const code = stop.id.slice('bus:'.length);
-            const offs = Map.groupBy(lines, line => any.find(ride => ride.board === stop.id && ride.line === line).alight.id);
+            // The lines by where they get off (no Map.groupBy: Node 20 hasn't it)
+            const offs = new Map();
+            for (const line of lines) {
+                const off = any.find(ride => ride.board === stop.id && ride.line === line).alight.id;
+                offs.set(off, [...offs.get(off) ?? [], line]);
+            }
             const row = view.slice(view.indexOf(`data-stop="${code}"`)).split('</li>')[0];
             const said = [...row.split('<div class="trip-stop-off">')[1].matchAll(/<div>(.*?)<\/div>/gs)].map(([, one]) => one);
             assert.equal(said.length, offs.size, code);
