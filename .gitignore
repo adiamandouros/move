@@ -1,6 +1,6 @@
 node_modules/
 .env
-.claude/settings.local.json
+.claude/settings.local.json*
 data/raw/
 data/build/
 data/build.next/
