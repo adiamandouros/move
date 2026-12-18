@@ -224,6 +224,8 @@ test('a last bus that can be any of several carries every ride it can be: each l
         for (const line of lines) assert.ok(any.some(r => r.board === stop.id && r.line === line && JSON.stringify(r.along[0]) === JSON.stringify(position(stop))), `${line} from ${stop.id}`);
     }
     assert.ok(any.every(r => r.along.length >= 2 && r.past.length <= PAST_STOPS));
+    // Each with the stop it gets off at, for the page to say (PL-01)
+    assert.ok(any.every(r => r.alight?.id === city.stops[city.routes[r.route].stops[r.to]].id));
     // Once each
     assert.equal(new Set(any.map(r => `${r.line} ${JSON.stringify(r.along)}`)).size, any.length);
     // From the door, the same; a way with no bundle, none
@@ -307,6 +309,40 @@ for (const lang of ['en', 'el']) {
         for (const stop of first.stops.slice(3)) assert.ok(more.includes(link(stop)) && !shown.includes(link(stop)), stop.stop.id);
         assert.ok(more.includes(s['trip.more-stops'].replace('{count}', first.stops.length - 3)));
         assert.ok(nothingUnder(view), 'nothing under the answer');
+    });
+
+    // Each line gets off at its own stop nearest the door: said under each
+    // stop's row, as a bus ride's "Exit at" (PL-01)
+    test(`${lang}: each stop of "Any of these buses" says where its lines get off: one stop for them all said once, else each stop with its lines`, () => {
+        const ways = halfWays(clear, at(12).seconds);
+        const view = String(r.renderHalf(network, clear.kind, ways, fix, { ...at(12), now: at(12).seconds }));
+        check(view);
+        const [first] = clear.rows;
+        const { any } = first.options.find(Boolean).rides.at(-1);
+        const named = stop => lang === 'el' ? stop.names.el : stop.names.en || latinName(stop.names.el);
+        let several = 0;
+        for (const { stop, lines } of first.stops) {
+            const code = stop.id.slice('bus:'.length);
+            // The lines by where they get off (no Map.groupBy: Node 20 hasn't it)
+            const offs = new Map();
+            for (const line of lines) {
+                const off = any.find(ride => ride.board === stop.id && ride.line === line).alight.id;
+                offs.set(off, [...offs.get(off) ?? [], line]);
+            }
+            const row = view.slice(view.indexOf(`data-stop="${code}"`)).split('</li>')[0];
+            const said = [...row.split('<div class="trip-stop-off">')[1].matchAll(/<div>(.*?)<\/div>/gs)].map(([, one]) => one);
+            assert.equal(said.length, offs.size, code);
+            for (const [i, [id, these]] of [...offs].entries()) {
+                const off = any.find(ride => ride.alight.id === id).alight;
+                assert.ok(said[i].includes(`${s['subway.exit-at']} <strong>${named(off)}</strong>`), `${code}: ${said[i]}`);
+                const plates = [...said[i].matchAll(/<span class="bus-plate[^"]*"[^>]*>([^<]*)</g)].map(([, line]) => line);
+                assert.deepEqual(plates, offs.size > 1 ? these : [], code);
+            }
+            if (offs.size > 1) several++;
+        }
+        assert.ok(several > 0, 'a stop whose lines get off at different stops');
+        assert.ok(first.stops.some(({ stop, lines }) => lines.length > 1 && new Set(lines.map(line => any.find(ride => ride.board === stop.id && ride.line === line).alight.id)).size === 1),
+            'a stop whose lines all get off at one');
     });
 
     test(`${lang}: after a metro ride, each stop of "Then any of these buses" says its own way out, above its row (Road · 17)`, () => {

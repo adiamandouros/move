@@ -64,10 +64,11 @@ const CITY_ONLY = new Set([...ON_THE_ROAD, 'suburban']);
 /**
  * One of the rides a way's last bus can be when any of several will do
  * (Road · 15): the line `line` from the stop `board` (its id), `along` and
- * `past` as a ride's, to the stop it gets off at nearest the door; `route`
- * and the places `from` and `to` in its stops, by which the way is timed as
- * that bus once the rider is on it (liveWay)
- * @typedef {{ board: string, line: string, along: [number, number][], past: [number, number][], route: number, from: number, to: number }} AnyRide
+ * `past` as a ride's, to the stop it gets off at nearest the door (`alight`;
+ * none on a ride kept from before it was added); `route` and the places
+ * `from` and `to` in its stops, by which the way is timed as that bus once
+ * the rider is on it (liveWay)
+ * @typedef {{ board: string, line: string, alight?: import('/tools/subway/city.js').Stop, along: [number, number][], past: [number, number][], route: number, from: number, to: number }} AnyRide
  */
 /**
  * A way with a bus, as one of the Trip page's options: `rides`, its walks
@@ -245,7 +246,7 @@ export function anyRides(planner, stops, egress) {
             seen.add(key);
             const where = (/** @type {number} */ i) => position(planner.stops[route.stops[i]]);
             rides.push({
-                board: planner.stops[stop].id, line: route.line, route: index, from: at, to: off,
+                board: planner.stops[stop].id, line: route.line, alight: planner.stops[route.stops[off]], route: index, from: at, to: off,
                 along: route.stops.slice(at, off + 1).map((_, i) => where(at + i)),
                 past: route.stops.slice(off + 1, off + 1 + PAST_STOPS).map((_, i) => where(off + 1 + i)),
             });

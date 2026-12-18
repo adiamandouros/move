@@ -299,6 +299,8 @@ test.describe('the trip page', () => {
         await expect(best).toContainText('Best on most departures');
         await expect(best).toContainText('Any of these buses, whichever comes first:');
         await expect(best.locator('.bus-plate').first()).toBeVisible();
+        // Each stop says where its buses get off, as a bus ride does
+        await expect(best.locator('.trip-stop').first().locator('.trip-stop-off')).toHaveText(/^Exit at \S/);
         await expect(page.locator('#trip-checking')).toHaveCount(0);
         const more = best.locator('.trip-more');
         await expect(more.locator('summary')).toHaveText(/^\d+ more stops$/);

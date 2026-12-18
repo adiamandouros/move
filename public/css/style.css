@@ -2522,6 +2522,26 @@ body {
     padding-top: var(--wh-space-3);
 }
 
+/* Under a stop's row, where its lines get off, as a bus ride's "Exit at"
+   (.leg-action), in the row's indent; the line between the rows under it */
+.trip-stop-off {
+    display: grid;
+    row-gap: var(--wh-space-1);
+    padding: 0 0 var(--wh-space-2) var(--wh-space-3);
+    font-size: var(--wh-fs-sm);
+    color: var(--wh-text-soft);
+    border-bottom: 1px solid var(--wh-divider);
+}
+
+.trip-stop-off strong {
+    color: var(--bs-body-color);
+}
+
+.trip-stop:has(.trip-stop-off) .stop-item,
+.trip-stop:last-child .trip-stop-off {
+    border-bottom: none !important;
+}
+
 /* Paused, unavailable or older live times, above the answer, as on the Buses page */
 .trip-live-status {
     margin-bottom: var(--wh-space-3);
