@@ -121,10 +121,20 @@ test('Greek text names a tool\'s page by its title, never its tab\'s short name,
     const greek = Object.entries(pages).filter(([path]) => path === '/el' || path.startsWith('/el/'));
     assert.ok(greek.length > 0);
     for (const tool of tools.filter(t => t.shortTitle && t.shortTitle.el !== t.title.el)) {
-        const byShortName = new RegExp(`σελίδας? «?${tool.shortTitle.el}(?!\\p{L})`, 'u');
+        const byShortName = new RegExp(`σελίδ(α|ας|ες) (\\p{L}+, )*«?${tool.shortTitle.el.replace('.', '\\.')}(?!\\p{L})`, 'u');
         for (const [path, html] of greek) assert.doesNotMatch(html, byShortName, `${path} names the ${tool.id} page «${tool.shortTitle.el}»: use «${tool.title.el}»`);
     }
     assert.match(pages['/el/privacy'], /στη σελίδα Σχεδιασμός διαδρομής/);
+});
+
+test('the about pages name every page that works offline: in English as the bottom bar does, in Greek by its title', () => {
+    const offline = tools.filter(tool => tool.offline);
+    assert.ok(offline.length > 1);
+    const sentence = path => pages[path].split('</p>').find(p => /without a connection|χωρίς σύνδεση/.test(p)) ?? '';
+    for (const tool of offline) {
+        assert.ok(sentence('/about').includes((tool.shortTitle ?? tool.title).en), `/about: ${tool.id}`);
+        assert.ok(sentence('/el/about').includes(tool.title.el), `/el/about: ${tool.id}`);
+    }
 });
 
 test('the about pages credit the author with a link to their GitHub profile', () => {
