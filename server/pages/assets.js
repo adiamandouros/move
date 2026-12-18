@@ -55,17 +55,22 @@ const SHELL_DIRS = ['css', join('js', 'core')];
 // a deploy (and so did the service worker, which fills its cache through the
 // browser's), mixing them with new pages. Scripts import each other by plain
 // URL; every page's import map points each one at its version (importMap).
+// Kept by the file on disk (or '/icons.svg'), never by the URL as asked:
+// /tools/trip///main.js and /tools/trip/%6Dain.js are the same file, and a
+// map keyed by what anyone can type would grow without end.
 /** @type {Map<string, string>} */
 const versions = new Map();
-/** @param {string} url */
-export function versionOf(url) {
-    let version = versions.get(url);
+/** @param {string} file */
+function versionOfFile(file) {
+    let version = versions.get(file);
     if (version === undefined) {
-        const hash = createHash('sha256').update(url === '/icons.svg' ? iconSprite() : readFileSync(fileAt(url)));
-        versions.set(url, version = hash.digest('hex').slice(0, 10));
+        const hash = createHash('sha256').update(file === '/icons.svg' ? iconSprite() : readFileSync(file));
+        versions.set(file, version = hash.digest('hex').slice(0, 10));
     }
     return version;
 }
+/** @param {string} url */
+export const versionOf = url => versionOfFile(url === '/icons.svg' ? url : fileAt(url));
 
 // The file on disk an asset URL is served from
 /** @param {string} url */
@@ -82,7 +87,7 @@ const VERSIONED = /^(\/(css|js|tools|vendor)\/.+\.(css|js)|\/icons\.svg)(#.*)?$/
 /** @param {string} url */
 export const versioned = url => url.replace(VERSIONED, (_, file, _dir, _ext, hash = '') => `${file}?v=${versionOf(file)}${hash}`);
 
-// How long browsers keep a file asked for at `url`: for good when its ?v= is
+// How long browsers keep `file` (on disk, or '/icons.svg'): for good when its ?v= is
 // the file's version now, so it's never asked for again. A ?v= that isn't (a
 // page from before a deploy asking for a file that has changed since) gets
 // today's file, which mustn't be kept under the old address, so it's checked
@@ -91,21 +96,22 @@ export const versioned = url => url.replace(VERSIONED, (_, file, _dir, _ext, has
 // version, but an old copy of a font is harmless.
 const KEPT_FOR_GOOD = 'public, max-age=31536000, immutable';
 const FONT_CACHE = 'public, max-age=2592000';
-/** @param {string} url @param {string} [v] */
-export function cacheControl(url, v) {
-    if (v) return v === versionOf(url) ? KEPT_FOR_GOOD : 'no-cache';
-    return url.endsWith('.woff2') ? FONT_CACHE : 'no-cache';
+/** @param {string} file @param {string} [v] */
+export function cacheControl(file, v) {
+    if (v) return v === versionOfFile(file) ? KEPT_FOR_GOOD : 'no-cache';
+    return file.endsWith('.woff2') ? FONT_CACHE : 'no-cache';
 }
 
 // Files served as they are (the tools' scripts, Bootstrap, Roboto, public/),
-// kept as cacheControl says. LiteSpeed serves public/ itself on the live
-// server, with its own 7 days.
+// kept as cacheControl says, by the file send found (the request's path is
+// still percent-encoded, so it can't name the file). LiteSpeed serves public/
+// itself on the live server, with its own 7 days.
 /** @param {string} dir @param {object} [options] */
 export const staticFiles = (dir, options = {}) => express.static(dir, {
     ...options,
-    setHeaders: (res, _file) => {
-        const { req } = res;
-        res.set('Cache-Control', cacheControl(`${req.baseUrl}${req.path}`, typeof req.query.v === 'string' ? req.query.v : undefined));
+    setHeaders: (res, file) => {
+        const { v } = res.req.query;
+        res.set('Cache-Control', cacheControl(file, typeof v === 'string' ? v : undefined));
     },
 });
 

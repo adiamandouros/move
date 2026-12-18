@@ -101,6 +101,23 @@ test('the tools\' scripts, Bootstrap and public/ are kept for good at their vers
     }
 });
 
+test('a file asked for under another spelling of its name is served and kept as that file, and the server lives on', async () => {
+    // send finds the file after decoding %XX and folding slashes; the version
+    // must come from that file, not from the URL as typed (which once threw
+    // inside send's callback and took the whole process down)
+    for (const [url, spelling] of [
+        ['/tools/trip/controller.js', '/tools/trip/%63ontroller.js'],
+        ['/tools/trip/controller.js', '/tools/trip///controller.js'],
+        ['/vendor/bootstrap/css/bootstrap.min.css', '/vendor/bootstrap/css/%62ootstrap.min.css'],
+    ]) {
+        const res = await fetch(`${base}${spelling}?v=${versionOf(url)}`);
+        assert.equal(res.status, 200, spelling);
+        assert.equal(res.headers.get('cache-control'), 'public, max-age=31536000, immutable', spelling);
+        assert.equal((await fetch(`${base}${spelling}?v=x`)).headers.get('cache-control'), 'no-cache', spelling);
+    }
+    assert.equal((await fetch(`${base}/tools/trip/controller.js`)).status, 200);
+});
+
 test('the service worker precaches the versioned stylesheets and scripts', async () => {
     const sw = await (await fetch(`${base}/sw.js`)).text();
     const precache = JSON.parse(sw.match(/const PRECACHE = (\[[\s\S]*?\]);/)[1]);
