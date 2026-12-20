@@ -16,6 +16,7 @@ import { latinName } from '../../public/js/core/text.js';
 import { DAY_STARTS, hourRows, lineStops, marksOf, middleRides, minutesIn, timesAt, timetableRows, wayWords } from '../../public/js/core/line-times.js';
 import { minutesMark } from '../../public/js/core/times.js';
 import { tripLink } from '../../public/js/core/trip-link.js';
+import { clockTime } from '../../public/js/core/metro.js';
 import { athensNow } from '../../tools/subway/client/network.js';
 import { LANGS, localPath, stringGetter } from './i18n.js';
 import { nearStop, stationPlaces } from './bus-near.js';
@@ -48,11 +49,9 @@ const ALL_DAY_GAP = 60;
 const PARTS = [DAY_STARTS, 6 * 60, 10 * 60, 16 * 60, 20 * 60, 22 * 60, 24 * 60 + DAY_STARTS];
 
 const DAY = 24 * 60;
-/** @param {number} n */
-const two = n => String(n).padStart(2, '0');
 // Minutes after a day's midnight as a clock time, past midnight too: 1505 → "01:05"
 /** @param {number} minutes */
-export const clock = minutes => `${two(Math.floor(minutes / 60) % 24)}:${two(minutes % 60)}`;
+export const clock = minutes => clockTime(minutes * 60);
 
 // The day whose buses run now: today's, from 04:30 (Athens), with its
 // weekday (0 = Sunday)

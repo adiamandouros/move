@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { athensNow } from '../../tools/subway/client/network.js';
 import { STOP_CODE } from './check-output.js';
+import { KINDS } from './shared.js';
 
 // Build bus-rides.json: how long buses really take between two stops, by
 // route, hour and kind of day, from the buses the server saw pass
@@ -22,7 +23,6 @@ export const RIDE_DAYS = 91;
 // A longer gap between two passes of the same bus isn't one ride
 const MAX_RIDE_S = 90 * 60;
 const DAY = /^(\d{4}-\d{2}-\d{2})\.jsonl$/;
-const KINDS = ['su', 'wd', 'wd', 'wd', 'wd', 'wd', 'sa'];
 
 /** @typedef {import('./oasa-network.js').Network} Network */
 /** @typedef {ReturnType<typeof readPasses>['passes'][number]} Pass */
