@@ -851,7 +851,7 @@ for (const lang of ['en', 'el']) {
         const [ride] = way.option.rides;
         const key = `bus/040/${ride.board.id}/${ride.alight.id}`;
         const id = `stations-${key.replace(/[^a-z0-9]+/gi, '-')}`;
-        const count = (ride.stops === 1 ? s['trip.bus-stop-count'] : s['trip.bus-stops-count']).replace('{count}', ride.stops);
+        const count = (ride.stops === 1 ? s['subway.tram-stop-count'] : s['subway.tram-stops-count']).replace('{count}', ride.stops);
         const html = drawn(way);
         check(html);
         const name = lang === 'el' ? ride.alight.names.el : ride.alight.names.en || latinName(ride.alight.names.el);
@@ -859,7 +859,7 @@ for (const lang of ['en', 'el']) {
         assert.ok(html.includes(`<span class="leg-ride">${mark(23)} · <button type="button" class="leg-stops-toggle" data-leg="${key}" aria-expanded="false" aria-controls="${id}">${count}`), 'OASA\'s minutes, no "~"');
         assert.ok(!html.includes(s['trip.stops'].split('{count}')[1].split('{place}')[0]), 'no "N stops to …" line');
         // Its stops on the way, closed: every one from where it boards to where it gets off, each its row on the Buses page
-        const list = html.match(new RegExp(`<ol class="leg-stations" id="${id}" aria-label="${s['trip.bus-stops-on-way']}" hidden>([\\s\\S]*?)</ol>`));
+        const list = html.match(new RegExp(`<ol class="leg-stations" id="${id}" aria-label="${s['subway.tram-leg-stations']}" hidden>([\\s\\S]*?)</ol>`));
         assert.ok(list, 'closed');
         const links = [...list[1].matchAll(/<a href="([^"]+)">/g)].map(m => m[1]);
         assert.equal(links.length, ride.stops + 1);
@@ -868,7 +868,7 @@ for (const lang of ['en', 'el']) {
         assert.ok(list[1].split('</li>').at(-2).includes('pill-s'), 'the lines of the station by it');
 
         const opened = String(r.renderHalf(network, shown.kind, ways, station('syntagma'), { now, weekday: 3, live: { way: view(way) }, stations: { [key]: true } }));
-        assert.ok(opened.includes(`aria-expanded="true" aria-controls="${id}"`) && opened.includes(`id="${id}" aria-label="${s['trip.bus-stops-on-way']}">`), 'open as the rider left it');
+        assert.ok(opened.includes(`aria-expanded="true" aria-controls="${id}"`) && opened.includes(`id="${id}" aria-label="${s['subway.tram-leg-stations']}">`), 'open as the rider left it');
 
         // Not there on OASA's word yet: the timetable's ride, with "~"
         const guessed = timed(busThenTrain, { [BOARD]: board }).option.rides[0];
@@ -1052,7 +1052,7 @@ for (const lang of ['en', 'el']) {
 
     test(`${lang}: paused, unavailable or older live times, said above the answer: an error when they can't be had, a warning when the answer may be off; paused with a button`, () => {
         check(r.liveNotice('paused'));
-        assert.match(String(r.liveNotice('paused')), new RegExp(`${s['trip.live-paused']} <button type="button" class="btn btn-link btn-sm p-0 align-baseline">${s['trip.live-resume']}</button>`));
+        assert.match(String(r.liveNotice('paused')), new RegExp(`${s['trip.live-paused']} <button type="button" class="btn btn-link btn-sm p-0 align-baseline">${s['buses.resume']}</button>`));
         assert.deepEqual(notices(r.liveNotice('paused')).map(({ tone, icon }) => [tone, icon]), [['warn', 'warning']]);
         assert.deepEqual(notices(r.liveNotice('unavailable')), [{ tone: 'danger', icon: 'error', text: s['trip.live-unavailable'] }]);
         assert.deepEqual(notices(r.liveNotice('stale')), [{ tone: 'warn', icon: 'warning', text: s['trip.live-stale'] }]);
