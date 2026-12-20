@@ -431,14 +431,6 @@ body {
     }
 }
 
-/* .active too: Bootstrap's .btn.active:focus-visible would otherwise win and
-   drop the ring on the current page's link */
-.nav-btn:focus-visible,
-.nav-btn.active:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
-}
-
 /* In the sidebar's column the links keep their own height (flex: 1 above is
    for the bottom bar, where they share the width) */
 /* In the bottom bar the whole fifth is the label's: Greek labels
@@ -468,10 +460,14 @@ body {
 /* ── Home, offline and not-found pages ── */
 
 .home-view,
-.message-view {
+.message-view,
+.info-view,
+.subway-view,
+.station-view,
+.prose-view {
     max-width: 45rem;
     margin: 0 auto;
-    padding: 1.5rem 1rem;
+    padding: var(--wh-space-6) var(--wh-space-4);
 }
 
 .message-view {
@@ -505,11 +501,6 @@ body {
 .tool-tile:hover {
     border-color: var(--bs-primary);
     background-color: var(--wh-tertiary-bg-hover);
-}
-
-.tool-tile:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
 }
 
 .tool-tile .icon {
@@ -622,12 +613,6 @@ body {
     border-color: var(--bs-primary);
 }
 
-.home-where:focus-visible,
-.star-chip:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
-}
-
 .home-stars {
     display: flex;
     flex-wrap: wrap;
@@ -712,12 +697,18 @@ body {
     font-variant-numeric: tabular-nums;
 }
 
-.near-stop-link {
+/* Plain names, in the text's colour: a blue underlined link on every line
+   is too heavy. Still links: underlined while pointed at */
+.near-stop-link,
+.leg-stations a,
+.announcement a {
     color: var(--bs-body-color);
     text-decoration: none;
 }
 
-.near-stop-link:hover {
+.near-stop-link:hover,
+.leg-stations a:hover,
+.announcement a:hover {
     text-decoration: underline;
 }
 
@@ -1033,12 +1024,17 @@ body {
     flex-shrink: 0;
 }
 
-.directions-btn:hover {
+.directions-btn:hover,
+.stop-favourite:hover,
+.line-favourite:hover {
     color: var(--bs-primary);
     background-color: rgba(var(--bs-primary-rgb), 0.08);
 }
 
-.directions-btn:focus-visible {
+.directions-btn:focus-visible,
+.stop-favourite:focus-visible,
+.line-favourite:focus-visible,
+.line-heading:focus-visible {
     outline: none;
     box-shadow: var(--focus-ring);
     border-radius: var(--wh-radius-sm);
@@ -1066,29 +1062,11 @@ body {
 
 /* A stop's star and walking directions: their icons as far apart as the
    walking figure from the row's end, the rest of each target on its outer side */
-.stop-favourite {
-    width: auto;
-    min-width: 0;
-    padding: 0 0.6em;
-}
-
+.stop-favourite,
 .stop-actions .directions-btn {
     width: auto;
     min-width: 0;
     padding: 0 0.6em;
-}
-
-.stop-favourite:hover,
-.line-favourite:hover {
-    color: var(--bs-primary);
-    background-color: rgba(var(--bs-primary-rgb), 0.08);
-}
-
-.stop-favourite:focus-visible,
-.line-favourite:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
-    border-radius: var(--wh-radius-sm);
 }
 
 /* Large text (about 18 letters wide): where the bus goes under its plate,
@@ -1365,8 +1343,6 @@ body {
 
 .subway-view {
     max-width: 32.5rem;
-    margin: 0 auto;
-    padding: var(--wh-space-6) var(--wh-space-4);
 }
 
 /* From and To: one block, two rows, each label small inside its row, the
@@ -1464,18 +1440,11 @@ body {
     transition: color 0.15s, background-color 0.15s;
 }
 
-.place-btn:hover {
+.place-btn:hover,
+.locate-btn:hover,
+.theme-switch button:hover {
     color: var(--bs-body-color);
     background-color: var(--bs-secondary-bg);
-}
-
-.place-btn:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
-}
-
-.place-btn[hidden] {
-    display: none;
 }
 
 /* On: blue, the icon filled, following where you are */
@@ -1516,16 +1485,6 @@ body {
     padding: 0 var(--wh-space-2);
     font-size: var(--wh-fs-sm);
     color: var(--bs-secondary-color);
-}
-
-.locate-btn:hover {
-    color: var(--bs-body-color);
-    background-color: var(--bs-secondary-bg);
-}
-
-.locate-btn:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
 }
 
 .locate-status {
@@ -1624,18 +1583,16 @@ body {
     margin: var(--wh-space-2) 0 0 calc(1.25em + var(--wh-space-2));
 }
 
-.closable-chevron {
+.closable-chevron,
+.leg-stops-chevron,
+.route-chevron {
     transition: transform 0.15s;
 }
 
-.closable-notice[open] .closable-chevron {
+.closable-notice[open] .closable-chevron,
+.leg-stops-toggle[aria-expanded="true"] .leg-stops-chevron,
+.route-details[open] .route-chevron {
     transform: rotate(90deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .closable-chevron {
-        transition: none;
-    }
 }
 
 /* The step-free notice's lines, a little apart; under platforms with steps
@@ -2198,13 +2155,6 @@ body {
     margin: -0.25rem 0 0.75rem;
 }
 
-.trip-stand {
-    align-self: flex-start;
-    border: 1px solid var(--wh-control-edge);
-    border-radius: var(--wh-radius-round);
-    padding-inline: var(--wh-space-3);
-}
-
 .trip-card-head {
     display: flex;
     flex-wrap: wrap;
@@ -2297,11 +2247,6 @@ body {
     background-color: var(--wh-tertiary-bg-hover);
 }
 
-.trip-take:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
-}
-
 .trip-take-what {
     display: flex;
     flex-direction: column;
@@ -2319,12 +2264,6 @@ body {
 /* Its bus being checked as it's taken (decision 64): it does nothing meanwhile */
 .trip-take[aria-disabled="true"] {
     cursor: progress;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .trip-take {
-        transition: none;
-    }
 }
 
 /* Sized by its own width, for the rule after the steps' parts */
@@ -2547,7 +2486,8 @@ body {
     margin-bottom: var(--wh-space-3);
 }
 
-.trip-live-status button {
+.trip-live-status button,
+.bus-status button {
     color: inherit;
     font-weight: 600;
     text-decoration: underline;
@@ -2666,6 +2606,11 @@ body {
     margin-top: var(--wh-space-3);
 }
 
+.trip-stand {
+    align-self: flex-start;
+}
+
+.trip-stand,
 .trip-quicker-actions .locate-btn,
 .trip-trace-actions .locate-btn {
     border: 1px solid var(--wh-control-edge);
@@ -2758,20 +2703,6 @@ body {
     cursor: pointer;
 }
 
-.leg-stops-chevron {
-    transition: transform 0.15s;
-}
-
-.leg-stops-toggle[aria-expanded="true"] .leg-stops-chevron {
-    transform: rotate(90deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .leg-stops-chevron {
-        transition: none;
-    }
-}
-
 /* The stations on the way: dots on a strip in the line's colour, like the
    line maps in the trains; where it boards and gets off in bold */
 .leg-stations {
@@ -2825,17 +2756,6 @@ body {
     border: 3px solid var(--strip);
     border-radius: var(--wh-radius-round);
     background: var(--bs-card-bg);
-}
-
-/* Plain names, in the text's colour: a blue underlined link on every line
-   is too heavy. Still links: underlined while pointed at */
-.leg-stations a {
-    color: var(--bs-body-color);
-    text-decoration: none;
-}
-
-.leg-stations a:hover {
-    text-decoration: underline;
 }
 
 /* A bus ride's stops, in the trip's card rather than a card of their own:
@@ -2931,13 +2851,10 @@ body {
     letter-spacing: 0.06em;
 }
 
+/* Where to change on the left, the arrival on the right (alone, with one route) */
 .route-option-label {
     margin-bottom: 0.625rem;
     white-space: nowrap;
-}
-
-/* Where to change on the left, the arrival on the right (alone, with one route) */
-.route-option-label {
     display: flex;
     gap: 0.75em;
 }
@@ -2974,23 +2891,9 @@ body {
     display: none;
 }
 
-.route-chevron {
-    transition: transform 0.15s;
-}
-
-.route-details[open] .route-chevron {
-    transform: rotate(90deg);
-}
-
 .route-details[open] .route-show,
 .route-details:not([open]) .route-hide {
     display: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .route-chevron {
-        transition: none;
-    }
 }
 
 /* The next trains: beside the line and direction, or under them when they
@@ -3009,7 +2912,6 @@ body {
 
 .lang-toggle-btn {
     color: var(--bs-secondary-color);
-    background: none;
     border: none;
     border-radius: var(--wh-radius-sm);
     transition: color 0.15s, background-color 0.15s;
@@ -3021,11 +2923,6 @@ body {
 .lang-toggle-btn:hover {
     color: var(--bs-body-color);
     background-color: var(--wh-secondary-bg-hover);
-}
-
-.lang-toggle-btn:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
 }
 
 .lang-options {
@@ -3051,7 +2948,6 @@ body {
     font-size: var(--wh-fs-xs);
 }
 
-
 /* Messages in place of the stops (render.js message); the page may move
    the keyboard to them, but they aren't controls */
 .bus-message-body {
@@ -3072,12 +2968,6 @@ body {
    and these 4px), or from a stop's or line's header (its padding alone) */
 .bus-status {
     margin: var(--wh-space-1) var(--wh-space-4) var(--wh-space-2);
-}
-
-.bus-status button {
-    color: inherit;
-    font-weight: 600;
-    text-decoration: underline;
 }
 
 .stop-lines {
@@ -3231,12 +3121,6 @@ body {
     align-self: stretch;
 }
 
-.line-heading:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
-    border-radius: var(--wh-radius-sm);
-}
-
 .line-toward {
     font-size: var(--wh-fs-sm);
     color: var(--bs-secondary-color);
@@ -3285,17 +3169,13 @@ body {
     line-height: 1.25;
 }
 
-/* The one shown, as the theme switch's choice: blue, a tint and a ring */
-.line-direction[aria-pressed="true"] {
+/* The direction shown and the theme chosen: blue, a tint, and a ring for
+   when colours are gone */
+.line-direction[aria-pressed="true"],
+.theme-switch button[aria-pressed="true"] {
     color: var(--bs-primary);
     background-color: rgba(var(--bs-primary-rgb), 0.1);
     box-shadow: inset 0 0 0 1px var(--bs-primary);
-}
-
-/* After the one shown, or its ring would replace the focus ring */
-.line-direction:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
 }
 
 /* Under the bar: today's hours and how often now, quiet but for the times */
@@ -3320,7 +3200,9 @@ body {
 }
 
 .line-page .breadcrumb-item + .breadcrumb-item::before,
-.line-page .breadcrumb-item.active {
+.line-page .breadcrumb-item.active,
+.station-view .breadcrumb-item + .breadcrumb-item::before,
+.station-view .breadcrumb-item.active {
     color: var(--bs-secondary-color);
 }
 
@@ -3519,10 +3401,6 @@ body {
     font-size: var(--wh-fs-sm);
 }
 
-.line-next[hidden] {
-    display: none;
-}
-
 .line-next-label {
     color: var(--bs-secondary-color);
 }
@@ -3588,11 +3466,6 @@ body {
     background-color: var(--bs-secondary-bg);
 }
 
-.line-day:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
-}
-
 /* Picked: the directions' look, its words in the darker blue text takes at this size */
 .line-day[aria-pressed="true"] {
     color: var(--bs-primary-text-emphasis);
@@ -3608,11 +3481,6 @@ body {
     padding: var(--wh-space-1);
     border: 1px solid var(--bs-border-color);
     border-radius: var(--wh-radius-sm);
-}
-
-.tt-frame:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
 }
 
 .tt-rows {
@@ -3722,11 +3590,6 @@ body {
     text-decoration: none;
 }
 
-.station-chip:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
-}
-
 /* The whole line for today, at the bottom: its facts in two columns */
 .line-whole {
     margin: var(--wh-space-6) var(--wh-space-4) var(--wh-space-4);
@@ -3803,12 +3666,6 @@ body {
 
 /* ── Info tool ── */
 
-.info-view {
-    max-width: 45rem;
-    margin: 0 auto;
-    padding: var(--wh-space-6) var(--wh-space-4);
-}
-
 /* The sections are Bootstrap's accordion, as separate cards */
 .info-accordion {
     --bs-accordion-bg: var(--bs-tertiary-bg);
@@ -3875,12 +3732,6 @@ body {
     background: none;
     border-radius: var(--wh-radius-sm);
     box-shadow: none;
-}
-
-/* Tables that scroll sideways on narrow phones can be scrolled with the keyboard */
-.table-responsive:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
 }
 
 .info-accordion .info-subtoggle:focus-visible {
@@ -3966,15 +3817,6 @@ body {
     list-style: none;
     padding-left: 0;
     margin-bottom: 0;
-}
-
-.announcement a {
-    color: var(--bs-body-color);
-    text-decoration: none;
-}
-
-.announcement a:hover {
-    text-decoration: underline;
 }
 
 .announcement-meta {
@@ -4218,10 +4060,6 @@ body {
     padding: 0.875rem var(--wh-space-1) 0.875rem var(--wh-space-4);
 }
 
-.install-card[hidden] {
-    display: none;
-}
-
 .install-logo {
     flex: none;
     margin-top: var(--wh-space-1);
@@ -4244,24 +4082,24 @@ body {
     color: var(--bs-secondary-color);
 }
 
-.install-close {
-    flex: none;
+.install-close,
+.lang-suggest-close {
     min-width: 2.75rem;
     min-height: 2.75rem;
-    margin-top: -0.625rem;
     color: var(--bs-secondary-color);
     background: none;
     border: none;
     border-radius: var(--wh-radius-sm);
 }
 
-.install-close:hover {
-    color: var(--bs-body-color);
+.install-close {
+    flex: none;
+    margin-top: -0.625rem;
 }
 
-.install-close:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
+.install-close:hover,
+.lang-suggest-close:hover {
+    color: var(--bs-body-color);
 }
 
 /* Stations by line, under the metro map */
@@ -4306,15 +4144,9 @@ body {
 
 /* ── Station pages (/subway/stations) ── */
 
-.station-view {
+.station-view,
+.prose-view {
     max-width: 40rem;
-    margin: 0 auto;
-    padding: var(--wh-space-6) var(--wh-space-4);
-}
-
-.station-view .breadcrumb-item + .breadcrumb-item::before,
-.station-view .breadcrumb-item.active {
-    color: var(--bs-secondary-color);
 }
 
 /* The station's name: the largest text there is */
@@ -4417,10 +4249,7 @@ body {
 
 /* Bootstrap's grey is too faint on the dark background: the lighter one, as
    the text around it has (the bus page's buttons too) */
-.station-title .btn-outline-secondary,
-.station-actions .btn-outline-secondary,
-#bus-actions .btn-outline-secondary,
-.search-results .btn-outline-secondary {
+.btn-outline-secondary {
     --bs-btn-color: var(--bs-secondary-color);
     --bs-btn-border-color: var(--bs-secondary-color);
     --bs-btn-hover-color: var(--bs-body-bg);
@@ -4436,9 +4265,6 @@ body {
 /* ── Pages of text (about, privacy, contact) ── */
 
 .prose-view {
-    max-width: 40rem;
-    margin: 0 auto;
-    padding: var(--wh-space-6) var(--wh-space-4);
     line-height: 1.6;
 }
 
@@ -4474,10 +4300,6 @@ body {
     border-radius: var(--wh-radius-round);
 }
 
-.theme-switch[hidden] {
-    display: none;
-}
-
 .theme-switch button {
     flex: 1 1 auto;
     min-height: 2.25rem;
@@ -4489,23 +4311,6 @@ body {
     font-size: var(--wh-fs-xs);
     font-weight: 600;
     white-space: nowrap;
-}
-
-.theme-switch button:hover {
-    color: var(--bs-body-color);
-    background-color: var(--bs-secondary-bg);
-}
-
-/* The choice made: the current tab's look, with an edge for when colours are gone */
-.theme-switch button[aria-pressed="true"] {
-    color: var(--bs-primary);
-    background-color: rgba(var(--bs-primary-rgb), 0.1);
-    box-shadow: inset 0 0 0 1px var(--bs-primary);
-}
-
-.theme-switch button:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
 }
 
 .site-menu .theme-switch {
@@ -4579,11 +4384,6 @@ body {
     background-color: var(--bs-secondary-bg);
 }
 
-.site-menu-link:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
-}
-
 /* The other language, first and in its own language */
 .menu-language {
     font-weight: 600;
@@ -4608,28 +4408,6 @@ body {
     .lang-suggest {
         margin: var(--wh-space-3) var(--wh-space-4) 0;
     }
-}
-
-.lang-suggest[hidden] {
-    display: none;
-}
-
-.lang-suggest-close {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    color: var(--bs-secondary-color);
-    background: none;
-    border: none;
-    border-radius: var(--wh-radius-sm);
-}
-
-.lang-suggest-close:hover {
-    color: var(--bs-body-color);
-}
-
-.lang-suggest-close:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
 }
 
 /* ── Ads (server/ads.js) ── */
@@ -4694,6 +4472,41 @@ body {
     --bs-btn-hover-border-color: var(--bs-primary);
     --bs-btn-active-bg: var(--bs-primary);
     --bs-btn-active-border-color: var(--bs-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .closable-chevron,
+    .leg-stops-chevron,
+    .route-chevron,
+    .trip-take {
+        transition: none;
+    }
+}
+
+/* Every control's focus ring, last: after .btn.active's (so the current
+   page's link keeps it) and after a pressed direction's ring. Tables that
+   scroll sideways on narrow phones are scrolled with the keyboard, so they
+   have it too */
+.nav-btn:focus-visible,
+.nav-btn.active:focus-visible,
+.tool-tile:focus-visible,
+.home-where:focus-visible,
+.star-chip:focus-visible,
+.place-btn:focus-visible,
+.locate-btn:focus-visible,
+.trip-take:focus-visible,
+.lang-toggle-btn:focus-visible,
+.line-direction:focus-visible,
+.line-day:focus-visible,
+.tt-frame:focus-visible,
+.station-chip:focus-visible,
+.table-responsive:focus-visible,
+.install-close:focus-visible,
+.theme-switch button:focus-visible,
+.site-menu-link:focus-visible,
+.lang-suggest-close:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
 }
 
 /* ── Forced colours (Windows high contrast) ──
