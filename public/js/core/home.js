@@ -147,7 +147,7 @@ function stationCard() {
             const end = localName(rail.stations[lineEnd(rail, line, dir)].name, language);
             return html`<li class="near-row">
                 ${linePill(line, rail.lines[line].name, 'l')}
-                <span class="near-to">${heardAfter(`, ${t('near.toward')}`, end, end)}<span class="sr-only">, </span></span>
+                <span class="near-to">${heardAfter(`, ${t('subway.toward')}`, end, end)}<span class="sr-only">, </span></span>
                 <span class="near-times" data-badges>${departures.map(d => departureChip(d, now, clock))}</span>
             </li>`;
         })}</ul>` : html`<p class="text-body-secondary small mb-0">${t('near.no-trains')}</p>`}
