@@ -2,7 +2,7 @@ import express from 'express';
 import { sharedHash } from '../../public/js/core/trip-link.js';
 import { LANGS, localPath } from '../pages/i18n.js';
 import { messageOf } from '../errors.js';
-import { clientKey, createClientLimiter } from '../oasa/limits.js';
+import { createClientLimiter, overLimit } from '../oasa/limits.js';
 import { MAX_QUERY } from './index.js';
 import { keyOf } from './search.js';
 
@@ -209,8 +209,7 @@ export function createShared({ fetch, find, log, limiter = createClientLimiter({
     const router = express.Router();
     for (const lang of LANGS) {
         router.post(localPath('/trip/shared', lang), express.urlencoded({ extended: false, limit: '8kb' }), async (req, res) => {
-            const wait = limiter.take(clientKey(req.ip), 1);
-            if (wait) return res.status(429).set('Retry-After', String(Math.ceil(wait / 1000))).type('text').send('Too many places shared; try again shortly');
+            if (overLimit(limiter, req, res, 1)) return res.type('text').send('Too many places shared; try again shortly');
             const shared = await placeShared(req.body ?? {}, { fetch, find, log });
             res.set('Cache-Control', 'no-store').redirect(303, `${localPath('/trip', lang)}${sharedHash(shared)}`);
         });

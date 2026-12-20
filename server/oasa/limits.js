@@ -58,3 +58,16 @@ export function clientKey(ip = '') {
     const groups = [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t];
     return `${groups.slice(0, 4).map(g => g.replace(/^0+(?=.)/, '')).join(':')}::/64`;
 }
+
+// Takes `cost` from the visitor's share. Over it, the answer is started as a
+// 429 with Retry-After and this returns true: the caller sends its own body.
+/**
+ * @param {{ take(key: string, cost: number): number }} limiter
+ * @param {import('express').Request} req @param {import('express').Response} res
+ * @param {number} cost
+ */
+export function overLimit(limiter, req, res, cost) {
+    const wait = limiter.take(clientKey(req.ip), cost);
+    if (wait) res.status(429).set('Retry-After', String(Math.ceil(wait / 1000)));
+    return wait > 0;
+}

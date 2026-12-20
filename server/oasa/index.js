@@ -5,7 +5,7 @@ import { createArrivals } from './arrivals.js';
 import { createBusPositions } from './bus-positions.js';
 import { createOasaClient } from './client.js';
 import { createPasses } from './passes.js';
-import { BUS_ROUTES_PER_MINUTE, clientKey, createClientLimiter } from './limits.js';
+import { BUS_ROUTES_PER_MINUTE, createClientLimiter, overLimit } from './limits.js';
 import { createUsage } from './usage.js';
 import { STOP_CODE } from '../data/check-output.js';
 
@@ -105,10 +105,9 @@ export function createBusApi({ routesFile, statusFile, stopsFile, passesDir = nu
         if (unknown.length) return res.status(400).json({ error: `Unknown stop code: ${unknown.join(', ')}` });
 
         const cached = stops.map(s => arrivals.isCached(s));
-        const wait = limiter.take(clientKey(req.ip), cached.filter(c => !c).length);
-        if (wait) {
+        if (overLimit(limiter, req, res, cached.filter(c => !c).length)) {
             usage.limited();
-            return res.status(429).set('Retry-After', String(Math.ceil(wait / 1000))).json({ error: 'Too many new stops; try again shortly' });
+            return res.json({ error: 'Too many new stops; try again shortly' });
         }
 
         const results = await Promise.all(stops.map(s => arrivals.stopArrivals(s)));
@@ -142,10 +141,9 @@ export function createBusApi({ routesFile, statusFile, stopsFile, passesDir = nu
         if (unknown.length) return res.status(400).json({ error: `Unknown route code: ${unknown.join(', ')}` });
 
         const kept = routes.map(r => positions.isCached(r));
-        const wait = routesLimiter.take(clientKey(req.ip), kept.filter(k => !k).length);
-        if (wait) {
+        if (overLimit(routesLimiter, req, res, kept.filter(k => !k).length)) {
             usage.limited();
-            return res.status(429).set('Retry-After', String(Math.ceil(wait / 1000))).json({ error: 'Too many routes; try again shortly' });
+            return res.json({ error: 'Too many routes; try again shortly' });
         }
         const results = await Promise.all(routes.map(r => positions.routePositions(r)));
         res.set('Cache-Control', 'no-store').json({ routes: Object.fromEntries(routes.map((r, i) => [r, results[i]])) });

@@ -5,7 +5,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import express from 'express';
 import { createBusApi } from '../server/oasa/index.js';
-import { clientKey, createClientLimiter, NEW_STOPS_PER_MINUTE } from '../server/oasa/limits.js';
+import { clientKey, createClientLimiter, NEW_STOPS_PER_MINUTE, overLimit } from '../server/oasa/limits.js';
 import { listen } from './support/listen.js';
 
 // Fair use of the request budget to OASA: known stops only, and a per-visitor
@@ -33,6 +33,26 @@ test('each client gets its allowance per minute; free requests always pass', () 
     assert.equal(limiter.take('b', 10), 0, 'another client is unaffected');
     t += 45_000;
     assert.equal(limiter.take('a', 10), 0, 'a new minute');
+});
+
+test('overLimit: within the share the answer is left alone; over it, a 429 with Retry-After in whole seconds, counted by /64', () => {
+    const limiter = createClientLimiter({ perMinute: 2, now, every: () => {} });
+    /** @param {string} ip */
+    const answer = ip => {
+        /** @type {{ status?: number, headers: Record<string, string> }} */
+        const sent = { headers: {} };
+        const res = {
+            /** @param {number} s */ status(s) { sent.status = s; return res; },
+            /** @param {string} k @param {string} v */ set(k, v) { sent.headers[k] = v; return res; },
+        };
+        // @ts-ignore: only what overLimit touches
+        return { over: overLimit(limiter, { ip }, res, 1), sent };
+    };
+    assert.deepEqual(answer('2a02:587:1:2::5'), { over: false, sent: { headers: {} } });
+    assert.deepEqual(answer('2a02:587:1:2::6'), { over: false, sent: { headers: {} } });
+    t += 500;
+    assert.deepEqual(answer('2a02:587:1:2::7'), { over: true, sent: { status: 429, headers: { 'Retry-After': '60' } } }, '59.5 s rounds up');
+    assert.equal(answer('203.0.113.7').over, false, 'another client is unaffected');
 });
 
 test('an address is forgotten once its minute is over, as the privacy page says, not once there are many', () => {
