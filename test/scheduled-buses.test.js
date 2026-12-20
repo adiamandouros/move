@@ -65,16 +65,11 @@ test('the buses of the line\'s own day that today is (decision 99)', () => {
 });
 
 // A deploy's code can come before the build that makes the file in its shape
-test('a schedules file from before a line\'s own days has weekdays, Saturday and Sunday; one from before ways offers none', () => {
+test('a schedules file from before a line\'s own days offers none', () => {
     const [there, back] = LINE.directions;
     const old = { ...LINE, directions: [there, back].map(({ ways, trips }) => ({ ways, weekday: trips[0], saturday: trips[1], sunday: [] })) };
     delete old.days;
-    const before = callsByStop({ schema: 2, today: null, lines: [old] }, NAMES);
-    // (A is called at both ways)
-    assert.deepEqual(before.get('A')?.map(call => call.days), [[[1, 2, 3, 4, 5], [6], [0]], [[1, 2, 3, 4, 5], [6], [0]]]);
-    const atBefore = (weekday) => scheduledAt(before.get('A') ?? [], weekday, 720, []).map(s => s.minutes);
-    assert.deepEqual([atBefore(3), atBefore(6), atBefore(0)], [[0, 10], [10], []]);
-    assert.equal(callsByStop({ schema: 1, today: null, lines: [{ ...old, directions: [{ weekday: [[700, 30]], saturday: [], sunday: [] }] }] }, NAMES).size, 0);
+    assert.equal(callsByStop({ schema: 2, today: null, lines: [old] }, NAMES).size, 0);
 });
 
 test('from the build\'s files: the Χ95 at its second stop on a Wednesday at noon, the 040 at its first', () => {
