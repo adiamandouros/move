@@ -74,10 +74,8 @@ jobs:
             url="https://wayhop.gr/admin/api/export/$file.json"
             # With its headers and the address that answered: an answer that
             # isn't the file is printed and kept for the run (scripts/answers.js)
-            read -r code address < <(curl -sS --max-time 60 -H "Authorization: Bearer $KEY" -D "$EXPORTED/$file.headers" \
-              -w '%{http_code} %{remote_ip}\n' "$url" -o "$EXPORTED/$file.json" || true)
-            # street.json: not there (404) on a server from before it, which has no edits of it
-            if [ "$file" = street ] && [ "$code" = 404 ]; then cp data/curated/street.json "$EXPORTED/street.json"; continue; fi
+            read -r address < <(curl -sS --max-time 60 -H "Authorization: Bearer $KEY" -D "$EXPORTED/$file.headers" \
+              -w '%{remote_ip}\n' "$url" -o "$EXPORTED/$file.json" || true)
             node scripts/answers.js "$url" "$EXPORTED/$file.json" "$EXPORTED/$file.headers" "$ANSWERS" "$address" || failed=1
           done
           [ -z "$failed" ]

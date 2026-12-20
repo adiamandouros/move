@@ -12,7 +12,7 @@ export function missing(entry) {
     return [
         !entry.exits?.length && 'exits',
         elevators !== 'none' && !elevators?.length && !NO_ELEVATOR_NEEDED.includes(entry.stepFree) && 'elevators',
-        // (an elevator from before they had names is a plain position)
+        // (an elevator from before they had names has only its position)
         Array.isArray(elevators) && elevators.some(lift => !lift?.name) && 'elevator names',
     ].filter(Boolean);
 }
