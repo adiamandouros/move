@@ -311,7 +311,7 @@ function linesNear(rail, stop) {
 // stations by it. id: the list's, for its button. open: whether it's open
 /** @param {Rail} rail @param {Ride} ride @param {string} id @param {boolean} open */
 function busStopsOnWay(rail, ride, id, open) {
-    return html`<ol class="leg-stations" id="${id}" aria-label="${t('trip.bus-stops-on-way')}"${!open && html` hidden`}>
+    return html`<ol class="leg-stations" id="${id}" aria-label="${t('subway.tram-leg-stations')}"${!open && html` hidden`}>
         ${ride.on.map(stop => {
             const lines = linesNear(rail, stop);
             return html`<li><a href="${viewHref({ stop: stop.id.slice('bus:'.length) })}">${stopName(rail, stop)}</a>${lines.length > 0 && html` ${pillList(lines)}`}</li>`;
@@ -332,7 +332,7 @@ function busAction(rail, ride, stations) {
     const minutes = minutesMark(Math.round((ride.arrives - ride.boards) / 60), t, { about: !(ride.live && 'off' in ride.live) });
     return html`<div class="leg-action mt-2">
             <span>${icon('get-off', 'me-2')}${t('subway.exit-at')} <strong>${stopName(rail, ride.alight)}</strong></span><span class="sr-only">, </span>
-            <span class="leg-ride">${minutes} · <button type="button" class="leg-stops-toggle" data-leg="${key}" aria-expanded="${String(open)}" aria-controls="${id}">${format(t(ride.stops === 1 ? 'trip.bus-stop-count' : 'trip.bus-stops-count'), { count: ride.stops })}${icon('more', 'leg-stops-chevron')}</button></span>
+            <span class="leg-ride">${minutes} · <button type="button" class="leg-stops-toggle" data-leg="${key}" aria-expanded="${String(open)}" aria-controls="${id}">${format(t(ride.stops === 1 ? 'subway.tram-stop-count' : 'subway.tram-stops-count'), { count: ride.stops })}${icon('more', 'leg-stops-chevron')}</button></span>
         </div>
         ${busStopsOnWay(rail, ride, id, open)}`;
 }
@@ -973,7 +973,7 @@ export function renderHalf(rail, kind, ways, to, { now, epoch = null, weekday, d
 // (decision 43); paused, with a button that asks again
 /** @param {ReturnType<typeof import('./live.js').liveStatus>} status */
 export function liveNotice(status) {
-    if (status === 'paused') return notice('warn', 'warning', html`${t('trip.live-paused')} <button type="button" class="btn btn-link btn-sm p-0 align-baseline">${t('trip.live-resume')}</button>`);
+    if (status === 'paused') return notice('warn', 'warning', html`${t('trip.live-paused')} <button type="button" class="btn btn-link btn-sm p-0 align-baseline">${t('buses.resume')}</button>`);
     if (status === 'unavailable') return notice('danger', 'error', t('trip.live-unavailable'));
     if (status === 'trains-unavailable') return notice('danger', 'error', t('trip.trains-live-unavailable'));
     if (status === 'all-unavailable') return notice('danger', 'error', t('trip.all-live-unavailable'));
