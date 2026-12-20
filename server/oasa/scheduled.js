@@ -33,7 +33,7 @@ export const MOST_EACH = 2;
 
 /**
  * Every stop's calls, from bus-schedules.json (read as the line pages read
- * it, lineSchedule: a file from before ways has none, nothing is offered
+ * it, lineSchedule: a file in an older shape has none, nothing is offered
  * until the build makes it again)
  * @param {BusSchedules} schedules @param {BusLines | null} lines
  * @returns {Map<string, Call[]>}

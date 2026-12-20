@@ -239,22 +239,14 @@ test('a line timed by the August feed says so; one with no times, or going round
 // A deploy's page code can come before the build that makes the file in its
 // shape (3 Dec 2026: every line page 500 until it did), or a build may keep
 // the old file when the new one fails its checks
-test('a schedules file from before a line\'s own days (schema 2) still draws the pages, on weekdays, Saturday and Sunday', () => {
-    // The Χ95's Saturday and Sunday one day now; in the old file, two kinds
-    const kinds = { weekday: 1, saturday: 6, sunday: 0 };
+test('a schedules file from before a line\'s own days (schema 2) still draws the pages, as if they had no times', () => {
     const old = { ...schedules, schema: 2, lines: schedules.lines.map(({ days, directions, ...l }) => ({ ...l, directions: directions.map(d => ({
-        ways: d.ways, ...Object.fromEntries(Object.entries(kinds).map(([kind, day]) => [kind, d.trips[dayOn(days, day)]])) })) })) };
+        ways: d.ways, weekday: d.trips[0], saturday: d.trips[1], sunday: d.trips[2] })) })) };
     const older = lineData(lines, stops, old, rail, trains, WEEKDAY);
-    const [before, now] = [older, data].map(d => lineView(d, line('040'), 'en', s('en')));
-    assert.deepEqual(before.days.map(d => [d.label, d.pressed]), [['Weekdays', true], ['Saturday', false], ['Sunday', false]]);
-    assert.deepEqual(before.directions.map(d => d.stops.length), [39, 38], 'its ways: ZAPPEIO too');
-    assert.equal(String(before.directions[0].timetable.rows), String(now.directions[0].timetable.rows));
-    assert.deepEqual(before.data.directions, now.data.directions);
-    const x95 = lineView(older, line('Χ95'), 'en', s('en'));
-    assert.deepEqual(x95.days.map(d => d.label), ['Weekdays', 'Saturday', 'Sunday']);
-    // One from before ways (schema 1): as if it had no times
-    const oldest = { ...old, schema: 1, lines: old.lines.map(l => ({ ...l, directions: l.directions.map(({ ways, ...d }) => d) })) };
-    assert.equal(lineView(lineData(lines, stops, oldest, rail, trains, WEEKDAY), line('040'), 'en', s('en')).timed, false);
+    const before = lineView(older, line('040'), 'en', s('en'));
+    assert.equal(before.timed, false);
+    assert.deepEqual(before.days.map(d => d.label), ['Weekdays', 'Saturday', 'Sunday']);
+    assert.equal(older.schedules.size, 0);
     // A file in today's shape is read as it is
     assert.equal(data.schedules.get('040'), schedules.lines.find(l => l.line === '040'));
 });

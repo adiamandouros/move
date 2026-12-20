@@ -6,8 +6,6 @@
 /** @typedef {import('../../types/data.js').Rail} Rail */
 /** @typedef {import('../../types/data.js').Trains} Trains */
 /** @typedef {import('../../types/pages.js').Lang} Lang */
-/** @typedef {import('../../public/js/core/days.js').DayKind} DayKind */
-/** @typedef {import('../../types/data.js').BusWay} Way */
 /** @typedef {import('./bus-near.js').Place} Place */
 import express from 'express';
 import { dayType, FROM_MONDAY } from '../../public/js/core/days.js';
@@ -129,23 +127,19 @@ export function lineFacts(trips) {
 
 // ── The page ────────────────────────────────────────────────────────────────
 
-// Weekdays, Saturday and Sunday, as a line's days: a line with no times
-// has them, and so has every line in a file from before a line's own days
+// Weekdays, Saturday and Sunday: the days of a line with no times
 const THREE_KINDS = [[1, 2, 3, 4, 5], [6], [0]];
 
 /**
- * A line's schedule as bus-schedules.json's schema 3 has it (decision 99).
- * One from before (schema 2: each direction's trips by kind of day) has
- * weekdays, Saturday and Sunday as its days: so a deploy whose page comes
- * before the build that makes the file again (or a build that can't) still
- * draws its pages. One older still (no ways): null, as if it had no times.
+ * A line's schedule as bus-schedules.json's schema 3 has it (decision 99),
+ * or null for one in an older shape (no days of its own): as if it had no
+ * times, so a deploy whose page comes before the build that makes the file
+ * again (or a build that can't) still draws its pages (3 Dec 2026: every
+ * line page 500 until it did)
  * @param {LineSchedule} schedule @returns {LineSchedule | null}
  */
 export function lineSchedule(schedule) {
-    if (Array.isArray(schedule.days)) return schedule;
-    if (!schedule.directions.every(direction => Array.isArray(direction?.ways))) return null;
-    const old = /** @type {({ ways: Way[] } & Record<DayKind, [number, number, number][]>)[]} */ (/** @type {unknown} */ (schedule.directions));
-    return { ...schedule, days: THREE_KINDS, directions: old.map(d => ({ ways: d.ways, trips: [d.weekday, d.saturday, d.sunday] })) };
+    return Array.isArray(schedule.days) ? schedule : null;
 }
 
 /**
