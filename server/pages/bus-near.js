@@ -9,8 +9,7 @@ import { STATION_PAGES } from '../../public/js/core/metro.js';
 // Which bus stops are near which stations, one rule both ways (decision 86):
 // a bus line's page names the metro and suburban railway stations its stops
 // are near ("Change to", bus-lines.js), and a station's page, the tram's
-// stops' too, the bus lines that stop near it ("Buses here", stations.js
-// and network-stations.js).
+// stops' too, the bus lines that stop near it ("Buses here", stations.js).
 
 // A stop this near a station, or one of its ways in, is near it: about 3'
 // on foot

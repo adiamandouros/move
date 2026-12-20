@@ -16,7 +16,6 @@ import { OPENED_HEADER, renderServiceWorker } from './service-worker.js';
 import { robotsTxt, sitemapXml } from './seo.js';
 import { fingerprint, pageDates } from './page-dates.js';
 import { railReader } from './rail-file.js';
-import { createNetworkStationPages } from './network-stations.js';
 import { createStationPages } from './stations.js';
 import { createLinePages } from './bus-lines.js';
 import { BUS_LINES_PATH } from '../../public/js/core/lines.js';
@@ -34,8 +33,7 @@ const READY_BUSES = '/js/core/ready-buses.js';
 //   assets.js           stylesheets, scripts and their versions
 //   icons.js            the icon sprite
 //   service-worker.js   what the service worker caches for offline use
-//   stations.js         the metro's station pages, built from rail.json
-//   network-stations.js the tram's and the suburban railway's, from rail.json and trains.json
+//   stations.js         the station pages of the metro, the tram and the suburban railway, from rail.json and trains.json
 //   bus-lines.js        a page for every bus line, from the bus files (decision 86)
 
 // Every page in sitePages (registry.js), rendered in each language, by path;
@@ -175,10 +173,7 @@ export function createPages(tools = loadTools(), { railFile, trainsFile, busFile
         }
     };
     // The station pages of each network, built from rail.json and trains.json (when there is one)
-    const stations = railFile ? [
-        createStationPages({ railFile, trainsFile, busStopsFile: busFiles?.stopsFile, renderPage, tools, origin: config.siteUrl, opened }),
-        ...createNetworkStationPages({ railFile, trainsFile, busStopsFile: busFiles?.stopsFile, renderPage, tools, origin: config.siteUrl, opened }),
-    ] : [];
+    const stations = railFile ? createStationPages({ railFile, trainsFile, busStopsFile: busFiles?.stopsFile, renderPage, tools, origin: config.siteUrl, opened }) : [];
     // The bus line pages, from the bus files, and the stations near their stops
     const lines = railFile && busFiles ? createLinePages({ ...busFiles, railFile, trainsFile, renderPage, tools, origin: config.siteUrl, opened, ...now && { now } }) : null;
     // Every page drawn from the data, by network, for the sitemap and its dates

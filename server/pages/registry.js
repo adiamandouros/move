@@ -135,7 +135,7 @@ export const NOT_FOUND = { title: 'notfound.title', index: false, content: (lang
 /** @type {Page} */
 export const SERVER_ERROR = { title: 'error.title', index: false, content: (lang, strings) => view('server/views/error.hbs')({}, { lang, strings }) };
 
-// Every network's station pages (stations.js, network-stations.js)
+// Every network's station pages (stations.js)
 export const STATION_PATHS = Object.values(STATION_PAGES).flatMap(base => [base, `${base}/*`]);
 
 // ── Tools ───────────────────────────────────────────────────────────────────

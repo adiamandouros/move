@@ -9,24 +9,26 @@ import { favouriteButton } from '../../public/js/core/favourites.js';
 import { format, formatDate, heardAfter, localName, walkingUrl } from '../../public/js/core/html.js';
 import { linePill, pillList, stationSign } from '../../public/js/core/lines.js';
 import { centralPlatformBadge, clockTime, diagramLegend, diagramSymbols, exitDiagram, lineEnd, liftCaution, STATION_PAGES, stopNote } from '../../public/js/core/metro.js';
-import { athensDate } from '../../tools/subway/client/network.js';
+import { athensDate, suburbanId, withSuburban, withTram } from '../../tools/subway/client/network.js';
 import { sendFresh } from '../http.js';
 import { LANGS, localPath, mergeStrings, stringGetter } from './i18n.js';
 import { railReader } from './rail-file.js';
-import { stationChanges } from './station-changes.js';
+import { stationChanges, stationWalks } from './station-changes.js';
 import { view } from './templates.js';
 import { busesHere, stationPoints } from './bus-near.js';
 
-// A page for every metro station, and an index of them, in English and Greek:
-// which carriage to ride for the exit, connections and first and last trains.
-// They're written from rail.json, so they're rendered on request (and kept
-// until rail.json changes) rather than at startup like the pages in
-// registry.js, and follow its weekly rebuild without a restart.
-//   /subway/stations, /subway/stations/<station id>, and the same under /el
+// A page for every station of each network, and an index of each, in English
+// and Greek (decision 55: one page per network, joined by the walks between
+// them): which carriage to ride for the exit on the metro, connections and
+// first and last trains. They're written from rail.json and trains.json, so
+// they're rendered on request (and kept until those change) rather than at
+// startup like the pages in registry.js.
+//   /subway/stations[/id]   the metro: rail.json, STASY's first and last trains, exits and lifts
+//   /tram/stops[/id]        rail.json's tram, by its timetable's typical week; every stop step-free (decision 101)
+//   /suburban/stations[/id] trains.json, by date, for the days it holds; access not known yet
 
 // The station pages' own strings; they use the subway page's too
 export const STATION_STRINGS = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'views', 'stations.json'), 'utf8'));
-const STATIONS_PATH = STATION_PAGES.metro;
 // Before the first data build there's no rail.json: the pages can't be drawn
 // yet, which isn't the same as there being no such page (errors.js: 503)
 const NOT_BUILT_YET = Object.assign(new Error('rail.json is not built yet'), { status: 503, retryAfter: 300 });
@@ -35,6 +37,72 @@ const ALL_NIGHT_GAP = 3600;
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 // Monday first, for grouping days like "Mon-Fri"
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
+
+/**
+ * What the pages are drawn from: rail.json, trains.json and bus-stops.json (null: not built)
+ * @typedef {{ rail: Rail, trains: import('../../types/data.js').Trains | null, busStops: import('../../types/data.js').BusStops | null }} Data
+ * @typedef {'metro' | 'tram' | 'suburban'} Network
+ */
+// Each network: its strings' prefix (stations.<prefix>title…), its pages'
+// address, its stations as schema.org has them, its stations and lines in
+// rail.json's shape (the tram's stops have no exits or STASY's hours:
+// networkView reads those on the metro only), and the subway planner's id
+// for one of them. trams: its times are the trams'.
+/** @type {Record<Network, { prefix: string, type: string, trams?: boolean, of: (data: Data) => Rail, plannerId: (data: Data, id: string) => string }>} */
+const NETWORKS = {
+    metro: { prefix: '', type: 'SubwayStation', of: ({ rail }) => rail, plannerId: (_, id) => id },
+    tram: {
+        prefix: 'tram-', type: 'LightRailStation', trams: true, of: ({ rail }) => /** @type {Rail} */ (/** @type {unknown} */ (rail.tram)),
+        // "-tram" where a metro station has its id (withTram)
+        plannerId: ({ rail }, id) => Object.hasOwn(rail.stations, id) ? `${id}-tram` : id,
+    },
+    suburban: {
+        prefix: 'suburban-', type: 'TrainStation', of: ({ trains }) => /** @type {Rail} */ (suburbanNetwork(/** @type {NonNullable<Data['trains']>} */ (trains))),
+        plannerId: ({ rail }, id) => suburbanId(withTram(rail), id),
+    },
+};
+
+// trains.json as rail.json's shape (withSuburban), by trains.json's own
+// station ids: a direction for each station its trains end at, with every
+// date's trains. null when it holds no trains. Worked out once for each
+// trains.json read (each page and request asks again)
+/** @type {WeakMap<import('../../types/data.js').Trains, Rail | null>} */
+const suburbanNetworks = new WeakMap();
+/** @param {import('../../types/data.js').Trains} trains */
+export function suburbanNetwork(trains) {
+    if (!suburbanNetworks.has(trains)) {
+        const date = Object.keys(trains.dates ?? {}).find(d => trains.dates[d].length);
+        suburbanNetworks.set(trains, date ? withSuburban(/** @type {Rail} */ ({ stations: {}, lines: {} }), trains, date) : null);
+    }
+    return /** @type {Rail | null} */ (suburbanNetworks.get(trains));
+}
+
+// First and last train leaving stop `index` on one direction on each of
+// `dates` ('YYYY-MM-DD'), from a timetable by date (timetable.dates, as
+// withSuburban builds the railway's): [{ date, first, last }], times in
+// seconds since that day's midnight; first and last null on a date with no
+// trains from here.
+/** @param {import('../../types/data.js').Timetable} timetable @param {number} index @param {string[]} dates */
+export function firstAndLastByDate(timetable, index, dates) {
+    return dates.map(date => {
+        const pattern = timetable.dates?.[date];
+        const times = (pattern === undefined ? [] : timetable.patterns[pattern]).flatMap(([start, p]) => {
+            const { stops, offsets } = timetable.profiles[p];
+            const i = stops.indexOf(index);
+            // Only trains that go on from here
+            return i !== -1 && i < stops.length - 1 ? [start + offsets[i]] : [];
+        });
+        return times.length ? { date, first: Math.min(...times), last: Math.max(...times) } : { date, first: null, last: null };
+    });
+}
+
+// "Today, Sun 15/11", or "Mon 16/11"
+/** @param {string} date @param {string} today @param {(key: string) => string} s */
+function dateText(date, today, s) {
+    const [, m, d] = date.split('-');
+    const day = `${s(`stations.day.${new Date(`${date}T12:00:00Z`).getUTCDay()}`)} ${d}/${m}`;
+    return date === today ? `${s('stations.today')}, ${day}` : day;
+}
 
 // First and last train leaving stop `index` on one direction, for each run of
 // days that look the same: [{ days: [1, 2, 3, 4, 5], first, last }], times in
@@ -111,7 +179,7 @@ export function mainDestination(hours, direction, index) {
 
 // "Mon-Fri", or "Sat, Sun", for a run of days (0 = Sunday)
 /** @param {number[]} list @param {(key: string) => string} s */
-export const daysText = (list, s) => list.length > 2
+const daysText = (list, s) => list.length > 2
     ? `${s(`stations.day.${list[0]}`)}-${s(`stations.day.${list.at(-1)}`)}`
     : list.map(d => s(`stations.day.${d}`)).join(', ');
 
@@ -139,17 +207,18 @@ function otherDestination(hours, main, further, name, time, s) {
 }
 
 /** @param {string} lineId */
-export const lineNumber = lineId => lineId.replace(/^\D+/, '');
+const lineNumber = lineId => lineId.replace(/^\D+/, '');
 
 // Where a station's page (or the index, for id null) sits in the site:
 // [{ name, path }] from the subway page to itself. Its view's breadcrumb and
 // its structured data both show it.
-/** @param {Rail} rail @param {string | null} id @param {Lang} lang @param {(key: string) => string} s */
-export function breadcrumb(rail, id, lang, s) {
+/** @param {Network} network @param {Data} data @param {string | null} id @param {Lang} lang @param {(key: string) => string} s */
+function networkCrumbs(network, data, id, lang, s) {
+    const path = STATION_PAGES[network];
     return [
         { name: s('stations.subway'), path: '/subway' },
-        { name: s('stations.title'), path: STATIONS_PATH },
-        ...(id ? [{ name: localName(rail.stations[id].name, lang), path: `${STATIONS_PATH}/${id}` }] : []),
+        { name: s(`stations.${NETWORKS[network].prefix}title`), path },
+        ...(id ? [{ name: localName(NETWORKS[network].of(data).stations[id].name, lang), path: `${path}/${id}` }] : []),
     ];
 }
 
@@ -165,7 +234,7 @@ export function breadcrumb(rail, id, lang, s) {
  *   previous: { href: string, name: string } | null, next: { href: string, name: string } | null,
  *   stepFree?: import('../../types/data.js').StepFree, trams?: boolean, s: (key: string) => string }} card
  */
-export function directionCard({ n, lineId, lineName, dirId, end, previous, next, stepFree, trams = false, s }) {
+function directionCard({ n, lineId, lineName, dirId, end, previous, next, stepFree, trams = false, s }) {
     return {
         headingId: `${lineId}-${dirId}-${n}`.toLowerCase(),
         lineBadge: linePill(lineId, lineName, 'l'),
@@ -180,42 +249,53 @@ export function directionCard({ n, lineId, lineName, dirId, end, previous, next,
 
 // What a station's page shows, as data for server/views/stations/station.hbs:
 // its lines, and per direction the stops on either side, where to ride when
-// arriving here and the first and last trains from here. s(key) gives the
-// page's strings, for the texts that are put together here.
+// arriving here (the metro's) and the first and last trains from here (by
+// date on the railway: today on, `dated` false leaves them out, the page as
+// the sitemap's dates see it, decision 85). s(key) gives the page's strings,
+// for the texts that are put together here.
 /**
- * @param {Rail} rail @param {string} id @param {Lang} lang @param {(key: string) => string} s
- * @param {import('../../types/data.js').Trains | null} [trains] for the walks to the suburban railway
- * @param {import('../../types/data.js').BusStops | null} [busStops] for the bus lines that stop near it
+ * @param {Network} network @param {Data} data @param {string} id @param {Lang} lang @param {(key: string) => string} s
+ * @param {{ today?: string, dated?: boolean }} [options]
  */
-export function stationView(rail, id, lang, s, trains = null, busStops = null) {
-    const station = rail.stations[id];
+function networkView(network, data, id, lang, s, { today = athensDate(), dated = true } = {}) {
+    const { rail, trains, busStops } = data;
+    const { prefix, trams = false, of, plannerId: plannerOf } = NETWORKS[network];
+    const net = of(data);
+    const station = net.stations[id];
+    const metro = network === 'metro';
     /** @param {string} stationId */
-    const name = stationId => localName(rail.stations[stationId].name, lang);
+    const name = stationId => localName(net.stations[stationId].name, lang);
     /** @param {string | undefined} stationId */
-    const link = stationId => stationId ? { href: `${STATIONS_PATH}/${stationId}`, name: name(stationId) } : null;
+    const link = stationId => stationId ? { href: `${STATION_PAGES[network]}/${stationId}`, name: name(stationId) } : null;
     /** @param {number | null} seconds */
     const time = seconds => seconds === null ? s('stations.all-night') : clockTime(seconds);
+    /** @param {{ days: number[], first: number | null, last: number | null }} t */
+    const row = t => ({ days: daysText(t.days, s), first: time(t.first), last: time(t.last) });
+    const dates = network === 'suburban' && dated && trains ? Object.keys(trains.dates).filter(date => date >= today).sort() : [];
+    /** @param {{ date: string, first: number | null, last: number | null }} t */
+    const dateRow = t => ({ days: dateText(t.date, today, s), first: t.first === null ? '' : clockTime(t.first), last: t.last === null ? '' : clockTime(t.last), none: t.first === null ? s('stations.no-trains') : null });
     let n = 0;
+    // A card per direction calling here: on the metro also one ending here (where to ride for the exit)
     const lines = station.lines.map(lineId => ({
         key: lineId.toLowerCase(),
-        // In the sentence under the name
-        badge: linePill(lineId, rail.lines[lineId].name),
-        directions: Object.entries(rail.lines[lineId].directions)
-            .filter(([, direction]) => direction.stops.some(stop => stop.station === id))
+        badge: linePill(lineId, net.lines[lineId].name),
+        directions: Object.entries(net.lines[lineId].directions)
+            .filter(([, direction]) => direction.stops.slice(0, metro ? undefined : -1).some(stop => stop.station === id))
             .map(([dirId, direction]) => {
                 const index = direction.stops.findIndex(stop => stop.station === id);
                 const stop = direction.stops[index];
                 const previous = direction.stops[index - 1]?.station;
                 const next = direction.stops[index + 1]?.station;
-                // Leaving from here (not at the last stop): STASY's first and last trains, or the timetable's
-                const main = next && stop.hours ? mainDestination(stop.hours, direction, index) : null;
+                // Leaving from here on the metro: STASY's first and last trains, or the timetable's
+                const main = metro && next && stop.hours ? mainDestination(stop.hours, direction, index) : null;
                 const order = direction.stops.map(s => s.station);
-                /** @param {{ days: number[], first: number | null, last: number | null }} t */
-                const row = t => ({ days: daysText(t.days, s), first: time(t.first), last: time(t.last) });
                 return {
-                    ...directionCard({ n: n++, lineId, lineName: rail.lines[lineId].name, dirId, end: name(lineEnd(rail, lineId, dirId)), previous: link(previous), next: link(next), stepFree: stop.stepFree, s }),
+                    ...directionCard({
+                        n: n++, lineId, lineName: net.lines[lineId].name, dirId, end: metro ? name(lineEnd(rail, lineId, dirId)) : localName(direction.toward, lang),
+                        previous: link(previous), next: link(next), stepFree: stop.stepFree, trams, s,
+                    }),
                     // Arriving here (not at the first stop): where to ride for the exit and for each connection
-                    arriving: previous ? {
+                    arriving: metro && previous ? {
                         exitsKnown: stop.exits.length > 0,
                         diagram: exitDiagram(rail.positions, stop, s),
                         centralPlatform: stop.centralPlatform ? centralPlatformBadge(s) : null,
@@ -227,8 +307,8 @@ export function stationView(rail, id, lang, s, trains = null, busStops = null) {
                         }),
                         note: stopNote(stop.note),
                     } : null,
-                    times: main
-                        ? groupDays(EVERY_DAY.map(wd => ({ first: main.first[wd], last: main.last[wd] }))).map(row)
+                    times: main ? groupDays(EVERY_DAY.map(wd => ({ first: main.first[wd], last: main.last[wd] }))).map(row)
+                        : network === 'suburban' ? firstAndLastByDate(direction.timetable, index, dates).map(dateRow)
                         : (next ? firstAndLast(direction.timetable, index) : []).map(row),
                     // Where the table's trains go, for its caption
                     timesToward: main ? name(main.to) : localName(direction.toward, lang),
@@ -240,68 +320,89 @@ export function stationView(rail, id, lang, s, trains = null, busStops = null) {
             }),
     }));
     const [lat, lng] = station.coords;
-    const directions = lines.flatMap(line => line.directions).filter(d => d.times.length);
-    // Whether one of its platforms can be reached from the street without steps
-    const stepFree = station.lines.some(lineId => Object.values(rail.lines[lineId].directions)
+    const plannerId = plannerOf(data, id);
+    const withTimes = lines.flatMap(line => line.directions).filter(d => d.times.length);
+    // Whether one of its platforms can be reached from the street without steps (the metro's lifts can stop)
+    const stepFree = metro && station.lines.some(lineId => Object.values(rail.lines[lineId].directions)
         .some(direction => direction.stops.some(stop => stop.station === id && stop.stepFree && stop.stepFree !== 'no')));
     // What the trains on the page show, in words, under them
-    const symbols = [...new Set(station.lines.flatMap(lineId => Object.values(rail.lines[lineId].directions))
+    const symbols = metro ? [...new Set(station.lines.flatMap(lineId => Object.values(rail.lines[lineId].directions))
         .flatMap(direction => direction.stops.filter((stop, i) => i > 0 && stop.station === id && stop.exits.length))
-        .flatMap(diagramSymbols))];
+        .flatMap(diagramSymbols))] : [];
+    const airport = id === 'airport' && network !== 'tram';
     return {
         id,
         // The subway planner's id for it, for planning a trip from or to here
-        plannerId: id,
+        plannerId,
         name: name(id),
         // The title: the station's sign, as at its entrances
         sign: stationSign(name(id), station.lines, 'l'),
-        here: s('stations.lines-here'),
+        here: s(`stations.${prefix}lines-here`),
         // Its lifts out of service, from STASY
-        lifts: true,
-        crumbs: breadcrumb(rail, id, lang, s),
+        lifts: metro,
+        crumbs: networkCrumbs(network, data, id, lang, s),
         lines,
-        // The walks to the tram and the suburban railway (station-changes.js)
-        changes: stationChanges(rail, trains, `metro:${id}`, lang, s),
+        // The walks to the other networks (station-changes.js) and the bus lines near it
+        changes: stationChanges(rail, trains, `${network}:${id}`, lang, s),
         buses: busesHere(stationPoints(station), busStops),
         walking: walkingUrl(lat, lng),
         // Its star, shown and set by the page's script
-        favourite: favouriteButton({ kind: 'station', key: id, text: s('favourites.star'), cls: 'btn btn-sm btn-outline-secondary rounded-pill', hidden: true }),
+        favourite: favouriteButton({ kind: 'station', key: plannerId, text: s('favourites.star'), cls: 'btn btn-sm btn-outline-secondary rounded-pill', hidden: true }),
         legend: symbols.length ? diagramLegend(symbols, s) : null,
-        // At the Airport, the ticket it needs: OASA's doesn't cover it (Airport · ticket)
-        ticket: id === 'airport' ? s('stations.airport-ticket') : null,
-        // The Info page's sections: getting to the airport at the Airport, the closing times at every station
-        airportInfo: id === 'airport' ? infoLinks(['airport'], s) : [],
-        moreInfo: infoLinks(['hours'], s),
+        // At the Airport, the ticket it needs: OASA's doesn't cover it (Airport · ticket); a railway station beyond it, Hellenic Train's
+        ticket: airport ? s('stations.airport-ticket') : station.oasaTicket === false ? format(s('subway.train-ticket'), { station: name(id) }) : null,
+        // The Info page's sections: getting to the airport at the Airport, the metro's and the tram's closing times
+        airportInfo: airport ? infoLinks(['airport'], s) : [],
+        moreInfo: network === 'suburban' ? [] : infoLinks(['hours'], s),
         // When it says a platform is step-free: that lifts can stop working
         liftCaution: stepFree ? liftCaution(lang, s) : null,
-        // Where the first and last trains come from: STASY's copy, the timetable, or both
-        timetable: {
-            stasy: rail.hours && directions.some(d => d.fromStasy) ? formatDate(rail.hours.fetched) : null,
-            gtfs: directions.some(d => !d.fromStasy) ? { old: athensDate() > rail.feed.validTo, date: formatDate(rail.feed.validTo) } : null,
+        // Where the first and last trains come from: STASY's copy, the timetable, or both; the railway's own
+        timetable: network === 'suburban' ? { suburban: withTimes.length > 0 } : {
+            stasy: rail.hours && withTimes.some(d => d.fromStasy) ? formatDate(rail.hours.fetched) : null,
+            gtfs: withTimes.some(d => !d.fromStasy) ? { old: athensDate() > rail.feed.validTo, date: formatDate(rail.feed.validTo) } : null,
         },
     };
 }
 
-// The index of every station by line, as data for server/views/stations/index.hbs
-/** @param {Rail} rail @param {Lang} lang @param {(key: string) => string} s */
-export function indexView(rail, lang, s) {
+// A line's stops in the order of its direction with the most of them, each once
+/** @param {import('../../types/data.js').TramLine} line */
+const longest = line => [...new Set(Object.values(line.directions).reduce((a, b) => b.stops.length > a.stops.length ? b : a).stops.map(stop => stop.station))];
+
+// The index of every station of a network by line, as data for
+// server/views/stations/index.hbs, each with the lines to change to: the
+// network's other lines, and the metro's (the railway's: only the metro, as
+// its lines share their track)
+/** @param {Network} network @param {Data} data @param {Lang} lang @param {(key: string) => string} s */
+function networkIndexView(network, data, lang, s) {
+    const { rail, trains } = data;
+    const { prefix, of } = NETWORKS[network];
+    const net = of(data);
+    // The metro lines a short walk from each railway station
+    /** @type {Record<string, string[]>} */
+    const metro = {};
+    for (const [a, b] of network === 'suburban' ? stationWalks(rail, trains) : []) {
+        for (const [from, to] of [[a, b], [b, a]]) {
+            if (from.startsWith('suburban:') && to.startsWith('metro:')) (metro[from.slice(9)] ??= []).push(...rail.stations[to.slice(6)]?.lines ?? []);
+        }
+    }
+    /** @param {string} id @param {string} lineId */
+    const changes = (id, lineId) => {
+        const stop = /** @type {import('../../types/data.js').TramStop} */ (net.stations[id]);
+        if (network === 'suburban') return [...new Set(metro[id] ?? [])].sort().map(l => linePill(l, rail.lines[l].name, 's'));
+        return [...stop.lines.filter(l => l !== lineId).map(l => linePill(l, net.lines[l].name, 's')), ...(stop.metro?.lines ?? []).map(l => linePill(l, rail.lines[l]?.name ?? l, 's'))];
+    };
     return {
-        crumbs: breadcrumb(rail, null, lang, s),
-        title: s('stations.title'),
-        intro: s('stations.index-intro'),
-        seeAlso: seeAlso('metro', s),
-        lines: Object.entries(rail.lines).map(([lineId, line]) => ({
+        crumbs: networkCrumbs(network, data, null, lang, s),
+        title: s(`stations.${prefix}title`),
+        intro: s(`stations.${prefix}index-intro`),
+        seeAlso: seeAlso(network, s),
+        lines: Object.keys(net.lines).sort().map(lineId => ({
             key: lineId.toLowerCase(),
-            heading: linePill(lineId, line.name, 'l'),
+            heading: linePill(lineId, net.lines[lineId].name, 'l'),
             number: lineNumber(lineId),
-            stops: Object.values(line.directions)[0].stops.map(({ station: id }) => {
-                // The other lines here, if any
-                const others = rail.stations[id].lines.filter(l => l !== lineId);
-                return {
-                    href: `${STATIONS_PATH}/${id}`,
-                    name: localName(rail.stations[id].name, lang),
-                    changes: others.length ? pillList(others.map(l => linePill(l, rail.lines[l].name, 's'))) : null,
-                };
+            stops: longest(net.lines[lineId]).map(id => {
+                const others = changes(id, lineId);
+                return { href: `${STATION_PAGES[network]}/${id}`, name: localName(net.stations[id].name, lang), changes: others.length ? pillList(others) : null };
             }),
         })),
     };
@@ -313,29 +414,22 @@ export function indexView(rail, lang, s) {
 // Airport. → [{ href, name, rest }] for server/views/stations/station.hbs
 const INFO_SECTIONS = /** @type {const} */ (['hours', 'airport']);
 /** @param {(typeof INFO_SECTIONS)[number][]} sections @param {(key: string) => string} s */
-export const infoLinks = (sections, s) => sections.map(section => ({ href: `/info#${section}`, name: s(`info.${section}`), rest: s(`stations.info-${section}`) }));
+const infoLinks = (sections, s) => sections.map(section => ({ href: `/info#${section}`, name: s(`info.${section}`), rest: s(`stations.info-${section}`) }));
 
 // Every station page's strings: its own, the Subway tool's, and the names of
 // the Info sections it links to
 /** @param {import('../../types/pages.js').Tool[]} tools */
-export function stationStrings(tools) {
+function stationStrings(tools) {
     const info = tools.find(t => t.id === 'info')?.strings ?? {};
     const names = Object.fromEntries(Object.entries(info).map(([lang, table]) => [lang, Object.fromEntries(INFO_SECTIONS.map(id => [`info.${id}`, table[`info.${id}`]]))]));
     return mergeStrings(STATION_STRINGS, tools.find(t => t.id === 'subway')?.strings ?? {}, names);
 }
 
 // The other networks' indexes, for the foot of a network's index
-/** @param {'metro' | 'tram' | 'suburban'} network @param {(key: string) => string} s */
-export const seeAlso = (network, s) => /** @type {['metro' | 'tram' | 'suburban', string][]} */ (Object.entries({ metro: 'stations.title', tram: 'stations.tram-title', suburban: 'stations.suburban-title' }))
-    .filter(([other]) => other !== network)
-    .map(([other, key]) => ({ href: STATION_PAGES[other], name: s(key) }));
-
-// Structured data: the station with its location, and where it sits in the
-// site (origin: the public address, SITE_URL)
-/** @param {Rail} rail @param {string} id @param {Lang} lang @param {(key: string) => string} s @param {string} origin */
-function stationData(rail, id, lang, s, origin) {
-    return placeData({ type: 'SubwayStation', name: localName(rail.stations[id].name, lang), coords: rail.stations[id].coords, crumbs: breadcrumb(rail, id, lang, s) }, lang, origin);
-}
+/** @param {Network} network @param {(key: string) => string} s */
+export const seeAlso = (network, s) => /** @type {Network[]} */ (Object.keys(NETWORKS))
+    .filter(other => other !== network)
+    .map(other => ({ href: STATION_PAGES[other], name: s(`stations.${NETWORKS[other].prefix}title`) }));
 
 // Any station page's structured data: the station of schema.org's `type`
 // with its location, and its breadcrumb (the last crumb is the page itself)
@@ -343,7 +437,7 @@ function stationData(rail, id, lang, s, origin) {
  * @param {{ type: string, name: string, coords: [number, number], crumbs: { name: string, path: string }[] }} place
  * @param {Lang} lang @param {string} origin
  */
-export function placeData({ type, name, coords: [latitude, longitude], crumbs }, lang, origin) {
+function placeData({ type, name, coords: [latitude, longitude], crumbs }, lang, origin) {
     /** @param {string} path */
     const url = path => origin + localPath(path, lang);
     const graph = [
@@ -366,33 +460,40 @@ export const breadcrumbData = (crumbs, lang, origin) => origin
     ? { '@context': 'https://schema.org', ...breadcrumbList(crumbs, path => origin + localPath(path, lang)) }
     : null;
 
-// One station's page, or the index for id null, as a page of the site
-// (registry.js lists the fields). origin: the public address (SITE_URL), for
-// the structured data.
+// One station's page on its network, or the network's index for id null, as
+// a page of the site (registry.js lists the fields). origin: the public
+// address (SITE_URL), for the structured data; today: Athens' date (the tests')
 /**
- * @param {Rail} rail @param {string | null} id
- * @param {{ tools: import('../../types/pages.js').Tool[], origin?: string, trains?: import('../../types/data.js').Trains | null, busStops?: import('../../types/data.js').BusStops | null }} options
+ * @param {Network} network @param {Data} data @param {string | null} id
+ * @param {{ tools: import('../../types/pages.js').Tool[], origin?: string, today?: string }} options
  * @returns {import('../../types/pages.js').Page}
  */
-export function stationPage(rail, id, { tools, origin = '', trains = null, busStops = null }) {
+export function networkPage(network, data, id, { tools, origin = '', today }) {
+    const { prefix, type, of } = NETWORKS[network];
     const common = { active: 'subway', ad: 'station', readyBuses: true, strings: stationStrings(tools) };
     if (!id) {
         return {
-            ...common, path: STATIONS_PATH, title: 'stations.page-title', description: 'stations.index-description',
-            content: (lang, strings) => view('server/views/stations/index.hbs')(indexView(rail, lang, stringGetter(strings, lang)), { lang, strings }),
+            ...common, path: STATION_PAGES[network], title: `stations.${prefix}page-title`, description: `stations.${prefix}index-description`,
+            content: (lang, strings) => view('server/views/stations/index.hbs')(networkIndexView(network, data, lang, stringGetter(strings, lang)), { lang, strings }),
         };
     }
+    const station = of(data).stations[id];
     // Line 1's stations in search results also name the line the way people
     // search for it: Ilektrikos, as everyone calls it, and ISAP, its old operator
-    const m1 = rail.stations[id].lines.includes('M1') ? '-m1' : '';
+    const m1 = network === 'metro' && station.lines.includes('M1') ? '-m1' : '';
+    /** @param {Lang} lang @param {Record<string, string>} strings @param {boolean} dated */
+    const content = (lang, strings, dated) => view('server/views/stations/station.hbs')(networkView(network, data, id, lang, stringGetter(strings, lang), { today, dated }), { lang, strings });
     return {
         ...common,
-        path: `${STATIONS_PATH}/${id}`,
-        title: `stations.station-title${m1}`,
-        description: `stations.description${m1}`,
-        values: lang => ({ name: localName(rail.stations[id].name, lang), lines: rail.stations[id].lines.map(l => rail.lines[l].name).join(', ') }),
-        structuredData: (lang, s) => stationData(rail, id, lang, s, origin),
-        content: (lang, strings) => view('server/views/stations/station.hbs')(stationView(rail, id, lang, stringGetter(strings, lang), trains, busStops), { lang, strings }),
+        path: `${STATION_PAGES[network]}/${id}`,
+        title: `stations.${prefix}station-title${m1}`,
+        description: `stations.${prefix}description${m1}`,
+        values: lang => ({ name: localName(station.name, lang), lines: station.lines.map(l => network === 'metro' ? data.rail.lines[l].name : l).join(', ') }),
+        structuredData: (lang, s) => placeData({ type, name: localName(station.name, lang), coords: station.coords, crumbs: networkCrumbs(network, data, id, lang, s) }, lang, origin),
+        content: (lang, strings) => content(lang, strings, true),
+        // A railway station's rows by date move on every day: the sitemap's
+        // dates count the page without them (decision 85)
+        ...network === 'suburban' && { steadyContent: (/** @type {Lang} */ lang, /** @type {Record<string, string>} */ strings) => content(lang, strings, false) },
     };
 }
 
@@ -480,10 +581,11 @@ export function stationRouter({ base, read, ids, page, renderPage, opened = () =
     };
 }
 
-// The metro's station pages: → { router, paths() } (stationRouter). They list
-// the walks to the tram and the suburban railway, so they follow trains.json
-// too (trainsFile; none: no walks to the railway), and the bus lines that
-// stop near them, bus-stops.json (busStopsFile; none: no buses).
+// Each network's station pages: → [{ router, paths(), pages() }]
+// (stationRouter), drawn from rail.json, trains.json and bus-stops.json
+// (each listing the walks to the others' stations and the bus lines near
+// it), each until one of them changes; the railway's only once trains.json
+// has trains (before: 503)
 /**
  * @param {{ railFile: string, trainsFile?: string, busStopsFile?: string, renderPage: (page: import('../../types/pages.js').Page, lang: Lang) => string,
  *   tools: import('../../types/pages.js').Tool[], origin?: string,
@@ -491,19 +593,20 @@ export function stationRouter({ base, read, ids, page, renderPage, opened = () =
  */
 export function createStationPages({ railFile, trainsFile, busStopsFile, renderPage, tools, origin = '', opened }) {
     const rail = railReader(railFile);
-    /** @type {() => { key: string | null, rail: import('../../types/data.js').Trains | null }} */
+    /** @type {() => { key: string | null, rail: Data['trains'] }} */
     const trains = trainsFile ? railReader(trainsFile) : () => ({ key: null, rail: null });
-    /** @type {() => { key: string | null, rail: import('../../types/data.js').BusStops | null }} */
+    /** @type {() => { key: string | null, rail: Data['busStops'] }} */
     const busStops = busStopsFile ? railReader(busStopsFile) : () => ({ key: null, rail: null });
-    return stationRouter({
-        base: STATIONS_PATH,
+    return /** @type {Network[]} */ (Object.keys(NETWORKS)).map(network => stationRouter({
+        base: STATION_PAGES[network],
         read: () => {
             const [r, t, b] = [rail(), trains(), busStops()];
-            return { key: r.key && `${r.key} ${t.key} ${b.key}`, data: r.rail && { rail: r.rail, trains: t.rail, busStops: b.rail } };
+            const data = r.rail && { rail: r.rail, trains: t.rail, busStops: b.rail };
+            return { key: r.key && `${r.key} ${t.key} ${b.key}`, data: data && (network !== 'suburban' || (data.trains && suburbanNetwork(data.trains))) ? data : null };
         },
-        ids: ({ rail }) => Object.keys(rail.stations),
-        page: ({ rail, trains, busStops }, id) => stationPage(rail, id, { tools, origin, trains, busStops }),
+        ids: data => Object.keys(NETWORKS[network].of(data)?.stations ?? {}),
+        page: (data, id) => networkPage(network, data, id, { tools, origin }),
         renderPage,
         opened,
-    });
+    }));
 }

@@ -9,8 +9,7 @@ import { dayType, holidays } from '../public/js/core/days.js';
 import { loadConfig } from '../server/config.js';
 import { clock, dayNames, dayOn, inDayOrder, lineData, lineFacts, linePage, lineView, todayDay, wholeTrips, KEPT_PAGES } from '../server/pages/bus-lines.js';
 import { busesNear, nearStop, stationPlaces, stationPoints, NEAR_METRES } from '../server/pages/bus-near.js';
-import { suburbanStationView, tramStopView } from '../server/pages/network-stations.js';
-import { stationView } from '../server/pages/stations.js';
+import { drawn } from './support/station-pages.js';
 import { mergeStrings, stringGetter } from '../server/pages/i18n.js';
 import { createPages, renderPages } from '../server/pages/index.js';
 import { loadTools, stringTables } from '../server/pages/registry.js';
@@ -346,15 +345,17 @@ test('"Buses here": the lines with a stop within 200 m of a station or its ways 
     assert.deepEqual(syntagma.slice(0, 4), ['1', '2', '4', '5'], 'by number: 1 before 025');
     assert.ok(syntagma.indexOf('15') < syntagma.indexOf('025') && syntagma.indexOf('040') < syntagma.indexOf('106'));
     assert.deepEqual(busesNear(stationPoints(rail.stations.syntagma), null), []);
-    const en = s('en');
-    const metro = String(stationView(rail, 'syntagma', 'en', en, trains, stops).buses);
+    // Under "Buses here" on the page, or no heading at all
+    const buses = (network, id, data) => drawn(network, id, 'en', { rail, trains, today: '2026-10-21', ...data }).match(/<h2 class="station-subheading">Buses here<\/h2>\s*<p class="station-buses mb-4">([\s\S]*?)<\/p>/)?.[1] ?? null;
+    const metro = buses('metro', 'syntagma', { busStops: stops });
     assert.match(metro, /<a class="plate-link" href="\/buses\/040"><span class="bus-plate pill-m">040<\/span><\/a>/);
     assert.match(metro, /href="\/buses\/x95"><span class="bus-plate pill-m">Χ95<\/span>/);
-    assert.equal(stationView(rail, 'syntagma', 'en', en, trains).buses, null, 'without the bus stops');
-    assert.match(String(tramStopView(rail, 'syntagma', 'en', en, trains, stops).buses), /href="\/buses\/040"/);
+    assert.equal(buses('metro', 'syntagma', {}), null, 'without the bus stops');
+    assert.doesNotMatch(drawn('metro', 'syntagma', 'en', { rail, trains }), /Buses here/);
+    assert.match(buses('tram', 'syntagma', { busStops: stops }), /href="\/buses\/040"/);
     assert.deepEqual(busesNear([[trains.stations.airport[0], trains.stations.airport[1]]], stops), ['Χ93', 'Χ95', 'Χ96', 'Χ97']);
-    assert.match(String(suburbanStationView(rail, trains, 'airport', 'en', en, '2026-10-21', true, stops).buses), /href="\/buses\/x96"/);
-    assert.equal(tramStopView(rail, 'kallithea', 'en', en, trains, { ...stops, stops: [] }).buses, null);
+    assert.match(buses('suburban', 'airport', { busStops: stops }), /href="\/buses\/x96"/);
+    assert.equal(buses('tram', 'kallithea', { busStops: { ...stops, stops: [] } }), null);
 });
 
 // 582 pages of about 45 KB: the server keeps the ones opened last

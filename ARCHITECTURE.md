@@ -61,8 +61,7 @@ lists them all and says where the rest are:
 | Home, offline | `registry.js` | `server/views/home.hbs` (its own strings `home.json`, filled in by `/js/core/home.js`), `offline.hbs` |
 | Subway, Buses, Info | `tools/<id>/tool.json` | `tools/<id>/page.hbs`, see [tools/README.md](tools/README.md) |
 | About, Privacy, Terms of use, Contact | `registry.js` | `server/views/pages/<name>.<lang>.hbs`, one file per language |
-| Metro stations | `server/pages/stations.js` | `server/views/stations/*.hbs`, from `rail.json` on request; "Buses here" from `bus-stops.json` (`bus-near.js`) |
-| Tram stops, suburban railway stations | `server/pages/network-stations.js` | the same views, from `rail.json` and `trains.json` on request; the walks between networks from `station-changes.js`, "Buses here" as the metro's |
+| Metro stations, tram stops, suburban railway stations | `server/pages/stations.js` | `server/views/stations/*.hbs`, from `rail.json` and `trains.json` on request; the walks between networks from `station-changes.js`, "Buses here" from `bus-stops.json` (`bus-near.js`) |
 | Bus lines (`/buses/040`) | `server/pages/bus-lines.js` | `server/views/buses/line.hbs` (its own strings `bus-lines.json`), from `bus-lines.json`, `bus-stops.json`, `bus-schedules.json`, `rail.json` and `trains.json` on request ([decision 99](docs/decisions/0099-each-bus-line-its-own-days.md), which replaced 86) |
 | Not found (404) | `registry.js` (`NOT_FOUND`) | `server/views/notfound.hbs` |
 | Error (500) | `registry.js` (`SERVER_ERROR`) | `server/views/error.hbs` |
@@ -94,10 +93,10 @@ All in [server/pages/](server/pages/):
 3. The HTML is kept in memory and sent as it is. Station pages are
    rendered from `rail.json` (and `trains.json`) when first asked for (by the same
    `renderPage`), and kept until it changes: `stations.js` works out what each one shows as plain data
-   (`stationView`, `indexView`, tested without HTML) and its views draw it;
-   `network-stations.js` does the same for the tram's and the suburban
-   railway's, through the same router (`stationRouter`), and `bus-lines.js`
-   for each bus line (`lineView`), with no index (`/buses` is the Buses
+   (`networkView`, `networkIndexView`, one for all three networks, each
+   network a row of its `NETWORKS` table) and its views draw it, each
+   network through its own router (`stationRouter`); `bus-lines.js` does
+   the same for each bus line (`lineView`), with no index (`/buses` is the Buses
    page), each direction its own drawing (`?dir=1`), and only the 100 opened
    last kept (582 pages of about 45 KB; one takes a few milliseconds to
    draw). A line's page says what its buses do on the one of its own days

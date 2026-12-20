@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'fs';
 import { browserModule } from './support/browser-modules.js';
 import { bareLineProblems } from './support/markup.js';
-import { suburbanNetwork as suburbanPages } from '../server/pages/network-stations.js';
+import { suburbanNetwork as suburbanPages } from '../server/pages/stations.js';
 import * as metroLayout from '../tools/info/client/map-layout.js';
 import * as tramLayout from '../tools/info/client/tram-layout.js';
 import * as suburbanLayout from '../tools/info/client/suburban-layout.js';
@@ -212,7 +212,7 @@ test('the railway\'s list: only the stations on its map, as links, with their ch
 });
 
 // The railway's map draws the stations of every date trains.json holds, its
-// pages those of the first date with trains (server/pages/network-stations.js):
+// pages those of the first date with trains (server/pages/stations.js):
 // a station on the map with no page would open a 404
 test('every station on the railway\'s map has a page (decision 100)', async () => {
     const { suburbanNetwork } = await browserModule('tools/info/client/map.js', 'en');
