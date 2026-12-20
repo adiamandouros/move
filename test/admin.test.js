@@ -8,6 +8,7 @@ import express from 'express';
 import { createAuth, createLimiter } from '../server/admin/auth.js';
 import { createAdmin } from '../server/admin/index.js';
 import { loadCurated } from '../server/data/index.js';
+import { createUsage } from '../server/oasa/usage.js';
 import { listen } from './support/listen.js';
 
 test('sessions verify until they expire and depend on the password', () => {
@@ -47,6 +48,8 @@ let base;
 let overlayDir;
 let overlayFile;
 let rebuilds = 0;
+// The days of OASA's usage the app gives /admin/usage
+let usageDays = {};
 
 const rail = {
     stations: {
@@ -74,6 +77,7 @@ before(async () => {
         rebuild: () => { rebuilds++; },
         render: ({ content }) => content,
         liftNames: () => ({ moschato: ['Προς Πειραιά', 'Προς Κηφισιά'] }),
+        usageDays: () => usageDays,
     }));
     server = await listen(app);
     base = `${server.url}/admin`;
@@ -237,6 +241,24 @@ test('the use of OASA, with a session: nothing counted yet when the app gives no
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('cache-control'), 'no-store');
     assert.match(await res.text(), /<h1 class="fs-5 m-0">Use of OASA<\/h1>[\s\S]*Nothing has been counted yet\./);
+});
+
+test('the use of OASA: the newest 10 days, and every day kept with ?days=all', async () => {
+    const { cookie } = await login();
+    const today = createUsage().status().today;
+    usageDays = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`2026-12-${String(i + 1).padStart(2, '0')}`, today]));
+    try {
+        const rows = html => [...html.matchAll(/<th scope="row">(2026-12-\d\d)<\/th>/g)].map(m => m[1]);
+        const newest = await (await fetch(`${base}/usage`, { headers: { Cookie: cookie } })).text();
+        assert.equal(new Set(rows(newest)).size, 10);
+        assert.ok(!rows(newest).includes('2026-12-02'));
+        assert.match(newest, /The newest 10 days of the 12 kept\. <a href="\/admin\/usage\?days=all">Show all 12 days<\/a>/);
+        const all = await (await fetch(`${base}/usage?days=all`, { headers: { Cookie: cookie } })).text();
+        assert.equal(new Set(rows(all)).size, 12);
+        assert.match(all, /Every day kept\. <a href="\/admin\/usage">Show the newest 10 days<\/a>/);
+    } finally {
+        usageDays = {};
+    }
 });
 
 

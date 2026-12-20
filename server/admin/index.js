@@ -154,10 +154,10 @@ export function createAdmin({ password, exportKey = '', loadCurated, loadRail, r
     });
 
     // What Wayhop asked of OASA each day, and how OASA answered
-    router.get('/usage', (_req, res) => {
+    router.get('/usage', (req, res) => {
         res.set('Cache-Control', 'no-store').type('html').send(adminPage({
             title: 'Use of OASA',
-            content: views.usage(usageView(usageDays()), english),
+            content: views.usage(usageView(usageDays(), { all: req.query.days === 'all' }), english),
         }));
     });
 

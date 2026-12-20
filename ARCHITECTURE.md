@@ -514,7 +514,8 @@ version they started with, and it takes over once they're closed
   line's buses, and the Trip page's searches and their answers, apart. Beside them, the pages opened, by the language the browser
   asks for and the one served (`server/pages/index.js`, for item 43).
   Counts only; `/admin/diagnostics` shows the past hour and today,
-  `/admin/usage` a row per day.
+  `/admin/usage` a row per day, the newest 10 (`?days=all` for every day
+  kept); its first table's columns are a list in `server/admin/usage.js`.
 
 These numbers set our load on OASA, and so do the ones for STASY and the
 bus network and schedules below; changes to any of them are agreed first
