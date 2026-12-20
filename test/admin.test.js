@@ -156,7 +156,7 @@ test('saving, reverting and exporting an entry', async () => {
     assert.equal(rebuilds, before + 1);
 
     // Export = committed file with the edit applied, one station per line
-    const exported = await (await api('/export', cookie)).text();
+    const exported = await (await api('/export/positions.json', cookie)).text();
     assert.match(exported, /^ {6}"moschato": \{ "exits": \["back", "front"\], "escalators": \["front"\], "stairs": \["back"\], "note": "New stairs" \},$/m);
 
     // Saving the committed value again removes the edit
@@ -215,10 +215,9 @@ test('a station\'s exits and elevators on the street: saved to street.json\'s ov
     assert.equal(rebuilds, before + 1);
     assert.deepEqual((await (await api('/state', cookie)).json()).street.overlay.monastiraki.exits[0].name, { el: 'Αθηνάς' });
 
-    // Ready to commit, one exit per line; positions.json is still at its own address
+    // Ready to commit, one exit per line
     const exported = await (await api('/export/street.json', cookie)).text();
     assert.match(exported, /^ {4}"exits": \[\n {6}\{ "name": \{ "el": "Αθηνάς" \}, "coords": \[37\.97601, 23\.72565\], "way": \["stairs"\] \}\n {4}\]$/m);
-    assert.equal(await (await api('/export/positions.json', cookie)).text(), await (await api('/export', cookie)).text());
     assert.equal((await api('/export/stations.json', cookie)).status, 404);
 
     // A place that isn't around Athens is refused; a station that isn't one is a 404
@@ -274,18 +273,20 @@ test('the export key reads the export without a session, and opens nothing else'
     const get = (path, key) => fetch(keyed.url + path, key === undefined ? {} : { headers: { Authorization: `Bearer ${key}` } });
 
     assert.equal((await get('/admin/api/export/street.json', KEY)).status, 200);
-    const res = await get('/admin/api/export', KEY);
+    const res = await get('/admin/api/export/positions.json', KEY);
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('cache-control'), 'no-store');
     // The committed file as it is, with no edits waiting
     assert.equal(await res.text(), readFileSync(new URL('../data/curated/positions.json', import.meta.url), 'utf8'));
+    // Only by its file's name: the key opens no bare /api/export (review OPS-08)
+    assert.equal((await get('/admin/api/export', KEY)).status, 401);
     assert.equal((await get('/admin/api/state', KEY)).status, 401);
     assert.equal((await get('/admin/stations', KEY)).redirected, true);
-    assert.equal((await get('/keyless/admin/api/export', '')).status, 401);
-    assert.equal((await get('/admin/api/export')).status, 401);
+    assert.equal((await get('/keyless/admin/api/export/positions.json', '')).status, 401);
+    assert.equal((await get('/admin/api/export/positions.json')).status, 401);
     // Wrong keys count like wrong passwords: the fifth blocks the next try, the right key too
-    for (let i = 0; i < 5; i++) assert.equal((await get('/admin/api/export', `${KEY}x`)).status, 401);
-    assert.equal((await get('/admin/api/export', KEY)).status, 429);
+    for (let i = 0; i < 5; i++) assert.equal((await get('/admin/api/export/positions.json', `${KEY}x`)).status, 401);
+    assert.equal((await get('/admin/api/export/positions.json', KEY)).status, 429);
 });
 
 // ── How many wrong tries, and from whom ──────────────────────────────────────
@@ -303,7 +304,7 @@ async function fromAddresses() {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Forwarded-For': address },
         body: new URLSearchParams({ password }),
     }).then(res => res.status);
-    const exportBy = (address, key) => fetch(`${site.url}/admin/api/export`, { headers: { Authorization: `Bearer ${key}`, 'X-Forwarded-For': address } }).then(res => res.status);
+    const exportBy = (address, key) => fetch(`${site.url}/admin/api/export/positions.json`, { headers: { Authorization: `Bearer ${key}`, 'X-Forwarded-For': address } }).then(res => res.status);
     return { KEY, tryLogin, exportBy };
 }
 

@@ -60,8 +60,7 @@ const KINDS = {
     street: {
         key: r => `street/${r.station}`,
         url: r => `/admin/api/street/${encodeURIComponent(r.station)}`,
-        // (an older copy of the data, from before street.json, has none)
-        data: () => state.street ?? { committed: {}, overlay: {} },
+        data: () => state.street,
         get: (tree, r) => tree[r.station],
         put: (tree, r, entry) => { tree[r.station] = entry; },
         drop: (tree, r) => { delete tree[r.station]; },
@@ -296,8 +295,7 @@ function renderForm() {
     carToggles(document.querySelector('[data-field="exits"]'), 'exits', entry.exits ?? []);
     for (const name of ['escalators', 'stairs']) carToggles(document.querySelector(`[data-field="${name}"]`), name, entry[name] ?? []);
 
-    // (an elevator from before they had names is a plain position)
-    const elevators = Array.isArray(entry.elevators) ? entry.elevators.map(lift => typeof lift === 'string' ? { at: lift } : lift) : [];
+    const elevators = Array.isArray(entry.elevators) ? entry.elevators : [];
     const known = entry.elevators === 'none' ? 'none' : elevators.length ? 'list' : '';
     document.querySelector(`input[name="elevators-known"][value="${known}"]`).checked = true;
     $('stasy-lifts').replaceChildren(...stasyNames(ref.station).map(name => new Option(name)));
@@ -333,7 +331,6 @@ function renderForm() {
     crossingWay = checks($('crossing-way'), 'How it\'s reached from this platform', (state.crossingWays ?? []).map(w => [w, WAY_LABELS[w] ?? w]), crossing.way ?? []);
 
     // The whole station
-    $('street-part').hidden = !state.street;
     const station = stationRef(ref.station);
     const street = currentEntry(station);
     exitRows.set([...street.exits ?? [], ...offeredAt(ref.station).map(exit => ({ name: exit.name, coords: exit.coords, osm: exit.ids, only: exit.only }))]);
@@ -410,7 +407,7 @@ function readStation() {
 // The parts of the form that changed since it was drawn, as [ref, entry]
 function changes() {
     const parts = [[{ ...selection }, readPlatform()]];
-    if (state.street) parts.push([stationRef(selection.station), readStation()]);
+    parts.push([stationRef(selection.station), readStation()]);
     return parts.filter(([ref, entry]) => JSON.stringify(entry) !== shown.get(refKey(ref)));
 }
 

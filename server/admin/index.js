@@ -106,10 +106,8 @@ export function createAdmin({ password, exportKey = '', loadCurated, loadRail, r
     const hasKey = req => Boolean(exportKey) && sameSecret(req.get('Authorization') ?? '', `Bearer ${exportKey}`);
 
     // A committed file the editor edits, with every edit applied, ready to
-    // commit: /api/export/positions.json or /api/export/street.json, and
-    // /api/export the first (what the nightly workflow read before there
-    // was a second)
-    router.get(['/api/export', '/api/export/:file'], (req, res) => {
+    // commit: /api/export/positions.json or /api/export/street.json
+    router.get('/api/export/:file', (req, res) => {
         const client = clientKey(req.ip);
         if (limiter.blocked(client)) return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.' });
         if (!auth.verify(readCookie(req, COOKIE)) && !hasKey(req)) {
@@ -117,7 +115,7 @@ export function createAdmin({ password, exportKey = '', loadCurated, loadRail, r
             if (req.get('Authorization')) limiter.fail(client);
             return res.status(401).json({ error: 'Not logged in' });
         }
-        const file = req.params.file ?? 'positions.json';
+        const { file } = req.params;
         const kind = Object.values(EDITED).find(k => `${k.name}.json` === file);
         if (!kind) return res.status(404).json({ error: `The editor doesn't edit ${file}` });
         const { data } = loadCurated();
