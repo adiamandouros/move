@@ -6,7 +6,7 @@ import { loadConfig } from '../server/config.js';
 import { cspChecks } from '../server/diagnostics/site.js';
 import { createPages, renderPages } from '../server/pages/index.js';
 import { loadTools } from '../server/pages/registry.js';
-import { stationPage } from '../server/pages/stations.js';
+import { stationPageOf } from './support/station-pages.js';
 import { readFileSync } from 'fs';
 import { athensNow, planTrip } from '../tools/subway/client/network.js';
 import { rail } from './fixtures/rail.js';
@@ -25,7 +25,7 @@ function everyPage() {
     const tools = loadTools();
     const { pages, notFound, errorPage, renderAdmin, renderPage } = renderPages(tools);
     const all = { ...pages, '(404)': notFound('/nope'), '(404, Greek)': notFound('/el/nope'), '(error)': errorPage('/x'), '(error, Greek)': errorPage('/el/x'), '(admin)': renderAdmin({ title: 'Admin', content: '<p>x</p>' }) };
-    for (const lang of ['en', 'el']) for (const id of [null, 'x', 'a']) all[`(station ${id ?? 'index'}, ${lang})`] = renderPage(stationPage(rail, id, { tools }), lang);
+    for (const lang of ['en', 'el']) for (const id of [null, 'x', 'a']) all[`(station ${id ?? 'index'}, ${lang})`] = renderPage(stationPageOf('metro', id, { rail }), lang);
     const withAds = renderPages(tools, loadConfig({ ADSENSE_CLIENT: 'ca-pub-1234567890123456', ADSENSE_SLOT_HOME: '1111111111', ADSENSE_SLOT_INFO: '2222222222', ADSENSE_SLOT_STATION: '3333333333' }));
     all['/ (with ads)'] = withAds.pages['/'];
     all['/el/privacy (with ads)'] = withAds.pages['/el/privacy'];

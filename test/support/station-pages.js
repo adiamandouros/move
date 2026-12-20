@@ -1,8 +1,7 @@
 import { loadConfig } from '../../server/config.js';
 import { renderPages } from '../../server/pages/index.js';
 import { loadTools } from '../../server/pages/registry.js';
-import { suburbanStationPage, tramStopPage } from '../../server/pages/network-stations.js';
-import { stationPage } from '../../server/pages/stations.js';
+import { networkPage } from '../../server/pages/stations.js';
 
 // A station page of any network as a reader gets it: drawn in a language,
 // then read back by its parts. The tests of what the pages say go through
@@ -10,18 +9,14 @@ import { stationPage } from '../../server/pages/stations.js';
 // can change and the tests still say what a reader sees. No id: the
 // network's index.
 
-const tools = loadTools();
-const { renderPage } = renderPages(tools, loadConfig({}));
+const TOOLS = loadTools();
+const { renderPage } = renderPages(TOOLS, loadConfig({}));
 
 /**
- * @typedef {{ rail: any, trains?: any, busStops?: any, today?: string, origin?: string }} StationData
+ * @typedef {{ rail: any, trains?: any, busStops?: any, today?: string, origin?: string, tools?: import('../../types/pages.js').Tool[] }} StationData
  * @param {'metro' | 'tram' | 'suburban'} network @param {string | null} id @param {StationData} data
  */
-export function stationPageOf(network, id, { rail, trains = null, busStops = null, today, origin = '' }) {
-    if (network === 'tram') return tramStopPage(rail, id, { tools, origin, trains, busStops });
-    if (network === 'suburban') return suburbanStationPage(rail, trains, id, { tools, origin, today, busStops });
-    return stationPage(rail, id, { tools, origin, trains, busStops });
-}
+export const stationPageOf = (network, id, { rail, trains = null, busStops = null, today, origin = '', tools = TOOLS }) => networkPage(network, { rail, trains, busStops }, id, { tools, origin, today });
 
 // What a reader sees of a piece of HTML (Handlebars writes ' as &#x27;, html`` as &#39;)
 /** @param {unknown} html */

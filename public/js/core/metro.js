@@ -19,8 +19,8 @@ export const STASY_LIFTS_PAGE = {
 /** @param {'en' | 'el'} lang @param {(key: string) => string} s */
 export const liftCaution = (lang, s) => formatHtml(s('lifts.caution'), { link: externalLink({ href: STASY_LIFTS_PAGE[lang] }, s('lifts.caution-link'), s('shell.new-tab')) });
 
-// Where each network's station pages are (server/pages/stations.js and
-// server/pages/network-stations.js), one page per network (decision 55)
+// Where each network's station pages are (server/pages/stations.js), one
+// page per network (decision 55)
 export const STATION_PAGES = { metro: '/subway/stations', tram: '/tram/stops', suburban: '/suburban/stations' };
 
 // A station's own page, by the id the subway planner gives it in `rail`:

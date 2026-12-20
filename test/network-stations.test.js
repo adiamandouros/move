@@ -8,7 +8,7 @@ import { loadConfig } from '../server/config.js';
 import { createPages, renderPages } from '../server/pages/index.js';
 import { loadTools } from '../server/pages/registry.js';
 import { stringGetter } from '../server/pages/i18n.js';
-import { firstAndLastByDate } from '../server/pages/network-stations.js';
+import { firstAndLastByDate } from '../server/pages/stations.js';
 import { STASY_LIFTS_PAGE } from '../public/js/core/metro.js';
 import { browserModule, strings } from './support/browser-modules.js';
 import { listen } from './support/listen.js';

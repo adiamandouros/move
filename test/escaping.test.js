@@ -4,7 +4,7 @@ import { readFileSync } from 'fs';
 import { listFiles } from '../server/pages/assets.js';
 import { renderPages } from '../server/pages/index.js';
 import { loadTools } from '../server/pages/registry.js';
-import { stationPage } from '../server/pages/stations.js';
+import { stationPageOf } from './support/station-pages.js';
 import { parseTemplate } from '../server/pages/templates.js';
 import { athensNow, planTrip } from '../tools/subway/client/network.js';
 import { rail as smallRail } from './fixtures/rail.js';
@@ -41,8 +41,8 @@ test('station pages', () => {
     const { renderPage } = renderPages(tools);
     const rail = hostile(smallRail);
     for (const lang of ['en', 'el']) {
-        safe(renderPage(stationPage(rail, 'x', { tools }), lang), `station x, ${lang}`);
-        safe(renderPage(stationPage(rail, null, { tools }), lang), `station index, ${lang}`);
+        safe(renderPage(stationPageOf('metro', 'x', { rail }), lang), `station x, ${lang}`);
+        safe(renderPage(stationPageOf('metro', null, { rail }), lang), `station index, ${lang}`);
     }
 });
 

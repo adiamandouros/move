@@ -9,7 +9,7 @@ import { createPages } from '../server/pages/index.js';
 import { euro } from '../server/pages/fares.js';
 import { loadTools } from '../server/pages/registry.js';
 import { renderPages } from '../server/pages/index.js';
-import { firstAndLast, mainDestination, stationPage } from '../server/pages/stations.js';
+import { firstAndLast, mainDestination } from '../server/pages/stations.js';
 import { stringGetter } from '../server/pages/i18n.js';
 import { strings } from './support/browser-modules.js';
 import { directionCards, drawn, stationPageOf, text as shown } from './support/station-pages.js';
@@ -149,7 +149,7 @@ test('the table\'s destination is where most of the stop\'s trains go', () => {
 
 test('a station with STASY\'s times shows its note, and the other destinations under the table, in both languages', () => {
     const { renderPage } = renderPages(tools);
-    const english = text(renderPage(stationPage(branching(), 'p', { tools }), 'en'));
+    const english = text(renderPage(stationPageOf('metro', 'p', { rail: branching() }), 'en'));
     for (const expected of [
         'Mon-Thu 05:30 23:57', 'Sat 05:30 All night', 'Sun All night 23:57',
         'Only as far as Qu: Mon-Thu: last 00:30; Fri: last 01:30; Sat: last All night; Sun: last 00:30.',
@@ -158,7 +158,7 @@ test('a station with STASY\'s times shows its note, and the other destinations u
         'First and last trains from STASY\'s timetable, as of 01/10/2026.',
     ]) assert.ok(english.includes(expected), `"${expected}" in: ${english}`);
     assert.ok(!english.includes('OASA\'s timetable'));
-    const greek = text(renderPage(stationPage(branching(), 'p', { tools }), 'el'));
+    const greek = text(renderPage(stationPageOf('metro', 'p', { rail: branching() }), 'el'));
     for (const expected of [
         'Προς Sigma: Δευ-Παρ: πρώτο 05:30, τελευταίο 22:54; Σάβ, Κυρ: πρώτο 05:30, τελευταίο 23:30.',
         'Πρώτα και τελευταία δρομολόγια από το πρόγραμμα της ΣΤΑΣΥ, όπως ήταν στις 01/10/2026.',
@@ -271,7 +271,7 @@ test('the index names the lines as people do: by colour, and line 1 as Ilektriko
 test('a line 1 station is named in search results as people search for it: Ilektrikos, ISAP', () => {
     // Cross, as if it were on M1
     const onM1 = { ...rail, lines: { ...rail.lines, M1: rail.lines.L1 }, stations: { ...rail.stations, x: { ...rail.stations.x, lines: ['M1', 'L2'] } } };
-    const page = stationPage(onM1, 'x', { tools, origin: 'https://wayhop.example' });
+    const page = stationPageOf('metro', 'x', { rail: onM1, origin: 'https://wayhop.example' });
     assert.deepEqual([page.title, page.description], ['stations.station-title-m1', 'stations.description-m1']);
     const { renderPage } = renderPages(tools, loadConfig({ SITE_URL: 'https://wayhop.example' }));
     const el = renderPage(page, 'el');
@@ -279,7 +279,7 @@ test('a line 1 station is named in search results as people search for it: Ilekt
     assert.match(el, /<meta name="description" content="Σταθμός μετρό Κόμβος \(L1, L2\), στον Ηλεκτρικό \(πρώην ΗΣΑΠ\): σε ποιο βαγόνι/);
     assert.match(renderPage(page, 'en'), /<title>Cross metro station, Athens - Wayhop<\/title>/);
     // A station on other lines keeps the plain ones
-    assert.match(renderPage(stationPage(rail, 'x', { tools }), 'el'), /<title>Σταθμός μετρό Κόμβος - Wayhop<\/title>/);
+    assert.match(renderPage(stationPageOf('metro', 'x', { rail }), 'el'), /<title>Σταθμός μετρό Κόμβος - Wayhop<\/title>/);
 });
 
 test('an unknown station is a 404', async () => {
@@ -309,13 +309,13 @@ test('the subway page links to the station index', async () => {
 });
 
 test('a station page is a page like the others: title and description with its values, structured data, strings', () => {
-    const page = stationPage(rail, 'x', { tools, origin: 'https://wayhop.example' });
+    const page = stationPageOf('metro', 'x', { rail, origin: 'https://wayhop.example' });
     assert.deepEqual([page.path, page.title, page.description, page.active, page.ad], ['/subway/stations/x', 'stations.station-title', 'stations.description', 'subway', 'station']);
     assert.deepEqual(page.values('el'), { name: 'Κόμβος', lines: 'L1, L2' });
     assert.equal(page.structuredData('en', key => key)['@graph'][0].name, 'Cross');
     // Its strings: its own and the subway page's
     assert.ok(page.strings.en['stations.next'] && page.strings.el['subway.doors-left']);
-    const index = stationPage(rail, null, { tools });
+    const index = stationPageOf('metro', null, { rail });
     assert.deepEqual([index.path, index.title, index.values], ['/subway/stations', 'stations.page-title', undefined]);
 });
 
@@ -323,13 +323,13 @@ test('a string a station page needs but doesn\'t have fails, as in every other v
     const { renderPage } = renderPages(tools);
     // Without the subway page's strings (its train positions, among others)
     const withoutSubway = tools.map(t => t.id === 'subway' ? { ...t, strings: {} } : t);
-    assert.throws(() => renderPage(stationPage(rail, 'x', { tools: withoutSubway }), 'el'), /There's no string "subway\.[\w.-]+" \(el\)/);
+    assert.throws(() => renderPage(stationPageOf('metro', 'x', { rail, tools: withoutSubway }), 'el'), /There's no string "subway\.[\w.-]+" \(el\)/);
 });
 
 test('a page\'s own strings go to the browser only when it has scripts of its own', () => {
     const { pages, renderPage } = renderPages(tools);
     const sent = html => JSON.parse(html.match(/<script type="application\/json" id="strings">(.*?)<\/script>/)[1]);
-    const station = sent(renderPage(stationPage(rail, 'x', { tools }), 'en'));
+    const station = sent(renderPage(stationPageOf('metro', 'x', { rail }), 'en'));
     assert.equal(station['stations.next'], undefined);
     assert.equal(station['shell.new-tab'], '(opens in a new tab)');
     assert.equal(sent(pages['/subway'])['subway.doors-left'], tools.find(t => t.id === 'subway').strings.en['subway.doors-left']);
@@ -432,10 +432,10 @@ test('a page that can\'t be drawn stops the pass and keeps every date: none drop
 test('a station page links to Info\'s closing times by the section\'s name, the Airport to getting to the airport', () => {
     const { renderPage } = renderPages(tools);
     const info = tools.find(t => t.id === 'info').strings;
-    const en = renderPage(stationPage(rail, 'x', { tools }), 'en');
+    const en = renderPage(stationPageOf('metro', 'x', { rail }), 'en');
     assert.ok(en.includes(`<a href="/info#hours">${info.en['info.hours']}</a> of the metro and the tram, with the exceptions.`));
     assert.doesNotMatch(en, /info#airport/);
-    const el = renderPage(stationPage(rail, 'x', { tools }), 'el');
+    const el = renderPage(stationPageOf('metro', 'x', { rail }), 'el');
     assert.ok(el.includes(`<a href="/el/info#hours">${info.el['info.hours']}</a> μετρό και τραμ, με τις εξαιρέσεις.`));
     // The Airport (Cross, as if it were the Airport)
     const airport = structuredClone(rail);
@@ -443,9 +443,9 @@ test('a station page links to Info\'s closing times by the section\'s name, the 
     for (const line of Object.values(airport.lines)) for (const direction of Object.values(line.directions)) {
         direction.stops = direction.stops.map(stop => stop.station === 'x' ? { ...stop, station: 'airport' } : stop);
     }
-    assert.ok(renderPage(stationPage(airport, 'airport', { tools }), 'el').includes(`<a href="/el/info#airport">${info.el['info.airport']}</a>: μετρό, Προαστιακός και λεωφορεία express, με τις τιμές.`));
+    assert.ok(renderPage(stationPageOf('metro', 'airport', { rail: airport }), 'el').includes(`<a href="/el/info#airport">${info.el['info.airport']}</a>: μετρό, Προαστιακός και λεωφορεία express, με τις τιμές.`));
     // Only those two names, of Info's strings
-    assert.deepEqual(Object.keys(stationPage(rail, 'x', { tools }).strings.en).filter(key => key.startsWith('info.')), ['info.hours', 'info.airport']);
+    assert.deepEqual(Object.keys(stationPageOf('metro', 'x', { rail }).strings.en).filter(key => key.startsWith('info.')), ['info.hours', 'info.airport']);
 });
 
 test('the Airport\'s page says it needs the airport ticket, with Info\'s prices; another station says nothing of tickets', () => {
@@ -456,13 +456,13 @@ test('the Airport\'s page says it needs the airport ticket, with Info\'s prices;
     for (const line of Object.values(airport.lines)) for (const direction of Object.values(line.directions)) {
         direction.stops = direction.stops.map(stop => stop.station === 'x' ? { ...stop, station: 'airport' } : stop);
     }
-    const en = renderPage(stationPage(airport, 'airport', { tools }), 'en');
+    const en = renderPage(stationPageOf('metro', 'airport', { rail: airport }), 'en');
     assert.ok(en.includes(`Needs the airport ticket: ${euro(fares.airport.price, 'en', false)}, or ${euro(fares.airport.return, 'en', false)} return (valid ${fares.airport.days} days), the same on the metro and the suburban railway.`));
-    const el = renderPage(stationPage(airport, 'airport', { tools }), 'el');
+    const el = renderPage(stationPageOf('metro', 'airport', { rail: airport }), 'el');
     assert.ok(el.includes(`Χρειάζεται το εισιτήριο του αεροδρομίου: ${euro(fares.airport.price, 'el', false)}, ή ${euro(fares.airport.return, 'el', false)} μετ`));
     assert.ok(el.includes(`(ισχύει ${fares.airport.days} ημέρες), το ίδιο στο μετρό και στον Προαστιακό.`));
     // The page itself, not the strings it sends its scripts
     const content = html => html.slice(0, html.indexOf('id="strings"'));
     assert.match(content(en), /Needs the airport ticket/);
-    assert.doesNotMatch(content(renderPage(stationPage(rail, 'x', { tools }), 'en')), /Needs (the airport|a Hellenic Train) ticket/);
+    assert.doesNotMatch(content(renderPage(stationPageOf('metro', 'x', { rail }), 'en')), /Needs (the airport|a Hellenic Train) ticket/);
 });

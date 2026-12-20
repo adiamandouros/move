@@ -6,8 +6,7 @@ import { loadConfig } from '../server/config.js';
 import { renderPages } from '../server/pages/index.js';
 import { mergeStrings } from '../server/pages/i18n.js';
 import { loadTools, stringTables } from '../server/pages/registry.js';
-import { suburbanStationPage, tramStopPage } from '../server/pages/network-stations.js';
-import { stationPage } from '../server/pages/stations.js';
+import { stationPageOf } from './support/station-pages.js';
 import { lineData, linePage } from '../server/pages/bus-lines.js';
 import { lineSlug } from '../public/js/core/lines.js';
 import { rail } from './fixtures/rail.js';
@@ -22,17 +21,17 @@ const { pages, notFound, errorPage, renderPage } = renderPages();
 const tools = loadTools();
 // The station pages, from a small network (the real rail.json isn't in the repository)
 const stationPages = Object.fromEntries(['en', 'el'].flatMap(lang => [null, 'x', 'a', 'b', 'c'].map(id =>
-    [`(station ${id ?? 'index'}, ${lang})`, renderPage(stationPage(rail, id, { tools }), lang)])));
+    [`(station ${id ?? 'index'}, ${lang})`, renderPage(stationPageOf('metro', id, { rail }), lang)])));
 // The tram's and the suburban railway's, from the browser tests' data, the
 // railway's on a day it has trains and on one with none
 const browserData = name => JSON.parse(readFileSync(new URL(`./browser/data/${name}`, import.meta.url), 'utf8'));
 const [testRail, testTrains] = [browserData('rail.json'), browserData('trains.json')];
 const quietTrains = { ...testTrains, dates: { ...testTrains.dates, '2026-10-22': [] } };
 const networkPages = Object.fromEntries(['en', 'el'].flatMap(lang => [
-    ...[null, 'syntagma', 'kallithea'].map(id => [`(tram stop ${id ?? 'index'}, ${lang})`, renderPage(tramStopPage(testRail, id, { tools, trains: testTrains, busStops: browserData('bus-stops.json') }), lang)]),
-    ...[null, 'piraeus', 'airport'].map(id => [`(suburban station ${id ?? 'index'}, ${lang})`, renderPage(suburbanStationPage(testRail, quietTrains, id, { tools, today: '2026-10-21', busStops: browserData('bus-stops.json') }), lang)]),
+    ...[null, 'syntagma', 'kallithea'].map(id => [`(tram stop ${id ?? 'index'}, ${lang})`, renderPage(stationPageOf('tram', id, { rail: testRail, trains: testTrains, busStops: browserData('bus-stops.json') }), lang)]),
+    ...[null, 'piraeus', 'airport'].map(id => [`(suburban station ${id ?? 'index'}, ${lang})`, renderPage(stationPageOf('suburban', id, { rail: testRail, trains: quietTrains, today: '2026-10-21', busStops: browserData('bus-stops.json') }), lang)]),
     // A metro station with buses near it, from the same data
-    [`(station syntagma with buses, ${lang})`, renderPage(stationPage(testRail, 'syntagma', { tools, trains: testTrains, busStops: browserData('bus-stops.json') }), lang)],
+    [`(station syntagma with buses, ${lang})`, renderPage(stationPageOf('metro', 'syntagma', { rail: testRail, trains: testTrains, busStops: browserData('bus-stops.json') }), lang)],
 ]));
 // The bus line pages, both directions, from the same data (decision 86)
 const buses = lineData(browserData('bus-lines.json'), browserData('bus-stops.json'), browserData('bus-schedules.json'), testRail, testTrains, { kind: 'weekday', holiday: true });
@@ -45,7 +44,7 @@ const adPages = (() => {
         '/ (with ads)': withAds.pages['/'], '/el/info (with ads)': withAds.pages['/el/info'],
         '/privacy (with ads)': withAds.pages['/privacy'], '/el/privacy (with ads)': withAds.pages['/el/privacy'],
         '/terms (with ads)': withAds.pages['/terms'], '/el/terms (with ads)': withAds.pages['/el/terms'],
-        '(station x, with ads)': withAds.renderPage(stationPage(rail, 'x', { tools }), 'el'),
+        '(station x, with ads)': withAds.renderPage(stationPageOf('metro', 'x', { rail }), 'el'),
     };
 })();
 const all = { ...pages, '(404)': notFound('/nope'), '(404, Greek)': notFound('/el/nope'), '(error)': errorPage('/subway/stations/x'), '(error, Greek)': errorPage('/el/subway/stations/x'), ...stationPages, ...networkPages, ...linePages, ...adPages };

@@ -4,7 +4,7 @@ import express from 'express';
 import { loadConfig } from '../server/config.js';
 import { createPages, renderPages } from '../server/pages/index.js';
 import { loadTools } from '../server/pages/registry.js';
-import { stationPage } from '../server/pages/stations.js';
+import { stationPageOf } from './support/station-pages.js';
 import { rail } from './fixtures/rail.js';
 import { listen } from './support/listen.js';
 
@@ -16,7 +16,7 @@ const tools = loadTools();
 
 function withEnv(env) {
     const rendered = renderPages(tools, loadConfig(env));
-    const station = rendered.renderPage(stationPage(rail, 'x', { tools }), 'en');
+    const station = rendered.renderPage(stationPageOf('metro', 'x', { rail }), 'en');
     return { ...rendered, station };
 }
 

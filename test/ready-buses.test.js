@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderPages } from '../server/pages/index.js';
 import { loadTools } from '../server/pages/registry.js';
-import { stationPage } from '../server/pages/stations.js';
+import { stationPageOf } from './support/station-pages.js';
 import { rail } from './fixtures/rail.js';
 
 // Which pages fetch the Trip page's buses.json in the background
@@ -18,7 +18,7 @@ const sent = html => JSON.parse(html.match(/<script type="application\/json" id=
 test('Home, Subway, Buses and the station pages fetch it, in both languages', () => {
     for (const path of ['/', '/subway', '/buses', '/el', '/el/subway', '/el/buses']) assert.match(pages[path], SCRIPT, path);
     for (const id of [null, 'x']) {
-        for (const lang of ['en', 'el']) assert.match(renderPage(stationPage(rail, id, { tools }), lang), SCRIPT, `station ${id} ${lang}`);
+        for (const lang of ['en', 'el']) assert.match(renderPage(stationPageOf('metro', id, { rail }), lang), SCRIPT, `station ${id} ${lang}`);
     }
 });
 
@@ -29,5 +29,5 @@ test('the pages people only read don\'t, nor the Trip page, which loads it itsel
 });
 
 test('it needs no strings: a station page still sends none of its own', () => {
-    assert.equal(sent(renderPage(stationPage(rail, 'x', { tools }), 'en'))['stations.next'], undefined);
+    assert.equal(sent(renderPage(stationPageOf('metro', 'x', { rail }), 'en'))['stations.next'], undefined);
 });
