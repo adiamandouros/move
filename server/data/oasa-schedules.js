@@ -1,8 +1,6 @@
-import { appendFileSync, mkdirSync, rmSync } from 'fs';
 import { join } from 'path';
-import { messageOf } from '../errors.js';
-import { readJson, writeFileAtomic } from '../files.js';
-import { PACE_MS, asker, counting, list, readProgress } from './oasa-network.js';
+import { PACE_MS, asker, keptFetch, list, text } from './oasa-network.js';
+import { realSleep } from './fetching.js';
 
 // OASA's bus schedules, for the line pages (decision 86): each of its line
 // codes' day types (a winter weekday, Saturday, Sunday…) and, for each, every
@@ -62,11 +60,6 @@ const MAX_RIDE_MINUTES = 300;
 
 /** @param {string} rawDir */
 export const lastSchedulesFile = rawDir => join(rawDir, 'oasa', 'last-schedules.json');
-
-/** @param {number} ms @returns {Promise<void>} */
-const realSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-/** @param {unknown} value */
-const text = value => String(value ?? '').replace(/\s+/g, ' ').trim();
 
 // OASA's note on a trip, without the asterisks it starts with; '' for none
 /** @param {unknown} value */
@@ -204,52 +197,30 @@ export async function fetchSchedules({ request, codes, dailyCode, today, previou
 }
 
 /**
- * The schedules for this build: the kept ones if fetched in the last
- * SCHEDULES_MAX_AGE_MS (or the build is offline, or has no way to ask OASA,
- * or no network to know the line codes from), otherwise tonight's fetched now
- * and kept. A failed fetch falls back on the kept ones, and the line codes it
- * got are used by the next fetch.
- * today: 'YYYY-MM-DD', Athens'.
- * → { schedules (or null: never fetched), error? }
+ * The schedules for this build (keptFetch): fetched at most every
+ * SCHEDULES_MAX_AGE_MS, and only with a network to know the line codes from.
+ * today: 'YYYY-MM-DD', Athens'. → { schedules (or null: never fetched), error? }
  * @param {{ rawDir: string, network: import('./oasa-network.js').Network | null, today: string, request?: Request | null, offline?: boolean,
  *   now?: () => number, sleep?: (ms: number) => Promise<void>, log?: (message: string) => void }} options
  * @returns {Promise<{ schedules: Schedules | null, error?: string }>}
  */
-export async function liveSchedules({ rawDir, network, today, request, offline = false, now = Date.now, sleep = realSleep, log = console.log }) {
-    const file = join(rawDir, 'oasa', 'schedules.json');
-    const progressFile = join(rawDir, 'oasa', 'schedules-progress.jsonl');
-    /** @type {Schedules | null} */
-    const previous = readJson(file);
-    const fresh = previous && now() - Date.parse(previous.fetched) < SCHEDULES_MAX_AGE_MS;
-    if (fresh || offline || !request || !network) return previous ? { schedules: previous } : { schedules: null, error: 'not fetched yet' };
-    const started = now();
-    // What the last fetch got before it stopped counts as kept, being newer
-    /** @type {Record<string, CodeSchedules>} */
-    const savedCodes = readProgress(progressFile, entry => Array.isArray(entry.days) && typeof entry.trips === 'object');
-    const resumed = Object.keys(savedCodes).length;
-    if (resumed) log(`[data] Fetching bus schedules from OASA, with ${resumed} line code(s) saved by the last try`);
-    const kept = { today: previous?.today ?? null, codes: { ...previous?.codes, ...savedCodes } };
-    mkdirSync(join(rawDir, 'oasa'), { recursive: true });
-    /** @type {Progress} */
-    const progress = {};
-    const seconds = () => Math.round((now() - started) / 1000);
-    /** @param {boolean} ok @param {string} [error] */
-    const record = (ok, error) => writeFileAtomic(lastSchedulesFile(rawDir), JSON.stringify({ at: new Date(started).toISOString(), ok, seconds: seconds(), ...(error ? { error } : {}), ...progress }));
-    try {
-        const { schedules, requests } = await fetchSchedules({
-            request: counting(request, rawDir, 'schedules', now), previous: kept, now, sleep, log, progress, today,
-            codes: network.lines.map(l => l.code),
-            dailyCode: network.lines.find(l => l.line === DAILY_LINE)?.code ?? null,
-            saved: (code, entry) => appendFileSync(progressFile, `${JSON.stringify({ code, ...entry })}\n`),
-        });
-        writeFileAtomic(file, JSON.stringify(schedules));
-        rmSync(progressFile, { force: true });
-        record(true);
-        log(`[data] Fetched bus schedules from OASA: ${progress.codes?.total ?? 0} line code(s), ${requests} requests in ${seconds()} s`);
-        return { schedules };
-    } catch (err) {
-        record(false, messageOf(err));
-        log(`[data] Couldn't fetch bus schedules from OASA (${messageOf(err)}) after ${seconds()} s; ${progress.codes?.done ?? 0} line code(s) saved for the next try${previous ? ` — using the schedules from ${previous.fetched}` : ''}`);
-        return previous ? { schedules: previous } : { schedules: null, error: messageOf(err) };
-    }
+export async function liveSchedules({ network, today, sleep = realSleep, log = console.log, now = Date.now, ...options }) {
+    const { copy, error } = await keptFetch({
+        ...options, request: network ? options.request : null, now, log,
+        files: { copy: 'schedules.json', progress: 'schedules-progress.jsonl', last: lastSchedulesFile },
+        kind: 'schedules', part: 'codes', what: 'bus schedules', called: 'the schedules', units: 'line code(s)', maxAgeMs: SCHEDULES_MAX_AGE_MS,
+        whole: entry => Array.isArray(entry.days) && typeof entry.trips === 'object',
+        /** @param {Schedules} _ @param {Progress} progress */
+        said: (_, progress) => `${progress.codes?.total ?? 0} line code(s)`,
+        /** @param {{ request: Request, previous: Schedules | null, resumed: Record<string, CodeSchedules>, progress: Progress, saved: (code: string, entry: CodeSchedules) => void }} o */
+        fetch: async ({ previous, resumed, ...o }) => {
+            const { schedules, requests } = await fetchSchedules({
+                ...o, now, sleep, log, today, previous: { today: previous?.today ?? null, codes: { ...previous?.codes, ...resumed } },
+                codes: network?.lines.map(l => l.code) ?? [],
+                dailyCode: network?.lines.find(l => l.line === DAILY_LINE)?.code ?? null,
+            });
+            return { copy: schedules, requests };
+        },
+    });
+    return { schedules: copy, ...error && { error } };
 }

@@ -3,6 +3,7 @@ import { join } from 'path';
 import { messageOf } from '../errors.js';
 import { readJson, writeFileAtomic } from '../files.js';
 import { athensDate } from '../../tools/subway/client/network.js';
+import { realSleep, retrying } from './fetching.js';
 
 // Today's bus network from OASA's live API, for bus-stops.json and
 // bus-lines.json (build-bus.js). OASA's open-data timetable falls behind
@@ -47,7 +48,7 @@ import { athensDate } from '../../tools/subway/client/network.js';
 export const NETWORK_MAX_AGE_MS = 20 * 3_600_000;
 export const ROUTE_STOPS_MAX_AGE_MS = 7 * 86_400_000;
 export const PACE_MS = 1000;
-export const RETRY_WAITS_MS = [10_000, 30_000, 60_000];
+export { RETRY_WAITS_MS } from './fetching.js';
 
 // The record of the last fetch, for the diagnostics:
 // { at, ok, seconds, error?, lines?: { done, total }, stops?: { done, total } }
@@ -85,10 +86,8 @@ export function counting(request, rawDir, kind, now) {
     };
 }
 
-/** @param {number} ms @returns {Promise<void>} */
-const realSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 /** @param {unknown} value */
-const text = value => String(value ?? '').replace(/\s+/g, ' ').trim();
+export const text = value => String(value ?? '').replace(/\s+/g, ' ').trim();
 /** @param {unknown} body @param {string} what @returns {Record<string, unknown>[]} */
 export const list = (body, what) => {
     if (!Array.isArray(body)) throw new Error(`OASA answered ${JSON.stringify(body)?.slice(0, 80)} for ${what}`);
@@ -110,21 +109,13 @@ export function asker({ request, sleep, log, progress }) {
      * @param {string} act @param {import('../oasa/client.js').Params} p1 @param {string} what @param {(body: unknown) => T} read
      * @returns {Promise<T>}
      */
-    const ask = async (act, p1, what, read) => {
+    const ask = (act, p1, what, read) => {
         const asked = typeof p1 === 'string' ? p1 : Object.values(p1).join(' ');
-        for (let tries = 1; ; tries++) {
+        return retrying(async () => {
             if (requests++) await sleep(PACE_MS);
             progress.requests = requests;
-            try {
-                return read(await request(act, p1));
-            } catch (err) {
-                const wait = RETRY_WAITS_MS[tries - 1];
-                const final = wait === undefined || /^HTTP 4\d\d\b/.test(messageOf(err));
-                log(`[data] OASA ${act}${asked ? ` ${asked}` : ''} (${what}) failed: ${messageOf(err)}${final ? '' : ` — trying again in ${wait / 1000} s`}`);
-                if (final) throw new Error(`${what}: ${messageOf(err)}${tries > 1 ? ` (${tries} tries)` : ''}`, { cause: err });
-                await sleep(wait);
-            }
-        }
+            return read(await request(act, p1));
+        }, { what, label: `OASA ${act}${asked ? ` ${asked}` : ''} (${what})`, log, sleep });
     };
     return { ask, requests: () => requests };
 }
@@ -200,7 +191,7 @@ export async function fetchNetwork({ request, previous = null, now = Date.now, s
  * @param {string} file @param {(entry: Record<string, unknown>) => boolean} whole
  * @returns {Record<string, T>}
  */
-export function readProgress(file, whole) {
+function readProgress(file, whole) {
     let lines;
     try { lines = readFileSync(file, 'utf8').split('\n'); } catch { return {}; }
     /** @type {Record<string, T>} */
@@ -215,48 +206,81 @@ export function readProgress(file, whole) {
 }
 
 /**
- * The network for this build: the kept one if it's from the last
- * NETWORK_MAX_AGE_MS (or the build is offline, or has no way to ask OASA),
- * otherwise fetched now and kept. A failed fetch falls back on the kept one,
- * and the route stops it got are used by the next fetch.
+ * A copy the nightly build fetches from OASA, kept in rawDir/oasa/<copy>:
+ * the kept one if it's from the last maxAgeMs (or the build is offline, or
+ * has no way to ask OASA), otherwise fetched now (fetch) and kept. What a
+ * fetch saved as it went (rawDir/oasa/<progress>, the entries `whole` takes)
+ * is handed to the next (`resumed`), being newer than the kept copy; each
+ * fetch leaves its record (last(rawDir)), with how far it got (`progress`,
+ * `part` counting the entries saved). A failed fetch falls back on the kept
+ * copy.
+ * → { copy (or null: never fetched), error? }
+ * @template {{ fetched: string }} C the copy
+ * @template E an entry saved as it goes
+ * @template {string} K
+ * @template {{ requests?: number } & Partial<Record<K, import('../../types/data.js').FetchProgress>>} P
+ * @param {{ rawDir: string, request?: Request | null, offline?: boolean, now?: () => number, log?: (message: string) => void,
+ *   files: { copy: string, progress: string, last: (rawDir: string) => string }, kind: 'network' | 'schedules', part: K,
+ *   what: string, called: string, units: string, maxAgeMs: number, whole: (entry: Record<string, unknown>) => boolean,
+ *   said: (copy: C, progress: P) => string,
+ *   fetch: (options: { request: Request, previous: C | null, resumed: Record<string, E>, progress: P, saved: (code: string, entry: E) => void }) => Promise<{ copy: C, requests: number }> }} options
+ * @returns {Promise<{ copy: C | null, error?: string }>}
+ */
+export async function keptFetch({ rawDir, request, offline = false, now = Date.now, log = console.log, files, kind, part, what, called, units, maxAgeMs, whole, said, fetch }) {
+    const dir = join(rawDir, 'oasa');
+    const file = join(dir, files.copy);
+    const progressFile = join(dir, files.progress);
+    /** @type {C | null} */
+    const previous = readJson(file);
+    const fresh = previous && now() - Date.parse(previous.fetched) < maxAgeMs;
+    if (fresh || offline || !request) return previous ? { copy: previous } : { copy: null, error: 'not fetched yet' };
+    const started = now();
+    /** @type {Record<string, E>} */
+    const resumed = readProgress(progressFile, whole);
+    const count = Object.keys(resumed).length;
+    if (count) log(`[data] Fetching ${what} from OASA, with ${count} ${units} saved by the last try`);
+    mkdirSync(dir, { recursive: true });
+    const progress = /** @type {P} */ ({});
+    const seconds = () => Math.round((now() - started) / 1000);
+    /** @param {boolean} ok @param {string} [error] */
+    const record = (ok, error) => writeFileAtomic(files.last(rawDir), JSON.stringify({ at: new Date(started).toISOString(), ok, seconds: seconds(), ...(error ? { error } : {}), ...progress }));
+    try {
+        const { copy, requests } = await fetch({
+            request: counting(request, rawDir, kind, now), previous, resumed, progress,
+            saved: (code, entry) => appendFileSync(progressFile, `${JSON.stringify({ code, ...entry })}\n`),
+        });
+        writeFileAtomic(file, JSON.stringify(copy));
+        rmSync(progressFile, { force: true });
+        record(true);
+        log(`[data] Fetched ${what} from OASA: ${said(copy, progress)}, ${requests} requests in ${seconds()} s`);
+        return { copy };
+    } catch (err) {
+        record(false, messageOf(err));
+        log(`[data] Couldn't fetch ${what} from OASA (${messageOf(err)}) after ${seconds()} s; ${progress[part]?.done ?? 0} ${units} saved for the next try${previous ? ` — using ${called} from ${previous.fetched}` : ''}`);
+        return previous ? { copy: previous } : { copy: null, error: messageOf(err) };
+    }
+}
+
+/**
+ * The network for this build (keptFetch): fetched at most every
+ * NETWORK_MAX_AGE_MS, the route stops a failed fetch got used by the next.
  * → { network (or null: never fetched), error? }
  * @param {{ rawDir: string, request?: Request | null, offline?: boolean, now?: () => number, sleep?: (ms: number) => Promise<void>,
  *   log?: (message: string) => void }} options
  * @returns {Promise<{ network: Network | null, error?: string }>}
  */
-export async function liveNetwork({ rawDir, request, offline = false, now = Date.now, sleep = realSleep, log = console.log }) {
-    const file = join(rawDir, 'oasa', 'network.json');
-    const progressFile = join(rawDir, 'oasa', 'progress.jsonl');
-    /** @type {Network | null} */
-    const previous = readJson(file);
-    const fresh = previous && now() - Date.parse(previous.fetched) < NETWORK_MAX_AGE_MS;
-    if (fresh || offline || !request) return previous ? { network: previous } : { network: null, error: 'not fetched yet' };
-    const started = now();
-    // What the last fetch got before it stopped counts as kept, being newer
-    /** @type {Record<string, RouteStops>} */
-    const savedStops = readProgress(progressFile, entry => Array.isArray(entry.stops));
-    const resumed = Object.keys(savedStops).length;
-    if (resumed) log(`[data] Fetching the bus network from OASA, with ${resumed} route(s) saved by the last try`);
-    const kept = { ...previous, stops: { ...previous?.stops, ...savedStops } };
-    mkdirSync(join(rawDir, 'oasa'), { recursive: true });
-    /** @type {Progress} */
-    const progress = {};
-    const seconds = () => Math.round((now() - started) / 1000);
-    /** @param {boolean} ok @param {string} [error] */
-    const record = (ok, error) => writeFileAtomic(lastFetchFile(rawDir), JSON.stringify({ at: new Date(started).toISOString(), ok, seconds: seconds(), ...(error ? { error } : {}), ...progress }));
-    try {
-        const { network, requests } = await fetchNetwork({
-            request: counting(request, rawDir, 'network', now), previous: kept, now, sleep, log, progress,
-            saved: (code, entry) => appendFileSync(progressFile, `${JSON.stringify({ code, ...entry })}\n`),
-        });
-        writeFileAtomic(file, JSON.stringify(network));
-        rmSync(progressFile, { force: true });
-        record(true);
-        log(`[data] Fetched the bus network from OASA: ${network.lines.length} lines, ${requests} requests in ${seconds()} s`);
-        return { network };
-    } catch (err) {
-        record(false, messageOf(err));
-        log(`[data] Couldn't fetch the bus network from OASA (${messageOf(err)}) after ${seconds()} s; ${progress.stops?.done ?? 0} route(s) saved for the next try${previous ? ` — using the network from ${previous.fetched}` : ''}`);
-        return previous ? { network: previous } : { network: null, error: messageOf(err) };
-    }
+export async function liveNetwork({ sleep = realSleep, log = console.log, now = Date.now, ...options }) {
+    const { copy, error } = await keptFetch({
+        ...options, now, log, files: { copy: 'network.json', progress: 'progress.jsonl', last: lastFetchFile },
+        kind: 'network', part: 'stops', what: 'the bus network', called: 'the network', units: 'route(s)', maxAgeMs: NETWORK_MAX_AGE_MS,
+        whole: entry => Array.isArray(entry.stops),
+        /** @param {Network} network */
+        said: network => `${network.lines.length} lines`,
+        /** @param {{ request: Request, previous: Network | null, resumed: Record<string, RouteStops>, progress: Progress, saved: (code: string, entry: RouteStops) => void }} o */
+        fetch: async ({ previous, resumed, ...o }) => {
+            const { network, requests } = await fetchNetwork({ ...o, previous: { stops: { ...previous?.stops, ...resumed } }, now, sleep, log });
+            return { copy: network, requests };
+        },
+    });
+    return { network: copy, ...error && { error } };
 }

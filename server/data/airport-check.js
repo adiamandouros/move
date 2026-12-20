@@ -3,6 +3,7 @@ import { mkdirSync } from 'fs';
 import { join } from 'path';
 import { messageOf } from '../errors.js';
 import { readJson, writeFileAtomic } from '../files.js';
+import { realSleep } from './fetching.js';
 import { PACE_MS, STASY_LINES } from './stasy.js';
 
 // STASY's airport timetable (data/curated/airport.json, copied by hand from
@@ -29,8 +30,6 @@ import { PACE_MS, STASY_LINES } from './stasy.js';
 export const AIRPORT_CHECK_MAX_AGE_MS = 7 * 86_400_000;
 /** @param {string} rawDir */
 export const airportCheckFile = rawDir => join(rawDir, 'stasy', 'airport-check.json');
-/** @param {number} ms @returns {Promise<void>} */
-const realSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // A link's file, as people read it: "ΔΙΕΛΕΥΣΕΙΣ-ΣΥΡΜΩΝ-….pdf"
 /** @param {string} url */

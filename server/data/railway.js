@@ -3,6 +3,7 @@ import { join } from 'path';
 import { messageOf } from '../errors.js';
 import { readJson, writeFileAtomic } from '../files.js';
 import { addDays, isoDate } from './calendar.js';
+import { realSleep, retrying } from './fetching.js';
 
 // The suburban railway's timetable from railway.gov.gr, OSE's train site
 // (decision 41): every train of a day, with each stop's times, from the
@@ -29,7 +30,7 @@ export const BOARD_URL = 'https://railway.gov.gr/api/public/schedule-board';
 // Days from today: yesterday, today and the next 4
 export const BOARD_DAYS = [-1, 0, 1, 2, 3, 4];
 export const PACE_MS = 10_000;
-export const RETRY_WAITS_MS = [10_000, 30_000, 60_000];
+export { RETRY_WAITS_MS } from './fetching.js';
 // A board is about 0.9 MB and answers in under a second
 const TIMEOUT_MS = 30_000;
 // Lateness kept, as long as the buses' passes (build-rides.js)
@@ -48,9 +49,6 @@ export const boardsDir = rawDir => join(rawDir, 'railway', 'boards');
 /** @param {string} rawDir */
 const latenessDir = rawDir => join(rawDir, 'railway', 'lateness');
 
-/** @param {number} ms @returns {Promise<void>} */
-const realSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-
 /** The boards' dates, 'YYYY-MM-DD', for `today` ('YYYYMMDD') @param {string} today */
 export const boardDates = today => BOARD_DAYS.map(days => isoDate(addDays(today, days)));
 
@@ -61,25 +59,17 @@ export const boardDates = today => BOARD_DAYS.map(days => isoDate(addDays(today,
  * @param {{ fetch: typeof globalThis.fetch, userAgent: string, sleep: (ms: number) => Promise<void>, log: (message: string) => void }} options
  * @returns {Promise<Board>}
  */
-async function fetchBoard(date, { fetch, userAgent, sleep, log }) {
-    for (let tries = 1; ; tries++) {
-        try {
-            const response = await fetch(`${BOARD_URL}?date=${date}`, {
-                headers: { 'User-Agent': userAgent, Accept: 'application/json' },
-                signal: AbortSignal.timeout(TIMEOUT_MS),
-            });
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            const board = await response.json();
-            if (!Array.isArray(board?.schedules)) throw new Error(`answered ${JSON.stringify(board)?.slice(0, 80)}`);
-            return board;
-        } catch (err) {
-            const wait = RETRY_WAITS_MS[tries - 1];
-            const final = wait === undefined || /^HTTP 4\d\d\b/.test(messageOf(err));
-            log(`[data] railway.gov.gr board for ${date} failed: ${messageOf(err)}${final ? '' : ` — trying again in ${wait / 1000} s`}`);
-            if (final) throw new Error(`the board for ${date}: ${messageOf(err)}${tries > 1 ? ` (${tries} tries)` : ''}`, { cause: err });
-            await sleep(wait);
-        }
-    }
+function fetchBoard(date, { fetch, userAgent, sleep, log }) {
+    return retrying(async () => {
+        const response = await fetch(`${BOARD_URL}?date=${date}`, {
+            headers: { 'User-Agent': userAgent, Accept: 'application/json' },
+            signal: AbortSignal.timeout(TIMEOUT_MS),
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const board = await response.json();
+        if (!Array.isArray(board?.schedules)) throw new Error(`answered ${JSON.stringify(board)?.slice(0, 80)}`);
+        return board;
+    }, { what: `the board for ${date}`, label: `railway.gov.gr board for ${date}`, log, sleep });
 }
 
 // Each train's lateness on a day that's over, from its board: the train, its
