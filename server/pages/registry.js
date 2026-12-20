@@ -1,15 +1,13 @@
-import { existsSync, readdirSync, readFileSync } from 'fs';
+import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { STASY_LIFTS_PAGE, STATION_PAGES } from '../../public/js/core/metro.js';
 import { loadConfig } from '../config.js';
-import { mergeStrings, SHELL_STRINGS, stringGetter, toolNames } from './i18n.js';
+import { LANGS, stringGetter, withFares } from './i18n.js';
 import { airportRailway } from './airport-railway.js';
 import { fares } from './fares.js';
 import { lastTrains } from './last-trains.js';
 import { appData } from './seo.js';
-import { STATION_STRINGS } from './stations.js';
-import { LINE_STRINGS } from './bus-lines.js';
 import { view } from './templates.js';
 
 // Every page of the site. Each one is at its path in English and under /el
@@ -21,10 +19,11 @@ import { view } from './templates.js';
 //   values        lang → the values for {name} placeholders in both
 //   index         false keeps it out of search results and the sitemap
 //   content       (lang, strings) → the HTML inside <main>, from its view;
-//                 strings: the page's, for {{t}}
+//                 strings: STRINGS in its language, for {{t}}
 //   steadyContent the same without what changes by itself every day, for the
 //                 sitemap's dates (page-dates.js; the suburban stations')
-//   strings       its own strings ({ en, el }), for its view and its scripts
+//   send          the strings its scripts use, by the start of their keys
+//                 ('trip' sends trip.*), beside the shared ones (layout.js)
 //   scripts       browser modules to load
 //   structuredData  (lang, s) → its schema.org data, for <head> (seo.js)
 //   active        the tool whose navigation entry is highlighted
@@ -40,27 +39,79 @@ import { view } from './templates.js';
 //   - the error page (SERVER_ERROR), for an address whose answer failed
 //   - the admin pages (server/admin/), private and in English only
 
-const ROOT      = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const TOOLS_DIR = join(ROOT, 'tools');
-// Home's own strings, for its view and its script (public/js/core/home.js)
-const HOME_STRINGS = JSON.parse(readFileSync(join(ROOT, 'server', 'views', 'home.json'), 'utf8'));
-
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+/** @param {string} file */
+const readJson = file => JSON.parse(readFileSync(join(ROOT, file), 'utf8'));
 
 /** @typedef {import('../../types/pages.js').Page} Page */
 /** @typedef {Page & { path: string }} SitePage a page of the list: each has its address */
-/** @typedef {import('../../types/pages.js').Tool} Tool */
+
+// ── Tools ───────────────────────────────────────────────────────────────────
+
+// The tools: the pages in the navigation, in its order, each at /<id>. Each
+// is a folder tools/<id>/ (see tools/README.md): its view (page.hbs), its
+// strings (strings.json, its names among them: tool.<id>.title…) and its
+// browser files (client/, served at /tools/<id>/, main.js its script).
+//   icon        Bootstrap icon name, without bi- (server/pages/icons.js)
+//   offline     kept for offline use (sw.js), with its browser files, those
+//               of the tools in `cached` and the data files in `precache`
+//               (best-effort: a missing one doesn't break the cache)
+//   send        the strings its scripts use, by the start of their keys:
+//               its own, and the Trip page the Subway page's for its leg
+//               cards (decision 46) and the Buses page's for its stop rows (48)
+//   readyBuses  fetches the Trip page's buses.json in the background once
+//               loaded (/js/core/ready-buses.js, decision 39); not on pages people only read
+//   ad          where it has an ad slot (server/ads.js)
+/** @type {import('../../types/pages.js').Tool[]} */
+export const TOOLS = [
+    { id: 'trip', icon: 'trip', offline: true, cached: ['subway', 'buses'], precache: ['/data/rail.json', '/data/trains.json', '/data/buses.json'], send: ['trip', 'subway', 'buses'] },
+    { id: 'subway', icon: 'metro', offline: true, precache: ['/data/rail.json', '/data/trains.json'], readyBuses: true },
+    { id: 'buses', icon: 'bus', readyBuses: true },
+    { id: 'info', icon: 'info', offline: true, precache: ['/data/rail.json'], ad: 'info' },
+].map(tool => ({ path: `/${tool.id}`, offline: false, cached: [], precache: [], send: [tool.id], ...tool }));
+
+// The Info page's facts, typed by hand in tools/info/data.json: its fares
+// (fares.js), the last trains its tables ask for (last-trains.js), the
+// railway's trains to the airport (airport-railway.js), when each section
+// was checked ({{> checked}}) and the rest its view shows
+/** @type {import('../../types/pages.js').InfoData} */
+export const INFO = readJson('tools/info/data.json');
+
+// ── Strings ─────────────────────────────────────────────────────────────────
+
+// Every string of the site, one table per language: the shell's, Home's, the
+// station and bus line pages' (server/views/*.json) and each tool's
+// (tools/<id>/strings.json). Each key starts with what it's for (trip.,
+// stations.), and no two files have the same one. The prices they name are
+// filled in from the Info page's fares (withFares).
+const STRING_FILES = [...['strings', 'home', 'stations', 'bus-lines'].map(name => `server/views/${name}.json`), ...TOOLS.map(t => `tools/${t.id}/strings.json`)];
+export const STRINGS = /** @type {Record<import('../../types/pages.js').Lang, Record<string, string>>} */ (Object.fromEntries(LANGS.map(lang =>
+    [lang, withFares(Object.assign({}, ...STRING_FILES.map(file => readJson(file)[lang])), INFO.fares, lang)])));
+
+// ── Pages ───────────────────────────────────────────────────────────────────
 
 // config: the settings (server/config.js), for the ads and the contact
-// address; without them (e.g. to list the paths), none. rail: rail.json as
-// it is now, for the tools that use it (tool.json "rail")
+// address; without them (e.g. to list the paths), none. rail, trains:
+// rail.json and trains.json as they are now, for the Info page
 /**
- * @param {Tool[]} tools @param {import('../../types/config.js').Config} [config]
+ * @param {import('../../types/config.js').Config} [config]
  * @param {() => import('../../types/data.js').Rail | null} [rail]
  * @param {() => import('../../types/data.js').Trains | null} [trains]
  * @returns {SitePage[]}
  */
-export function sitePages(tools, config = loadConfig({}), rail = () => null, trains = () => null) {
+export function sitePages(config = loadConfig({}), rail = () => null, trains = () => null) {
     const ads = Boolean(config.adsense.client);
+    // The Info page's values: its data.json, with its "lastTrains" rows'
+    // times as `metro` (last-trains.js), its prices as the page shows them
+    // as `prices` (fares.js) and the suburban railway's trains to the
+    // airport from trains.json as `railway` (airport-railway.js)
+    /** @param {import('../../types/pages.js').Lang} lang @param {Record<string, string>} strings */
+    const info = (lang, strings) => ({
+        ...INFO,
+        metro: lastTrains(rail(), INFO.lastTrains, lang, stringGetter(strings, lang)),
+        prices: fares(INFO.fares, lang),
+        railway: airportRailway(trains(), INFO.airportRailway),
+    });
     return [
         {
             path: '/',
@@ -70,7 +121,7 @@ export function sitePages(tools, config = loadConfig({}), rail = () => null, tra
             // Subway and Buses pages' strings, as it draws their trains and buses
             content: (lang, strings) => view('server/views/home.hbs')({}, { lang, strings }),
             structuredData: (lang, s) => appData(s('home.description'), lang, config.siteUrl),
-            strings: mergeStrings(...['subway', 'buses'].map(id => tools.find(t => t.id === id)?.strings ?? {}), HOME_STRINGS),
+            send: ['subway', 'buses', 'near'],
             scripts: ['/js/core/announcements.js', '/js/core/home.js', '/js/core/install.js'],
             readyBuses: true,
             active: 'home',
@@ -80,37 +131,22 @@ export function sitePages(tools, config = loadConfig({}), rail = () => null, tra
             path: '/offline',
             title: 'offline.title',
             index: false,
-            content: (lang, strings) => view('server/views/offline.hbs')({ tiles: tools.filter(t => t.offline).map(toolTile) }, { lang, strings }),
+            content: (lang, strings) => view('server/views/offline.hbs')({ tiles: TOOLS.filter(t => t.offline).map(toolTile) }, { lang, strings }),
         },
         // The tools: tools/<id>/ (see tools/README.md)
-        ...tools.map(/** @returns {SitePage} */ tool => {
-            const page = view(tool.view);
-            return {
-                path: tool.path,
-                // In search results and the tab: tool.json's pageTitle and
-                // pageDescription, worded the way people search, if it has them
-                title: `tool.${tool.id}.${tool.pageTitle ? 'page-title' : 'title'}`,
-                description: `tool.${tool.id}.${tool.pageDescription ? 'page-description' : 'description'}`,
-                // Its data.json gives the view its values; with "rail", also its
-                // data.json "lastTrains" rows' times, as `metro` (last-trains.js);
-                // with "fares", its prices as the page shows them, as `prices` (fares.js);
-                // with "rail" and "airportRailway", the suburban railway's trains
-                // there from trains.json, as `railway` (airport-railway.js)
-                content: (lang, strings) => page({
-                    ...tool.data,
-                    ...tool.rail && tool.data.lastTrains && { metro: lastTrains(rail(), tool.data.lastTrains, lang, stringGetter(strings, lang)) },
-                    ...tool.data.fares && { prices: fares(tool.data.fares, lang) },
-                    ...tool.rail && tool.data.airportRailway && { railway: airportRailway(trains(), tool.data.airportRailway) },
-                }, { lang, strings }),
-                // With the strings of the tools it borrows from (tool.json "borrows")
-                strings: tool.borrows ? mergeStrings(...tool.borrows.map(id => /** @type {Tool} */ (tools.find(other => other.id === id)).strings), tool.strings) : tool.strings,
-                scripts: tool.scripts.map(s => `/tools/${tool.id}/${s}`),
-                active: tool.id,
-                ad: tool.ad,
-                rail: tool.rail,
-                readyBuses: tool.readyBuses,
-            };
-        }),
+        ...TOOLS.map(/** @returns {SitePage} */ tool => ({
+            path: tool.path,
+            // In search results and the tab, worded the way people search
+            title: `tool.${tool.id}.page-title`,
+            description: `tool.${tool.id}.page-description`,
+            content: (lang, strings) => view(`tools/${tool.id}/page.hbs`)(tool.id === 'info' ? info(lang, strings) : {}, { lang, strings }),
+            send: tool.send,
+            scripts: [`/tools/${tool.id}/main.js`],
+            active: tool.id,
+            ad: tool.ad,
+            rail: tool.id === 'info',
+            readyBuses: tool.readyBuses,
+        })),
         ...TEXT_PAGES.map(/** @returns {SitePage} */ name => ({
             path: `/${name}`,
             title: `${name}.title`,
@@ -138,42 +174,9 @@ export const SERVER_ERROR = { title: 'error.title', index: false, content: (lang
 // Every network's station pages (stations.js)
 export const STATION_PATHS = Object.values(STATION_PAGES).flatMap(base => [base, `${base}/*`]);
 
-// ── Tools ───────────────────────────────────────────────────────────────────
-
-// Read every tools/<id>/ folder. See tools/README.md for the format.
-/** @returns {Tool[]} */
-export function loadTools(dir = TOOLS_DIR) {
-    return readdirSync(dir)
-        .filter(id => existsSync(join(dir, id, 'tool.json')))
-        .map(id => {
-            const toolDir = join(dir, id);
-            const config = JSON.parse(readFileSync(join(toolDir, 'tool.json'), 'utf8'));
-            for (const field of ['path', 'icon', 'title']) {
-                if (!config[field]) throw new Error(`tools/${id}/tool.json is missing "${field}"`);
-            }
-            /** @type {import('../../types/pages.js').ToolData} */
-            const data = existsSync(join(toolDir, 'data.json')) ? JSON.parse(readFileSync(join(toolDir, 'data.json'), 'utf8')) : {};
-            // "rail" draws its data.json "lastTrains" rows' times
-            if (config.rail && !data.lastTrains) throw new Error(`tools/${id}/tool.json has "rail", so its data.json needs "lastTrains"`);
-            return {
-                id,
-                order: 0,
-                offline: false,
-                scripts: [],
-                precache: [],
-                ...config,
-                view: join(toolDir, 'page.hbs'),
-                strings: existsSync(join(toolDir, 'strings.json')) ? JSON.parse(readFileSync(join(toolDir, 'strings.json'), 'utf8')) : {},
-                data,
-                clientDir: join(toolDir, 'client'),
-            };
-        })
-        .sort((a, b) => a.order - b.order);
-}
-
 // A link to a page as a tile (the home page's shortcuts, the offline page's
 // tools that work offline): server/views/partials/tile.hbs
-/** @param {Tool} tool */
+/** @param {import('../../types/pages.js').Tool} tool */
 const toolTile = tool => ({ href: tool.path, tool: tool.id, iconName: tool.icon, titleKey: `tool.${tool.id}.title`, descriptionKey: `tool.${tool.id}.description` });
 
 
@@ -188,23 +191,13 @@ const UPDATED = {
     terms: { en: '29 October 2026', el: '29 Οκτωβρίου 2026' },
 };
 
-// ── Strings ─────────────────────────────────────────────────────────────────
-
-// Every table of strings ({ en, el }) as it's written, for checks: the
-// shell's, the tools' names, each tool's own, the station pages' and the
-// bus line pages'
-/** @param {Tool[]} tools */
-export const stringTables = tools => [SHELL_STRINGS, toolNames(tools), ...tools.map(t => t.strings), STATION_STRINGS, LINE_STRINGS, HOME_STRINGS];
-
 // ── Facts checked by hand ───────────────────────────────────────────────────
 
-// When the facts written on the pages by hand were last checked: each
-// section of a tool's data.json "checked" ({{> checked}} shows it on the
-// page), named by its heading, for /admin/diagnostics (factsChecks)
-/** @param {Tool[]} tools @returns {{ what: string, date: string }[]} */
-export function checkedFacts(tools) {
-    return tools.flatMap(tool => Object.entries(tool.data?.checked ?? {}).map(([section, { date }]) => ({
-        what: `${tool.title.en}: ${tool.strings.en?.[`${tool.id}.${section}`] ?? section}`,
-        date,
-    })));
-}
+// When the facts written on the Info page by hand were last checked: each
+// section of its data.json "checked" ({{> checked}} shows it on the page),
+// named by its heading, for /admin/diagnostics (factsChecks)
+/** @returns {{ what: string, date: string }[]} */
+export const checkedFacts = () => Object.entries(INFO.checked).map(([section, { date }]) => ({
+    what: `${STRINGS.en['tool.info.title']}: ${STRINGS.en[`info.${section}`] ?? section}`,
+    date,
+}));

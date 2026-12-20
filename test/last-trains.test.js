@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'fs';
+import { mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import express from 'express';
 import { createPages } from '../server/pages/index.js';
 import { lastTrains } from '../server/pages/last-trains.js';
-import { loadTools } from '../server/pages/registry.js';
+import { INFO } from '../server/pages/registry.js';
 import { listen } from './support/listen.js';
 
 // The Info page's last metro trains (server/pages/last-trains.js), from
@@ -89,19 +89,9 @@ test('when every time is STASY\'s, the date of its copy; before the first build,
 
 test('every row and fact of the Info page is on the real network', () => {
     const rail = JSON.parse(readFileSync(new URL('./browser/data/rail.json', import.meta.url), 'utf8'));
-    const info = loadTools().find(t => t.id === 'info');
-    const { rows, facts } = lastTrains(rail, info.data.lastTrains, 'en', s);
-    assert.equal(rows.length, info.data.lastTrains.table.length);
+    const { rows, facts } = lastTrains(rail, INFO.lastTrains, 'en', s);
+    assert.equal(rows.length, INFO.lastTrains.table.length);
     for (const [key, value] of Object.entries(facts)) assert.match(value, /^\d\d:\d\d$/, key);
-});
-
-test('a tool with "rail" and no last trains to draw stops the server at start, saying which', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'wayhop-tools-'));
-    mkdirSync(join(dir, 'x'));
-    writeFileSync(join(dir, 'x', 'tool.json'), JSON.stringify({ path: '/x', icon: 'train', title: { en: 'X', el: 'Χ' }, rail: true }));
-    assert.throws(() => loadTools(dir), /tools\/x\/tool.json has "rail", so its data.json needs "lastTrains"/);
-    writeFileSync(join(dir, 'x', 'data.json'), JSON.stringify({ lastTrains: { table: [], facts: {} } }));
-    assert.equal(loadTools(dir)[0].data.lastTrains?.table.length, 0);
 });
 
 test('the Info page is drawn again when rail.json changes, without a restart', async () => {
@@ -113,7 +103,7 @@ test('the Info page is drawn again when rail.json changes, without a restart', a
         writeFileSync(railFile, JSON.stringify(rail));
     };
     toAirport(22.9 * H);
-    const app = express().use(createPages(loadTools(), { railFile }).router);
+    const app = express().use(createPages({ railFile }).router);
     const server = await listen(app);
     const info = async () => (await fetch(`${server.url}/info`)).text();
     try {
@@ -130,7 +120,7 @@ test('the Info page is drawn again when rail.json changes, without a restart', a
 test('Closing times sends people to railway.gov.gr for the suburban railway\'s times, in both languages', async () => {
     const railFile = join(mkdtempSync(join(tmpdir(), 'last-trains-')), 'rail.json');
     writeFileSync(railFile, readFileSync(new URL('./browser/data/rail.json', import.meta.url)));
-    const server = await listen(express().use(createPages(loadTools(), { railFile }).router));
+    const server = await listen(express().use(createPages({ railFile }).router));
     /** @param {string} path → its Closing times section */
     const hours = async path => /id="sec-hours"[\s\S]*?id="toggle-tickets"/.exec(await (await fetch(`${server.url}${path}`)).text())?.[0] ?? '';
     try {

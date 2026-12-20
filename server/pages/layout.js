@@ -4,7 +4,8 @@ import { PAGE_TRANSITION_SCRIPT, PAGE_TRANSITION_STYLE } from '../../public/js/c
 import { FIRST_PAINT_SCRIPT } from '../../public/js/core/theme.js';
 import { adUnit } from '../ads.js';
 import { FONTS, importMap, versioned } from './assets.js';
-import { LANGS, localiseLinks, localPath, otherLang, pageStrings } from './i18n.js';
+import { LANGS, localiseLinks, localPath, otherLang } from './i18n.js';
+import { STRINGS, TOOLS } from './registry.js';
 import { pageMeta } from './seo.js';
 import { view } from './templates.js';
 
@@ -32,8 +33,8 @@ const LANGUAGE_LABELS = { en: 'EN', el: 'ΕΛ' };
 
 // The shared strings scripts use (public/js/core/: the toast, the
 // announcements, the location, the favourites' star, the lifts out of
-// service): a page sends the browser these and its own, not all the shared
-// ones its view used (test/strings-sent.test.js)
+// service): a page sends the browser these and those its `send` names, not
+// all the ones its view used (test/strings-sent.test.js)
 export const BROWSER_SHARED = /^(shell|announcements|location|favourites|lifts)\./;
 
 // → render(page): a page as HTML, in the layout and in its language.
@@ -48,28 +49,26 @@ export const BROWSER_SHARED = /^(shell|announcements|location|favourites|lifts)\
 //   title        in the page's language, without " - Wayhop" (fullTitle adds it)
 //   active       the tool whose navigation entry is highlighted
 //   content      the HTML inside <main> (a string, or built with html``)
-//   strings      the page's own strings ({ en, el }), for its view and its scripts
+//   send         the strings its scripts use, by the start of their keys
 //   scripts      browser modules to load
 //   structuredData  schema.org data for <head> (seo.js), or null
 //   styles       more stylesheets (the admin pages')
 //   ad           where it has an ad slot (server/ads.js)
 /**
- * @param {import('../../types/pages.js').Tool[]} tools @param {string[]} pagePaths
+ * @param {string[]} pagePaths
  * @param {import('../../types/config.js').Config} config the public address and AdSense
  * @param {string} [layoutFile]
  * @returns {(page: import('../../types/pages.js').RenderOptions) => string}
  */
-export function createRenderer(tools, pagePaths, config, layoutFile = 'server/views/layout.hbs') {
+export function createRenderer(pagePaths, config, layoutFile = 'server/views/layout.hbs') {
     const layout = view(layoutFile);
-    const imports = importMap(tools);
-    const stringsFor = pageStrings(tools);
+    const imports = importMap(TOOLS.map(t => t.id));
 
-    return ({ lang = 'en', active = null, title, path = null, index = true, description = '', content: view, strings: own, scripts = [], structuredData = null, styles = [], ad = null }) => {
+    return ({ lang = 'en', active = null, title, path = null, index = true, description = '', content: view, send = [], scripts = [], structuredData = null, styles = [], ad = null }) => {
         // Built with html`` (the station pages) or by a view
         const content = String(view);
-        const strings = stringsFor(lang, own);
-        const ownKeys = new Set(Object.keys(own?.en ?? {}));
-        const sent = Object.fromEntries(Object.entries(strings).filter(([key]) => ownKeys.has(key) || BROWSER_SHARED.test(key)));
+        const strings = STRINGS[lang];
+        const sent = Object.fromEntries(Object.entries(strings).filter(([key]) => BROWSER_SHARED.test(key) || send.includes(key.split('.')[0])));
         const unit = adUnit(config.adsense, ad);
         // /js/core/ads.js loads AdSense for the ad slot, and for the privacy
         // page's ad choices button
@@ -86,7 +85,7 @@ export function createRenderer(tools, pagePaths, config, layoutFile = 'server/vi
             // This page in the other language
             other: other && path && { lang: other, path: localPath(path, other), name: LANGUAGE_NAMES[other] },
             languages: LANGS.map(l => ({ label: LANGUAGE_LABELS[l], active: l === lang })),
-            suggestion: other && { text: stringsFor(other)['language.suggest'], close: stringsFor(other)['language.close'] },
+            suggestion: other && { text: STRINGS[other]['language.suggest'], close: STRINGS[other]['language.close'] },
             title: fullTitle(title),
             // Both alphabets: English pages have Greek too (the «ΕΛ» language link)
             fonts: Object.values(FONTS),
@@ -100,9 +99,9 @@ export function createRenderer(tools, pagePaths, config, layoutFile = 'server/vi
             home: active === 'home',
             // A short name cut to fit the bottom bar ("Πληροφ.") is only seen:
             // the whole title is heard
-            tools: tools.map(tool => ({
+            tools: TOOLS.map(tool => ({
                 id: tool.id, path: tool.path, iconName: tool.icon, active: tool.id === active,
-                titleKey: `tool.${tool.id}.title`, shortKey: `tool.${tool.id}.short`, cut: (tool.shortTitle ?? tool.title)[lang].endsWith('.'),
+                titleKey: `tool.${tool.id}.title`, shortKey: `tool.${tool.id}.short`, cut: strings[`tool.${tool.id}.short`].endsWith('.'),
             })),
             siteLinks: SITE_PAGES,
             content,

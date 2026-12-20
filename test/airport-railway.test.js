@@ -6,7 +6,7 @@ import { join } from 'path';
 import express from 'express';
 import { airportRailway } from '../server/pages/airport-railway.js';
 import { createPages } from '../server/pages/index.js';
-import { loadTools } from '../server/pages/registry.js';
+import { INFO } from '../server/pages/registry.js';
 import { listen } from './support/listen.js';
 
 // The Info page's suburban railway to the airport (server/pages/airport-railway.js),
@@ -54,8 +54,7 @@ test('a weekday\'s trains, never a weekend\'s, and before the first build nothin
 
 test('the Info page\'s stations are on the real railway', () => {
     const real = JSON.parse(readFileSync(new URL('./browser/data/trains.json', import.meta.url), 'utf8'));
-    const info = loadTools().find(t => t.id === 'info');
-    const out = airportRailway(real, /** @type {{ to: string, from: string[] }} */ (info?.data.airportRailway));
+    const out = airportRailway(real, INFO.airportRailway);
     for (const [from, times] of Object.entries(out)) {
         assert.ok(times, from);
         assert.match(times.first, /^\d\d:\d\d$/, from);
@@ -71,7 +70,7 @@ test('the Info page says it in both languages, and is drawn again when trains.js
     /** @param {number} start */
     const write = start => writeFileSync(trainsFile, JSON.stringify(trains({ '2026-12-02': day([5.4 * H, start]) })));
     write(21.4 * H);
-    const app = express().use(createPages(loadTools(), { railFile, trainsFile }).router);
+    const app = express().use(createPages({ railFile, trainsFile }).router);
     const server = await listen(app);
     /** @param {string} path */
     const page = async path => (await fetch(`${server.url}${path}`)).text();
@@ -90,7 +89,7 @@ test('the Info page says it in both languages, and is drawn again when trains.js
 test('without trains.json the Info page leaves the suburban railway out of the airport section', async () => {
     const railFile = join(mkdtempSync(join(tmpdir(), 'airport-railway-')), 'rail.json');
     writeFileSync(railFile, readFileSync(new URL('./browser/data/rail.json', import.meta.url)));
-    const server = await listen(express().use(createPages(loadTools(), { railFile }).router));
+    const server = await listen(express().use(createPages({ railFile }).router));
     try {
         const html = await (await fetch(`${server.url}/info`)).text();
         assert.doesNotMatch(html, /Suburban railway:/);

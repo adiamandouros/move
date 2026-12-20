@@ -5,7 +5,7 @@ import express from 'express';
 import { loadConfig } from '../server/config.js';
 import { localPath } from '../server/pages/i18n.js';
 import { createPages, renderPages } from '../server/pages/index.js';
-import { loadTools, sitePages } from '../server/pages/registry.js';
+import { sitePages, STRINGS, TOOLS } from '../server/pages/registry.js';
 import { athensDate } from '../tools/subway/client/network.js';
 import { listen } from './support/listen.js';
 
@@ -13,8 +13,10 @@ import { listen } from './support/listen.js';
 // /el, robots.txt and the sitemap
 
 const config = loadConfig({ SITE_URL: 'https://move.example/' });
-const tools = loadTools();
-const { pages, indexed, notFound, renderAdmin } = renderPages(tools, config);
+const tools = TOOLS;
+// A tool's name, from its strings.json: title, short, description, page-title, page-description
+const named = (id, name, lang) => STRINGS[lang][`tool.${id}.${name}`];
+const { pages, indexed, notFound, renderAdmin } = renderPages(config);
 
 const head = html => html.match(/<head>([\s\S]*?)<\/head>/)[1];
 const meta = (html, attr, name) => head(html).match(new RegExp(`<meta ${attr}="${name}" content="([^"]*)">`))?.[1];
@@ -24,7 +26,7 @@ let server;
 let base;
 before(async () => {
     const app = express();
-    const served = createPages(tools, { config });
+    const served = createPages({ config });
     app.use(served.router);
     app.use(served.notFound);
     server = await listen(app);
@@ -120,9 +122,9 @@ test('Greek text names a tool\'s page by its title, never its tab\'s short name,
     // The rider's call, 6 Dec 2026: «σελίδα Σχεδιασμός διαδρομής», not «σελίδα Διαδρομή»
     const greek = Object.entries(pages).filter(([path]) => path === '/el' || path.startsWith('/el/'));
     assert.ok(greek.length > 0);
-    for (const tool of tools.filter(t => t.shortTitle && t.shortTitle.el !== t.title.el)) {
-        const byShortName = new RegExp(`σελίδ(α|ας|ες) (\\p{L}+, )*«?${tool.shortTitle.el.replace('.', '\\.')}(?!\\p{L})`, 'u');
-        for (const [path, html] of greek) assert.doesNotMatch(html, byShortName, `${path} names the ${tool.id} page «${tool.shortTitle.el}»: use «${tool.title.el}»`);
+    for (const { id } of tools.filter(t => named(t.id, 'short', 'el') !== named(t.id, 'title', 'el'))) {
+        const byShortName = new RegExp(`σελίδ(α|ας|ες) (\\p{L}+, )*«?${named(id, 'short', 'el').replace('.', '\\.')}(?!\\p{L})`, 'u');
+        for (const [path, html] of greek) assert.doesNotMatch(html, byShortName, `${path} names the ${id} page «${named(id, 'short', 'el')}»: use «${named(id, 'title', 'el')}»`);
     }
     assert.match(pages['/el/privacy'], /στη σελίδα Σχεδιασμός διαδρομής/);
 });
@@ -132,20 +134,20 @@ test('the about pages name every page that works offline: in English as the bott
     assert.ok(offline.length > 1);
     const sentence = path => pages[path].split('</p>').find(p => /without a connection|χωρίς σύνδεση/.test(p)) ?? '';
     for (const tool of offline) {
-        assert.ok(sentence('/about').includes((tool.shortTitle ?? tool.title).en), `/about: ${tool.id}`);
-        assert.ok(sentence('/el/about').includes(tool.title.el), `/el/about: ${tool.id}`);
+        assert.ok(sentence('/about').includes(named(tool.id, 'short', 'en')), `/about: ${tool.id}`);
+        assert.ok(sentence('/el/about').includes(named(tool.id, 'title', 'el')), `/el/about: ${tool.id}`);
     }
 });
 
 test('the about pages credit the author with a link to their GitHub profile', () => {
-    const { pages } = renderPages(tools, loadConfig({}));
+    const { pages } = renderPages(loadConfig({}));
     assert.match(pages['/about'], /Created by <a [^>]*href="https:\/\/github\.com\/adiamandouros"[^>]*>adiamandouros/);
     assert.match(pages['/el/about'], /Δημιουργός: <a [^>]*href="https:\/\/github\.com\/adiamandouros"[^>]*>adiamandouros/);
 });
 
 test('the contact page shows CONTACT_EMAIL, and leaves it out when unset', () => {
-    assert.match(renderPages(tools, loadConfig({ CONTACT_EMAIL: 'hello@wayhop.example' })).pages['/contact'], /Email: <a href="mailto:hello@wayhop\.example">hello@wayhop\.example<\/a>/);
-    const html = renderPages(tools, loadConfig({})).pages['/el/contact'];
+    assert.match(renderPages(loadConfig({ CONTACT_EMAIL: 'hello@wayhop.example' })).pages['/contact'], /Email: <a href="mailto:hello@wayhop\.example">hello@wayhop\.example<\/a>/);
+    const html = renderPages(loadConfig({})).pages['/el/contact'];
     assert.doesNotMatch(html, /mailto:/);
     assert.match(html, /github\.com\/adiamandouros\/move\/issues/);
 });
@@ -188,7 +190,7 @@ test('Greek pages are in Greek before any script runs', () => {
     const html = pages['/el/subway'];
     assert.match(html, /<html lang="el"/);
     assert.equal(html.match(/<title>(.*?)<\/title>/)[1], 'Μετρό, τραμ και Προαστιακός Αθήνας: διαδρομές - Wayhop');
-    assert.equal(meta(html, 'name', 'description'), tools.find(t => t.id === 'subway').pageDescription.el);
+    assert.equal(meta(html, 'name', 'description'), named('subway', 'page-description', 'el'));
     assert.equal(meta(html, 'property', 'og:locale'), 'el_GR');
     assert.match(html, /class="skip-link">Μετάβαση στο περιεχόμενο</);
     assert.match(html, /<nav id="side-nav"[^>]*aria-label="Κύρια πλοήγηση"/);
@@ -319,24 +321,21 @@ test('the home page names the site Wayhop, for search results, and describes it 
         assert.equal(app.offers.price, '0');
     }
     // The site's name needs its address
-    const graph = structuredData(renderPages(tools, loadConfig({})).pages['/'])['@graph'];
+    const graph = structuredData(renderPages(loadConfig({})).pages['/'])['@graph'];
     assert.deepEqual(graph.map(part => part['@type']), ['WebApplication']);
 });
 
 test('a tool\'s title and description in search results are worded the way people search; the page keeps its name', () => {
-    const tool = tools.find(t => t.id === 'buses');
     for (const lang of /** @type {const} */ (['en', 'el'])) {
         const html = pages[localPath('/buses', lang)];
-        assert.equal(html.match(/<title>(.*?)<\/title>/)[1], `${tool.pageTitle[lang]} - Wayhop`);
-        assert.equal(meta(html, 'name', 'description'), tool.pageDescription[lang]);
-        assert.match(html, new RegExp(`<h1 class="sr-only">${tool.title[lang]}</h1>`));
-        assert.match(html, new RegExp(`aria-current="page">.*?<span>${tool.title[lang]}</span></a>`));
+        assert.equal(html.match(/<title>(.*?)<\/title>/)[1], `${named('buses', 'page-title', lang)} - Wayhop`);
+        assert.equal(meta(html, 'name', 'description'), named('buses', 'page-description', lang));
+        assert.match(html, new RegExp(`<h1 class="sr-only">${named('buses', 'title', lang)}</h1>`));
+        assert.match(html, new RegExp(`aria-current="page">.*?<span>${named('buses', 'title', lang)}</span></a>`));
     }
     assert.equal(pages['/buses'].match(/<title>(.*?)<\/title>/)[1], 'Live bus arrivals near you in Athens - Wayhop');
     // The offline page's tiles keep the short description
-    assert.ok(pages['/offline'].includes(tools.find(t => t.id === 'info').description.en));
-    // Every tool has them, in both languages
-    for (const t of tools) assert.ok(t.pageTitle?.en && t.pageTitle.el && t.pageDescription?.en && t.pageDescription.el, t.id);
+    assert.ok(pages['/offline'].includes(named('info', 'description', 'en')));
 });
 
 test('a title that names Wayhop already has no " - Wayhop" after it', () => {
@@ -353,7 +352,7 @@ test('the share image is described in the page\'s language', () => {
 });
 
 test('without SITE_URL the pages leave out absolute URLs', () => {
-    const html = renderPages(tools, loadConfig({})).pages['/'];
+    const html = renderPages(loadConfig({})).pages['/'];
     assert.equal(canonical(html), undefined);
     assert.equal(meta(html, 'property', 'og:image'), undefined);
     assert.ok(meta(html, 'name', 'description'));
@@ -425,7 +424,7 @@ test('once the pass has run, the sitemap says the day each page last changed', a
     /** @type {() => Promise<boolean>} */
     let pass = async () => false;
     const app = express();
-    app.use(createPages(tools, { config, schedule: run => { pass = run; } }).router);
+    app.use(createPages({ config, schedule: run => { pass = run; } }).router);
     const site = await listen(app);
     try {
         assert.doesNotMatch(await (await fetch(`${site.url}/sitemap.xml`)).text(), /<lastmod>/);
@@ -442,9 +441,9 @@ test('once the pass has run, the sitemap says the day each page last changed', a
 });
 
 test('a page\'s fingerprint is its title, description and content in its language, not the layout around it', () => {
-    const plain = renderPages(tools, config);
-    const withAds = renderPages(tools, loadConfig({ SITE_URL: 'https://move.example/', ADSENSE_CLIENT: 'ca-pub-1234567890123456', ADSENSE_SLOT_INFO: '1234567' }));
-    const info = /** @type {import('../types/pages.js').Page} */ (sitePages(tools, config).find(page => page.path === '/info'));
+    const plain = renderPages(config);
+    const withAds = renderPages(loadConfig({ SITE_URL: 'https://move.example/', ADSENSE_CLIENT: 'ca-pub-1234567890123456', ADSENSE_SLOT_INFO: '1234567' }));
+    const info = /** @type {import('../types/pages.js').Page} */ (sitePages(config).find(page => page.path === '/info'));
     // With ads the Info page has an ad slot and AdSense's tag; its fingerprint is the same
     assert.notEqual(plain.pages['/info'], withAds.pages['/info']);
     assert.equal(withAds.fingerprintPage(info, 'en'), plain.fingerprintPage(info, 'en'));

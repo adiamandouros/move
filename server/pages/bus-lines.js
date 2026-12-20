@@ -9,9 +9,6 @@
 /** @typedef {import('../../public/js/core/days.js').DayKind} DayKind */
 /** @typedef {import('../../types/data.js').BusWay} Way */
 /** @typedef {import('./bus-near.js').Place} Place */
-import { readFileSync } from 'fs';
-import { dirname, join } from 'path';
-import { fileURLToPath } from 'url';
 import express from 'express';
 import { dayType, FROM_MONDAY } from '../../public/js/core/days.js';
 import { favouriteButton, lineFavourite } from '../../public/js/core/favourites.js';
@@ -22,10 +19,10 @@ import { DAY_STARTS, hourRows, lineStops, marksOf, middleRides, minutesIn, times
 import { minutesMark } from '../../public/js/core/times.js';
 import { tripLink } from '../../public/js/core/trip-link.js';
 import { athensNow } from '../../tools/subway/client/network.js';
-import { LANGS, localPath, mergeStrings, stringGetter } from './i18n.js';
+import { LANGS, localPath, stringGetter } from './i18n.js';
 import { nearStop, stationPlaces } from './bus-near.js';
 import { railReader } from './rail-file.js';
-import { breadcrumbData, STATION_STRINGS, stationRouter } from './stations.js';
+import { breadcrumbData, stationRouter } from './stations.js';
 import { view } from './templates.js';
 
 // A page for every bus line, in English and Greek (decision 86): /buses/040,
@@ -398,25 +395,13 @@ const lineCrumbs = (line, s) => [
     { name: line.line, path: linePath(line.line) },
 ];
 
-// A line page's own strings (line.*), beside the Buses page's
-export const LINE_STRINGS = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'views', 'bus-lines.json'), 'utf8'));
-
-// The strings a line's page uses: the Buses page's (its script draws the
-// stops as that page does), its own and the breadcrumb's name
-/** @param {import('../../types/pages.js').Tool[]} tools */
-const lineStrings = tools => mergeStrings(
-    tools.find(t => t.id === 'buses')?.strings ?? {},
-    LINE_STRINGS,
-    Object.fromEntries(LANGS.map(lang => [lang, { 'stations.breadcrumb': STATION_STRINGS[lang]['stations.breadcrumb'] }])),
-);
-
 /**
  * One line's page, in either direction (dir)
  * @param {LineData} data @param {BusLine} line
- * @param {{ tools: import('../../types/pages.js').Tool[], origin?: string, dir?: number }} options
+ * @param {{ origin?: string, dir?: number }} options
  * @returns {import('../../types/pages.js').Page}
  */
-export function linePage(data, line, { tools, origin = '', dir = 0 }) {
+export function linePage(data, line, { origin = '', dir = 0 } = {}) {
     const mode = data.schedules.get(line.line)?.mode === 'trolley' ? 'trolley' : 'bus';
     return {
         path: linePath(line.line),
@@ -431,7 +416,9 @@ export function linePage(data, line, { tools, origin = '', dir = 0 }) {
         structuredData: (lang, s) => breadcrumbData(lineCrumbs(line, s), lang, origin),
         content: (lang, strings) => view('server/views/buses/line.hbs')(lineView(data, line, lang, stringGetter(strings, lang), { dir }), { lang, strings }),
         steadyContent: (lang, strings) => view('server/views/buses/line.hbs')(lineView(data, line, lang, stringGetter(strings, lang), { dated: false }), { lang, strings }),
-        strings: lineStrings(tools),
+        // Its own strings (line.*), and the Buses page's: its script draws
+        // the stops as that page does
+        send: ['line', 'buses'],
         scripts: ['/tools/buses/line.js'],
         readyBuses: true,
         active: 'buses',
@@ -448,10 +435,10 @@ export function linePage(data, line, { tools, origin = '', dir = 0 }) {
 /**
  * @param {{ linesFile: string, stopsFile: string, schedulesFile: string, railFile: string, trainsFile?: string,
  *   renderPage: (page: import('../../types/pages.js').Page, lang: Lang) => string,
- *   tools: import('../../types/pages.js').Tool[], origin?: string, now?: () => Date,
+ *   origin?: string, now?: () => Date,
  *   opened?: (req: import('express').Request, lang: Lang) => void }} options
  */
-export function createLinePages({ linesFile, stopsFile, schedulesFile, railFile, trainsFile, renderPage, tools, origin = '', now = () => new Date(), opened }) {
+export function createLinePages({ linesFile, stopsFile, schedulesFile, railFile, trainsFile, renderPage, origin = '', now = () => new Date(), opened }) {
     /** @type {() => { key: string | null, rail: BusLines | null }} */
     const lines = railReader(linesFile);
     /** @type {() => { key: string | null, rail: BusStops | null }} */
@@ -477,7 +464,7 @@ export function createLinePages({ linesFile, stopsFile, schedulesFile, railFile,
         ids: data => [...data.bySlug.keys()],
         variant: req => req.query.dir === '1' ? 1 : 0,
         keep: KEPT_PAGES,
-        page: (data, slug, dir = 0) => linePage(data, /** @type {BusLine} */ (data.bySlug.get(/** @type {string} */ (slug))), { tools, origin, dir }),
+        page: (data, slug, dir = 0) => linePage(data, /** @type {BusLine} */ (data.bySlug.get(/** @type {string} */ (slug))), { origin, dir }),
         renderPage,
         opened,
     });

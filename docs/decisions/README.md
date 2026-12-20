@@ -115,3 +115,4 @@ decisions, or makes one of the same weight, comes with its page.
 | 101 | [Every tram stop step-free from the street](0101-tram-stops-step-free.md) | In force |
 | 102 | [The trip page: exits with no sign said in words, and exits reached level or by a ramp](0102-exits-unsigned-and-level.md) | In force |
 | 103 | [Accessibility is a requirement, and the live site is checked every night](0103-accessibility-checked-live-every-night.md) | In force |
+| 104 | [The tools listed in one place, and the site's strings in one table](0104-tools-listed-strings-one-table.md) | In force |

@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderPages } from '../server/pages/index.js';
-import { loadTools } from '../server/pages/registry.js';
 import { stationPageOf } from './support/station-pages.js';
 import { rail } from './fixtures/rail.js';
 
@@ -10,8 +9,7 @@ import { rail } from './fixtures/rail.js';
 // not the ones they only read. What the script does in a page:
 // test/browser/ready-buses.spec.js.
 
-const tools = loadTools();
-const { pages, renderPage } = renderPages(tools);
+const { pages, renderPage } = renderPages();
 const SCRIPT = /<script type="module" src="\/js\/core\/ready-buses\.js\?v=[0-9a-f]+"><\/script>/;
 const sent = html => JSON.parse(html.match(/<script type="application\/json" id="strings">(.*?)<\/script>/s)[1]);
 

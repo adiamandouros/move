@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clockOf, hourRows, lineStops, marksOf, middleRides, minutesIn, timesAt, timetableRows, wayWords } from '../public/js/core/line-times.js';
-import { LINE_STRINGS } from '../server/pages/bus-lines.js';
-import { SHELL_STRINGS, stringGetter } from '../server/pages/i18n.js';
+import { stringGetter } from '../server/pages/i18n.js';
+import { STRINGS } from '../server/pages/registry.js';
 
 // A bus line's times at its stops (public/js/core/line-times.js, decision
 // 86): its stops from every way of a direction, a bus's time at each, and
 // the timetable's rows, as the line page's server and script draw them
 
-const s = stringGetter({ ...SHELL_STRINGS.en, ...LINE_STRINGS.en }, 'en');
+const s = stringGetter(STRINGS.en, 'en');
 /** @param {string} route @param {string[]} stops @param {Partial<import('../types/data.js').BusWay>} [extra] */
 const way = (route, stops, extra = {}) => ({ route, stops, share: stops.map((_, i) => Math.round(i / (stops.length - 1) * 1000)), ...extra });
 const codes = (/** @type {string} */ list) => list.split(' ');

@@ -5,7 +5,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import http from 'http';
 import { createUsage } from '../server/oasa/usage.js';
-import { loadTools, sitePages } from '../server/pages/registry.js';
+import { sitePages } from '../server/pages/registry.js';
 import { listen } from './support/listen.js';
 import { brokenData, down, fakeNetwork, LIFTS_OUT, site } from './support/test-site.js';
 
@@ -29,7 +29,7 @@ const get = await serve();
 
 const rail = JSON.parse(readFileSync(new URL('./browser/data/rail.json', import.meta.url), 'utf8'));
 const greek = path => path === '/' ? '/el' : `/el${path}`;
-const PAGES = [...sitePages(loadTools()).map(p => p.path), '/subway/stations', '/subway/stations/syntagma'];
+const PAGES = [...sitePages().map(p => p.path), '/subway/stations', '/subway/stations/syntagma'];
 const SECURITY = {
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'strict-origin-when-cross-origin',

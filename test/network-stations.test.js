@@ -6,7 +6,7 @@ import { join } from 'path';
 import express from 'express';
 import { loadConfig } from '../server/config.js';
 import { createPages, renderPages } from '../server/pages/index.js';
-import { loadTools } from '../server/pages/registry.js';
+import { STRINGS } from '../server/pages/registry.js';
 import { stringGetter } from '../server/pages/i18n.js';
 import { firstAndLastByDate } from '../server/pages/stations.js';
 import { STASY_LIFTS_PAGE } from '../public/js/core/metro.js';
@@ -21,7 +21,6 @@ import { changes, directionCards, drawn, stationPageOf, text } from './support/s
 const rail = JSON.parse(readFileSync(new URL('./browser/data/rail.json', import.meta.url), 'utf8'));
 const trains = JSON.parse(readFileSync(new URL('./browser/data/trains.json', import.meta.url), 'utf8'));
 const TODAY = '2026-10-21'; // a Wednesday
-const tools = loadTools();
 const s = lang => stringGetter(strings(lang), lang);
 const en = s('en');
 // Each network's page as drawn, from the test data
@@ -221,7 +220,7 @@ let server;
 let get;
 before(async () => {
     const app = express();
-    const pages = createPages(tools, { railFile, trainsFile, config: loadConfig({ SITE_URL: 'https://wayhop.example' }) });
+    const pages = createPages({ railFile, trainsFile, config: loadConfig({ SITE_URL: 'https://wayhop.example' }) });
     app.use(pages.router);
     app.use(pages.notFound);
     app.use((err, _req, res, _next) => res.status(err.status ?? 500).send(''));
@@ -283,7 +282,7 @@ test('a tram stop\'s first and last times say trams, the metro\'s and the railwa
     assert.match(tram, /<caption class="sr-only">First and last trams from Syntagma toward Pikrodafni<\/caption>/);
     assert.doesNotMatch(tram, /First and last trains/);
     // The railway's rows are by date: drawn on a day of the test data's trains
-    const { renderPage } = renderPages(tools, loadConfig({}));
+    const { renderPage } = renderPages(loadConfig({}));
     const suburban = renderPage(stationPageOf('suburban', 'piraeus', { rail, trains, today: TODAY }), 'en');
     for (const [name, page] of [['metro', (await get('/subway/stations/syntagma')).html], ['suburban', suburban]]) {
         assert.match(page, />First and last trains<\/h3>/, name);
@@ -310,7 +309,7 @@ test('a Greek station page says where its trains go as Greek does: “προς �
 
 // The sitemap's dates (decision 85)
 test('a suburban station\'s rows by date move on every day, and the sitemap\'s dates don\'t count that as a change', () => {
-    const { renderPage, fingerprintPage } = renderPages(tools, loadConfig({}));
+    const { renderPage, fingerprintPage } = renderPages(loadConfig({}));
     const main = html => html.match(/<main[\s\S]*<\/main>/)[0];
     const [today, tomorrow] = ['2026-10-21', '2026-10-22'].map(day => stationPageOf('suburban', 'kifisias', { rail, trains, today: day }));
     for (const lang of /** @type {const} */ (['en', 'el'])) {
@@ -330,8 +329,8 @@ test('a suburban station\'s rows by date move on every day, and the sitemap\'s d
 });
 
 test('Info\'s sections by name: the tram\'s closing times on its stops, getting to the airport at the railway\'s Airport only', () => {
-    const { renderPage } = renderPages(tools, loadConfig({}));
-    const info = tools.find(t => t.id === 'info').strings;
+    const { renderPage } = renderPages(loadConfig({}));
+    const info = STRINGS;
     const tram = renderPage(stationPageOf('tram', 'syntagma', { rail, trains }), 'el');
     assert.ok(tram.includes(`<a href="/el/info#hours">${info.el['info.hours']}</a>`));
     assert.doesNotMatch(tram, /info#airport/);

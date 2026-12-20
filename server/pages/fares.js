@@ -17,7 +17,7 @@
 // The airport ticket is also said where the Airport is, the station pages
 // and the planners' rides to or from it (Airport · ticket): a string names
 // its prices as {airportFare}, {airportReturn} and {airportDays}, filled in
-// wherever a page's strings are put together (i18n.js pageStrings), so
+// in the site's strings once (STRINGS in registry.js), so
 // they're typed only here too.
 
 /**

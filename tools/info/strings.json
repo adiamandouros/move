@@ -1,5 +1,10 @@
 {
   "en": {
+    "tool.info.title": "Info",
+    "tool.info.short": "Info",
+    "tool.info.description": "Announcements, closing times, tickets and night buses",
+    "tool.info.page-title": "Athens tickets, airport, night buses and closing times",
+    "tool.info.page-description": "Service announcements, metro and tram closing times, ticket prices, getting to the airport, night buses, accessibility and contacts for Athens public transport.",
     "info.title": "Info",
     "info.map": "Maps",
     "info.hours": "Closing times",
@@ -46,6 +51,11 @@
     "info.goes-on": "Trains go on to {toward}, outside the city."
   },
   "el": {
+    "tool.info.title": "Πληροφορίες",
+    "tool.info.short": "Πληροφ.",
+    "tool.info.description": "Ανακοινώσεις, ώρες λειτουργίας, εισιτήρια και νυχτερινά λεωφορεία",
+    "tool.info.page-title": "Εισιτήρια, αεροδρόμιο, νυχτερινά και ωράρια στην Αθήνα",
+    "tool.info.page-description": "Ανακοινώσεις, ώρες λειτουργίας μετρό και τραμ, τιμές εισιτηρίων, μετάβαση στο αεροδρόμιο, νυχτερινά λεωφορεία, προσβασιμότητα και τηλέφωνα για τις συγκοινωνίες της Αθήνας.",
     "info.title": "Πληροφορίες",
     "info.map": "Χάρτες",
     "info.hours": "Ώρες λειτουργίας",

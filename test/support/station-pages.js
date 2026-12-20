@@ -1,6 +1,5 @@
 import { loadConfig } from '../../server/config.js';
 import { renderPages } from '../../server/pages/index.js';
-import { loadTools } from '../../server/pages/registry.js';
 import { networkPage } from '../../server/pages/stations.js';
 
 // A station page of any network as a reader gets it: drawn in a language,
@@ -9,14 +8,13 @@ import { networkPage } from '../../server/pages/stations.js';
 // can change and the tests still say what a reader sees. No id: the
 // network's index.
 
-const TOOLS = loadTools();
-const { renderPage } = renderPages(TOOLS, loadConfig({}));
+const { renderPage } = renderPages(loadConfig({}));
 
 /**
- * @typedef {{ rail: any, trains?: any, busStops?: any, today?: string, origin?: string, tools?: import('../../types/pages.js').Tool[] }} StationData
+ * @typedef {{ rail: any, trains?: any, busStops?: any, today?: string, origin?: string }} StationData
  * @param {'metro' | 'tram' | 'suburban'} network @param {string | null} id @param {StationData} data
  */
-export const stationPageOf = (network, id, { rail, trains = null, busStops = null, today, origin = '', tools = TOOLS }) => networkPage(network, { rail, trains, busStops }, id, { tools, origin, today });
+export const stationPageOf = (network, id, { rail, trains = null, busStops = null, today, origin = '' }) => networkPage(network, { rail, trains, busStops }, id, { origin, today });
 
 // What a reader sees of a piece of HTML (Handlebars writes ' as &#x27;, html`` as &#39;)
 /** @param {unknown} html */

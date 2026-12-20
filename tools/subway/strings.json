@@ -1,5 +1,10 @@
 {
   "en": {
+    "tool.subway.title": "Subway",
+    "tool.subway.short": "Subway",
+    "tool.subway.description": "Plan a trip by metro, tram or suburban railway and see where to board for the exit",
+    "tool.subway.page-title": "Athens metro, tram and suburban railway planner",
+    "tool.subway.page-description": "Plan a trip on the Athens metro, tram or suburban railway and see which carriage to ride for your exit.",
     "subway.boarding-label": "Boarding at",
     "subway.boarding-placeholder": "Type your boarding station…",
     "subway.destination-label": "Getting off at",
@@ -82,6 +87,11 @@
     "subway.intro-access": "accessibility warnings"
   },
   "el": {
+    "tool.subway.title": "Μετρό",
+    "tool.subway.short": "Μετρό",
+    "tool.subway.description": "Σχεδιάστε μια διαδρομή με μετρό, τραμ ή Προαστιακό και δείτε πού να επιβιβαστείτε για την έξοδο",
+    "tool.subway.page-title": "Μετρό, τραμ και Προαστιακός Αθήνας: διαδρομές",
+    "tool.subway.page-description": "Σχεδιάστε μια διαδρομή με το μετρό, το τραμ ή τον Προαστιακό της Αθήνας και δείτε σε ποιο βαγόνι να μπείτε για την έξοδο.",
     "subway.boarding-label": "Επιβίβαση σε",
     "subway.boarding-placeholder": "Αναζήτηση σταθμού επιβίβασης…",
     "subway.destination-label": "Αποβίβαση σε",

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'fs';
 import { listFiles } from '../server/pages/assets.js';
 import { renderPages } from '../server/pages/index.js';
-import { loadTools } from '../server/pages/registry.js';
 import { stationPageOf } from './support/station-pages.js';
 import { parseTemplate } from '../server/pages/templates.js';
 import { athensNow, planTrip } from '../tools/subway/client/network.js';
@@ -37,8 +36,7 @@ function hostile(rail) {
 }
 
 test('station pages', () => {
-    const tools = loadTools();
-    const { renderPage } = renderPages(tools);
+    const { renderPage } = renderPages();
     const rail = hostile(smallRail);
     for (const lang of ['en', 'el']) {
         safe(renderPage(stationPageOf('metro', 'x', { rail }), lang), `station x, ${lang}`);
@@ -129,7 +127,7 @@ test('views put nothing in unescaped but the page inside the layouts', () => {
 
 test('what goes into <head> is escaped: title, description, structured data', () => {
     // (the head every page shares, server/views/partials/head.hbs)
-    const { renderAdmin } = renderPages(loadTools());
+    const { renderAdmin } = renderPages();
     const html = renderAdmin({ title: EVIL, path: '/subway', description: EVIL, content: '', structuredData: { name: '</script><script>alert(1)</script>' }, styles: ['/admin/assets/admin.css'] });
     const head = html.slice(0, html.indexOf('</head>'));
     assert.doesNotMatch(head, /<img src=x|<\/script><script>alert/);

@@ -3,18 +3,16 @@ import assert from 'node:assert/strict';
 import { safeUrl } from '../public/js/core/html.js';
 import { factsChecks, FACTS_MAX_AGE_DAYS } from '../server/diagnostics/site.js';
 import { renderPages } from '../server/pages/index.js';
-import { checkedFacts, loadTools } from '../server/pages/registry.js';
+import { checkedFacts, INFO } from '../server/pages/registry.js';
 
 // Facts written on the pages by hand (the Info page's closing times, prices,
 // airport and night buses), and when they were last checked: the dates are in
 // tools/info/data.json, shown on the page, and /admin/diagnostics warns when
 // they're old (so does the nightly live check, test/live/)
 
-const tools = loadTools();
-const info = tools.find(t => t.id === 'info');
 
 test('each section of the Info page says when it was checked, and where', () => {
-    const sections = Object.entries(info.data.checked);
+    const sections = Object.entries(INFO.checked);
     assert.deepEqual(sections.map(([name]) => name), ['hours', 'tickets', 'airport', 'night']);
     for (const [name, { date, sources }] of sections) {
         assert.match(date, /^\d{4}-\d\d-\d\d$/, name);
@@ -25,23 +23,28 @@ test('each section of the Info page says when it was checked, and where', () => 
 });
 
 test('the dates on the page come from data.json, in both languages', () => {
-    const { pages } = renderPages(tools);
+    const { pages } = renderPages();
     assert.match(pages['/info'], /Checked on 01\/12\/2026 at <a href="https:\/\/www\.stasy\.gr\/en\/timetables\/"/);
     assert.match(pages['/el/info'], /Ελέγχθηκε στις 01\/12\/2026 στο <a href/);
     assert.equal((pages['/info'].match(/<p class="info-source">Checked on/g) ?? []).length, 4);
     // A new date shows where its section is
-    const changed = tools.map(t => t.id === 'info' ? { ...t, data: { ...t.data, checked: { ...t.data.checked, night: { ...t.data.checked.night, date: '2027-01-05' } } } } : t);
-    assert.match(renderPages(changed).pages['/info'], /Checked on 05\/01\/2027 at <a href="https:\/\/www\.osy\.gr\/"/);
+    const { night } = INFO.checked;
+    INFO.checked.night = { ...night, date: '2027-01-05' };
+    try {
+        assert.match(renderPages().pages['/info'], /Checked on 05\/01\/2027 at <a href="https:\/\/www\.osy\.gr\/"/);
+    } finally {
+        INFO.checked.night = night;
+    }
 });
 
 test('the airport\'s metro minutes are written as on every page: "36\'", with the words for screen readers', () => {
-    const { pages } = renderPages(tools);
+    const { pages } = renderPages();
     assert.ok(pages['/info'].includes('every <span aria-hidden="true">36\'</span><span class="sr-only">36 minutes</span>, about <span aria-hidden="true">40\'</span><span class="sr-only">40 minutes</span> from Syntagma'));
     assert.ok(pages['/el/info'].includes('κάθε <span aria-hidden="true">36\'</span><span class="sr-only">36 λεπτά</span>, περίπου <span aria-hidden="true">40\'</span><span class="sr-only">40 λεπτά</span> από το Σύνταγμα'));
 });
 
 test('diagnostics name each section, and warn once it\'s over 90 days old', () => {
-    const facts = checkedFacts(tools);
+    const facts = checkedFacts();
     assert.deepEqual(facts.map(f => f.what), ['Info: Closing times', 'Info: Tickets', 'Info: Getting to the airport', 'Info: Night buses']);
     assert.equal(FACTS_MAX_AGE_DAYS, 90);
     const at = date => () => Date.parse(date);

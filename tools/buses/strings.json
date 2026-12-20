@@ -1,5 +1,10 @@
 {
   "en": {
+    "tool.buses.title": "Nearby Buses",
+    "tool.buses.short": "Buses",
+    "tool.buses.description": "Live arrivals at the bus stops around you",
+    "tool.buses.page-title": "Live bus arrivals near you in Athens",
+    "tool.buses.page-description": "Live arrivals at the bus and trolley stops around you in Athens: find a stop or a line and see when the next one comes.",
     "buses.getting-location": "Getting your location…",
     "buses.finding-stops": "Finding nearby stops…",
     "buses.no-stops": "No stops found nearby",
@@ -47,6 +52,11 @@
     "buses.pick-either": "Tap a stop to see when its next buses come, or a line to see its stops."
   },
   "el": {
+    "tool.buses.title": "Κοντινά Λεωφορεία",
+    "tool.buses.short": "Λεωφορεία",
+    "tool.buses.description": "Αφίξεις σε πραγματικό χρόνο στις στάσεις γύρω σας",
+    "tool.buses.page-title": "Λεωφορεία Αθήνας: αφίξεις κοντά σας σε πραγματικό χρόνο",
+    "tool.buses.page-description": "Αφίξεις σε πραγματικό χρόνο στις στάσεις λεωφορείων και τρόλεϊ γύρω σας στην Αθήνα: βρείτε στάση ή γραμμή και δείτε πότε έρχεται το επόμενο.",
     "buses.getting-location": "Λήψη τοποθεσίας…",
     "buses.finding-stops": "Εύρεση κοντινών στάσεων…",
     "buses.no-stops": "Δεν βρέθηκαν κοντινές στάσεις",

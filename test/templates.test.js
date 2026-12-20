@@ -6,8 +6,8 @@ import { fileURLToPath } from 'url';
 import { linePill } from '../public/js/core/lines.js';
 import { listFiles } from '../server/pages/assets.js';
 import { renderPages } from '../server/pages/index.js';
-import { mergeStrings, stringGetter, toolNames } from '../server/pages/i18n.js';
-import { loadTools, stringTables } from '../server/pages/registry.js';
+import { stringGetter } from '../server/pages/i18n.js';
+import { STRINGS, TOOLS } from '../server/pages/registry.js';
 import { compileView, fill, HELPERS, parseTemplate, view } from '../server/pages/templates.js';
 
 // The Handlebars views (server/pages/templates.js): what they may use, how
@@ -15,14 +15,11 @@ import { compileView, fill, HELPERS, parseTemplate, view } from '../server/pages
 // exists in both languages, and text written in both languages is complete
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const tools = loadTools();
-const VIEWS = ['server/views', 'admin', ...tools.map(t => `tools/${t.id}`)]
+const VIEWS = ['server/views', 'admin', ...TOOLS.map(t => `tools/${t.id}`)]
     .flatMap(dir => listFiles(join(ROOT, dir)))
     .filter(file => file.endsWith('.hbs'))
     .map(file => ({ name: relative(ROOT, file), source: readFileSync(file, 'utf8') }));
 
-// Every string in each language, as written (without English standing in for Greek)
-const STRINGS = mergeStrings(...stringTables(tools));
 
 // Every node of a parsed template
 function* nodes(node) {
@@ -75,7 +72,7 @@ test('nothing is left of the old ways: data-i18n, data-lang, <!-- with ads -->',
 });
 
 test('every page renders, with nothing left of its template', () => {
-    const { pages, notFound, errorPage } = renderPages(tools);
+    const { pages, notFound, errorPage } = renderPages();
     for (const [path, html] of Object.entries({ ...pages, '(404)': notFound('/el/nope'), '(error)': errorPage('/x') })) {
         assert.doesNotMatch(html, /\{\{/, path);
     }
@@ -194,10 +191,12 @@ test('view(): one loader for every view, by its path from the repository\'s root
     assert.throws(() => view('server/views/notfound.hbs')({}, { lang: 'en', strings: {} }), /^Error: server\/views\/notfound\.hbs: There's no string/);
 });
 
-test('strings: a missing one fails; tables merge, later ones winning; the tools\' names', () => {
+test('strings: a missing one fails; each tool has its names, in its strings.json', () => {
     assert.equal(stringGetter({ a: 'A' }, 'el')('a'), 'A');
     assert.throws(() => stringGetter({}, 'el')('b'), /There's no string "b" \(el\)/);
-    assert.deepEqual(mergeStrings({ en: { a: '1', b: '1' } }, { en: { b: '2' }, el: { a: 'α' } }), { en: { a: '1', b: '2' }, el: { a: 'α' } });
-    const names = toolNames([{ id: 'x', title: { en: 'X', el: 'Χ' }, shortTitle: { en: 'x', el: 'χ' } }]);
-    assert.deepEqual(names.el, { 'tool.x.title': 'Χ', 'tool.x.short': 'χ' });
+    for (const { id } of TOOLS) {
+        for (const name of ['title', 'short', 'description', 'page-title', 'page-description']) {
+            assert.ok(STRINGS.en[`tool.${id}.${name}`] && STRINGS.el[`tool.${id}.${name}`], `tool.${id}.${name}`);
+        }
+    }
 });
