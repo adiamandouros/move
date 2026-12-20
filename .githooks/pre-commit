@@ -1,6 +1,6 @@
 #!/bin/sh
-# Before every commit: lint, type checks and the Node tests, a few seconds
-# all together, so a mistake is caught before it's committed. To skip once:
+# Before every commit: lint, type checks and the Node tests but the slow
+# ones (test/support/slow.js), a few seconds all together, so a mistake is caught before it's committed. To skip once:
 # git commit --no-verify. Set up by `npm install` (package.json "prepare").
 echo "[pre-commit] lint, type checks, Node tests…"
 failed() {
@@ -12,7 +12,7 @@ npm run --silent lint && npm run --silent typecheck || failed $?
 # The tests' log is long: only the lines that say what failed, from this
 # commit's own log
 log=$(mktemp)
-npm test --silent > "$log" 2>&1
+WAYHOP_QUICK_TESTS=1 npm test --silent > "$log" 2>&1
 status=$?
 [ $status -eq 0 ] || grep -E "^not ok|^# (pass|fail)|error|expected|actual" "$log" | head -40
 rm -f "$log"

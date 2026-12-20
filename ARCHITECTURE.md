@@ -992,7 +992,7 @@ then `diff -r` the two folders.
 Every change comes with its tests: new functionality gets new tests,
 changed functionality updates the tests that cover it, and a bug fix gets a
 test that would have caught it ([CLAUDE.md](CLAUDE.md);
-[decision 20](docs/decisions/0020-tests-and-when-they-run.md)).
+[decision 105](docs/decisions/0105-slow-node-tests-on-pull-requests.md)).
 
 - **A string**: add it to the right strings file in both `en` and `el`, then
   use `{{t "key"}}` in a view or `t()` in a script.
