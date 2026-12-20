@@ -109,12 +109,12 @@ const OUTPUTS = {
         build: async (src, curated, today) => {
             // There, as this is built only with every source there
             const rail = /** @type {import('./sources.js').Fetched} */ (src.rail);
-            const { data, warnings, notes, calendar } = await buildRail({ dir: rail.dir, curated, today, stasy: src.stasy.data });
+            const { data, warnings, notes, calendar, tramFeed } = await buildRail({ dir: rail.dir, curated, today, stasy: src.stasy.data });
             // The tram, for its map on the Info page and the subway planner,
             // from the same feed and on the same dates (build-tram.js)
             if (curated.tram) {
                 try {
-                    const tram = await buildTram({ dir: rail.dir, tram: curated.tram, metroStations: data.stations, calendar });
+                    const tram = buildTram({ feed: tramFeed, tram: curated.tram, metroStations: data.stations, calendar });
                     data.tram = tram.data;
                     warnings.push(...tram.warnings);
                 } catch (err) {
