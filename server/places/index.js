@@ -3,7 +3,7 @@ import { join } from 'path';
 import express from 'express';
 import { messageOf } from '../errors.js';
 import { readJson, writeFileAtomic } from '../files.js';
-import { clientKey, createClientLimiter } from '../oasa/limits.js';
+import { createClientLimiter, overLimit } from '../oasa/limits.js';
 import { countsOf, lostSince, PUBLISHED, unpack } from './published.js';
 import { load, search } from './search.js';
 
@@ -80,8 +80,7 @@ export function createPlaces({ dir, fetch = globalThis.fetch, now = Date.now, li
         if (typeof q !== 'string' || !q.trim() || q.length > MAX_QUERY) {
             return res.status(400).json({ error: `Pass q, up to ${MAX_QUERY} characters` });
         }
-        const wait = limiter.take(clientKey(req.ip), 1);
-        if (wait) return res.status(429).set('Retry-After', String(Math.ceil(wait / 1000))).json({ error: 'Too many searches; try again shortly' });
+        if (overLimit(limiter, req, res, 1)) return res.json({ error: 'Too many searches; try again shortly' });
         const places = database();
         if (!places) return res.status(503).json({ error: 'Address search is unavailable' });
         const { results, notInTown, noSuchTown = false, corrected } = search(places, q);

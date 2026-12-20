@@ -2,7 +2,7 @@ import { statSync } from 'fs';
 import express from 'express';
 import { messageOf } from '../errors.js';
 import { readJson, writeFileAtomic } from '../files.js';
-import { clientKey, createClientLimiter } from '../oasa/limits.js';
+import { createClientLimiter, overLimit } from '../oasa/limits.js';
 import { withTram } from '../../tools/subway/client/network.js';
 import { checkReport } from './check.js';
 import { addReport, linesSummary, recent } from './totals.js';
@@ -80,11 +80,7 @@ export function createRiderTimes({ file, railFile, now = Date.now, log = console
             return;
         }
         // Counted against the visitor only once it's a report that counts
-        const wait = limiter.take(clientKey(req.ip), 1);
-        if (wait) {
-            res.set('Retry-After', String(Math.ceil(wait / 1000))).status(429).end();
-            return;
-        }
+        if (overLimit(limiter, req, res, 1)) { res.end(); return; }
         addReport(totals, checked.report, now());
         counted++;
         saveSoon();
