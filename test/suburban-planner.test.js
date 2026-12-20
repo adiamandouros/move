@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'fs';
 import { departures, findRoutes, planTrip, stationByKey, suburbanStation, withSuburban, withTram } from '../tools/subway/client/network.js';
+import { SLOW } from './support/slow.js';
 
 // The suburban railway in the subway planner (tools/subway/client/network.js,
 // decision 41): withSuburban joins trains.json to the metro and the tram, on
@@ -155,7 +156,7 @@ test('a change between suburban trains at one station is the search\'s: the Airp
     assert.deepEqual(legs(plans[0]), ['A2 airport-suburban>ano-liosia', 'A4 ano-liosia>kiato']);
 });
 
-test('few enough routes to time for a phone, and a way between a suburban station and any other', () => {
+test('few enough routes to time for a phone, and a way between a suburban station and any other', SLOW, () => {
     const all = Object.keys(network.stations);
     const suburban = all.filter(id => network.stations[id].suburban);
     const others = all.filter((id, i) => i % 6 === 0);

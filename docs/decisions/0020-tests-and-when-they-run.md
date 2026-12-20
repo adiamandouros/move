@@ -1,6 +1,6 @@
 # 20. Tests with every change, no flaky tests, and when each kind runs
 
-Decided 2026-10-29 · In force
+Decided 2026-10-29 · Replaced by [105](0105-slow-node-tests-on-pull-requests.md)
 
 ## Situation
 

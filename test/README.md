@@ -39,14 +39,19 @@ Shared pieces:
 
 | When | What | How long |
 |---|---|---|
-| Every commit (`.githooks/pre-commit`) | lint, type checks, Node tests | a few seconds |
+| Every commit (`.githooks/pre-commit`) | lint, type checks, Node tests but the slow ones (`SLOW`, below) | about 12 seconds |
 | Every push (`.githooks/pre-push`) | browser tests on one phone, without the checks of every page (`@every-page`) | about half a minute |
 | Every pull request and push to `main` (`checks.yml`) | all of the above in two time zones (Node 20 in UTC, 22 at UTC+14), the coverage floor, and every browser test on phone, desktop and iPhone, each device a job of its own, side by side, its browser's install and its tests stopped after 20 minutes each | a few minutes: the slowest device |
 | Every night (`nightly.yml`) | the same on `main`, every browser test twice more, and the live site | about half an hour |
 
 `npm install` points git at `.githooks/` (the `prepare` script). To skip a
 hook once: `git commit --no-verify`, `git push --no-verify`. Why it's split
-this way: [decision 20](../docs/decisions/0020-tests-and-when-they-run.md).
+this way: [decision 105](../docs/decisions/0105-slow-node-tests-on-pull-requests.md).
+
+A Node test that takes seconds on its own (planning between every pair of
+stations, say) is marked `SLOW` (`test('…', SLOW, () => …)`, from
+[support/slow.js](support/slow.js)): the commit hook skips it, `npm test`,
+`npm run check` and GitHub run it.
 
 ## Rules
 

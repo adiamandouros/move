@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'fs';
 import { departures, findRoutes, planJourney, tripTime, withTram } from '../tools/subway/client/network.js';
 import { browserModule } from './support/browser-modules.js';
+import { SLOW } from './support/slow.js';
 
 // The route finder over the metro and the tram together (tools/subway/client/
 // network.js), on the test data's real network: T7's one-way loop, the walks
@@ -74,7 +75,7 @@ test('walks go both ways, between stations and stops alike', () => {
     assert.equal(network.walks['neo-faliro'].sef, 7);
 });
 
-test('there is a way between any two stops, two changes are always enough, and few enough routes to time for a phone', () => {
+test('there is a way between any two stops, two changes are always enough, and few enough routes to time for a phone', SLOW, () => {
     const found = everyPair(stations).map(([from, to]) => ({ trip: `${from}>${to}`, routes: findRoutes(network, from, to) }));
     const changes = ({ routes }) => Math.min(...routes.map(route => route.legs.length - 1));
     assert.deepEqual(found.filter(trip => !(changes(trip) <= 2)).map(({ trip }) => trip), []);
@@ -189,7 +190,7 @@ for (const [when, now] of [
     ['a Wednesday night', { ...NOW, seconds: 23.5 * 3600 }],
     ['a Friday night', { weekday: 5, seconds: 23.83 * 3600, date: '2026-10-23' }],
 ]) {
-    test(`no option gets off where it has already been, on ${when}`, () => {
+    test(`no option gets off where it has already been, on ${when}`, SLOW, () => {
         const pairs = everyPair(stations).filter(([from, to], i) => i % 11 === 0 && !network.walks[from]?.[to]);
         pairs.push(['gipedo-karaiskaki', 'agia-skepi'], ['34ou-syntagmatos', 'gipedo-karaiskaki']);
         for (const [from, to] of pairs) {
@@ -244,7 +245,7 @@ for (const [when, now, every] of [
     ['a Friday night', { weekday: 5, seconds: 23.4 * 3600, date: '2026-10-23' }, 7],
     ['early on a Sunday', { weekday: 0, seconds: 6 * 3600, date: '2026-10-25' }, 7],
 ]) {
-    test(`metro trips get the same answers as before the tram, in the same order, on ${when}`, () => {
+    test(`metro trips get the same answers as before the tram, in the same order, on ${when}`, SLOW, () => {
         const pairs = everyPair(Object.keys(rail.stations)).filter((_, i) => i % every === 0);
         for (const [from, to] of pairs) assert.deepEqual(planJourney(rail, from, to, now).map(legs), metroAnswers(from, to, now), `${from}>${to}`);
     });
