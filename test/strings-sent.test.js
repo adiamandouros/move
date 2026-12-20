@@ -65,11 +65,29 @@ test('a page sends the strings of the tools it borrows from: the Trip page the S
     assert.ok(!Object.keys(sent(pages['/buses'])).some(key => key.startsWith('subway.')), 'only where borrowed');
 });
 
+// Every strings file, as written: the site's (server/views/*.json) and each tool's
+const STRING_FILES = [
+    ...readdirSync(join(ROOT, 'server/views')).filter(f => f.endsWith('.json')).map(f => `server/views/${f}`),
+    ...readdirSync(join(ROOT, 'tools'), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => `tools/${d.name}/strings.json`),
+];
+
+// A page in Greek finds every string it names in Greek: none is left to
+// stand in for in English
+test('every strings file has the same keys in English and Greek', () => {
+    assert.ok(STRING_FILES.length >= 8, STRING_FILES.join());
+    for (const file of STRING_FILES) {
+        const { en, el, ...other } = JSON.parse(readFileSync(join(ROOT, file), 'utf8'));
+        assert.deepEqual(Object.keys(other), [], `${file}: only en and el`);
+        assert.deepEqual(Object.keys(el).sort(), Object.keys(en).sort(), file);
+        for (const [key, text] of Object.entries(el)) assert.ok(typeof text === 'string' && text.trim(), `${file}: ${key} is empty in Greek`);
+    }
+});
+
 // JSON keeps the last of two keys that are the same, so a key written twice
 // silently loses its first text (a new string named as one already there).
 // Counted in the file as written: once parsed, the first is already gone
 test('no strings file has a key twice in a language', () => {
-    const files = ['server/views/strings.json', 'server/views/stations.json', ...tools.map(t => `tools/${t.id}/strings.json`)];
+    const files = STRING_FILES;
     const twice = files.flatMap(file => {
         const text = readFileSync(join(ROOT, file), 'utf8');
         const languages = Object.keys(JSON.parse(text)).length;
