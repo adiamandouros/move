@@ -5,6 +5,7 @@ import { lineDirections } from './build-bus.js';
 import { onLiveRoutes, shared, withRides } from './bus-timetable.js';
 import { isoDate } from './calendar.js';
 import { DAY_KINDS, STOP_CODE } from './check-output.js';
+import { variant } from './shared.js';
 
 // bus-schedules.json, the line pages' times (decisions 86 and 99), built
 // every night from OASA's schedules (oasa-schedules.js) on today's lines as
@@ -154,9 +155,6 @@ const inHours = (hours, start) => hours.some(([from, to]) => {
     const t = start % 1440;
     return from < to ? t >= from && t < to : t >= from || t < to;
 });
-
-/** @param {import('./oasa-network.js').NetworkRoute} route */
-const variant = route => /\[/.test(route.name.el);
 
 /**
  * Each live route's share of the ride to each of its stops, in thousandths:

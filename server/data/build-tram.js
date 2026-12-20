@@ -1,4 +1,5 @@
 import { buildTimetable, dropCopies, exitLabel } from './build-rail.js';
+import { round5 as round } from './shared.js';
 
 // The tram network for the Info page's tram map and the subway planner, from
 // the same rail feed as the metro: rail.json's `tram`, in the shape of its
@@ -183,6 +184,3 @@ function directionTimetable(runs, stops, calendar, label, warnings) {
     dropCopies(onStops, calendar.serviceDays, label, warnings);
     return buildTimetable(onStops, indexOf, calendar.ownDates, label);
 }
-
-/** @param {number} n */
-const round = n => Math.round(n * 1e5) / 1e5;

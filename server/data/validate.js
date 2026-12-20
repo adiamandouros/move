@@ -38,6 +38,11 @@ export const ATHENS = { lat: [37.7, 38.3], lng: [23.4, 24.2] };
 // Where a suburban railway station can be: from Kiato to Chalkida, wide
 /** @type {{ lat: [number, number], lng: [number, number] }} */
 const SUBURBAN = { lat: [37.8, 38.6], lng: [22.6, 24.1] };
+/** @param {unknown} n @param {[number, number]} range */
+const inside = (n, [min, max]) => typeof n === 'number' && n >= min && n <= max;
+// [latitude, longitude], both numbers, inside `box`
+/** @param {unknown} coords @param {{ lat: [number, number], lng: [number, number] }} box */
+const inBox = (coords, box) => Array.isArray(coords) && coords.length === 2 && inside(coords[0], box.lat) && inside(coords[1], box.lng);
 
 // Check the hand-maintained files in data/curated for mistakes. Returns
 // { errors, warnings }; any error fails the build. Kept independent of the
@@ -180,10 +185,7 @@ function checkStreet(street, stationIds, linesAt, errors) {
     /** @param {string} where @param {unknown} coords */
     const checkCoords = (where, coords) => {
         if (coords === undefined) return;
-        const [lat, lng] = Array.isArray(coords) ? coords : [];
-        /** @param {unknown} n @param {[number, number]} range */
-        const inside = (n, [min, max]) => typeof n === 'number' && n >= min && n <= max;
-        if (!Array.isArray(coords) || coords.length !== 2 || !inside(lat, ATHENS.lat) || !inside(lng, ATHENS.lng)) {
+        if (!inBox(coords, ATHENS)) {
             errors.push(`${where}.coords must be [latitude, longitude] around Athens, like [37.97552, 23.73481]`);
         }
     };
@@ -240,8 +242,7 @@ function checkOsm(osm, stationIds, errors) {
         for (const [i, exit] of (Array.isArray(exits) ? exits : []).entries()) {
             const at = `${where}[${i}]`;
             if (!Array.isArray(exit?.ids) || !exit.ids.length || exit.ids.some(id => !OSM_ID.test(id))) errors.push(`${at}.ids must list OpenStreetMap ids, like "n2484170076"`);
-            const [lat = NaN, lng = NaN] = Array.isArray(exit?.coords) ? exit.coords : [];
-            if (!(lat >= ATHENS.lat[0] && lat <= ATHENS.lat[1] && lng >= ATHENS.lng[0] && lng <= ATHENS.lng[1])) errors.push(`${at}.coords must be [latitude, longitude] around Athens`);
+            if (!inBox(exit?.coords, ATHENS)) errors.push(`${at}.coords must be [latitude, longitude] around Athens`);
             if (exit?.only !== undefined && !['in', 'out'].includes(exit.only)) errors.push(`${at}.only must be "in" or "out"`);
         }
     }
@@ -298,8 +299,7 @@ function checkTram(tram, stationIds, metroCodes, errors) {
     for (const [id, s] of Object.entries(tram?.stops ?? {})) {
         if (!s.name?.el || !s.name?.en) errors.push(`tram.json: ${id} needs name.el and name.en`);
         if (!Array.isArray(s.gtfs) || !s.gtfs.length) errors.push(`tram.json: ${id} has no gtfs codes`);
-        const [lat = NaN, lng = NaN] = Array.isArray(s.coords) ? s.coords : [];
-        if (s.coords !== undefined && !(s.coords.length === 2 && lat >= ATHENS.lat[0] && lat <= ATHENS.lat[1] && lng >= ATHENS.lng[0] && lng <= ATHENS.lng[1])) {
+        if (s.coords !== undefined && !inBox(s.coords, ATHENS)) {
             errors.push(`tram.json: ${id}.coords must be [latitude, longitude] around Athens, like [37.96934, 23.73636]`);
         }
         for (const code of s.gtfs ?? []) {
@@ -353,8 +353,6 @@ function checkSuburban(suburban, stationIds, street, errors, warnings) {
     for (const [lineId, line] of lines) if (line.corridor && !plain.has(line.corridor)) errors.push(`suburban.json: corridor ${line.corridor} needs a line without stopsAt for its other trains, beside ${lineId}`);
     /** @type {Map<string, string>} */
     const seen = new Map();
-    /** @param {unknown} n @param {[number, number]} range */
-    const inside = (n, [min, max]) => typeof n === 'number' && n >= min && n <= max;
     /** @param {import('../../types/data.js').Names} note */
     const isNote = note => typeof note?.el === 'string' && note.el !== '' && typeof note?.en === 'string' && note.en !== '';
     for (const [id, s] of Object.entries(stations)) {
@@ -368,8 +366,7 @@ function checkSuburban(suburban, stationIds, street, errors, warnings) {
             if (other && !apart) errors.push(`suburban.json: OSE id ${ose} is used by both ${other} and ${id}, with no lines to tell them apart`);
             seen.set(ose, id);
         }
-        const [lat, lng] = Array.isArray(s.coords) ? s.coords : [];
-        if (s.coords?.length !== 2 || !inside(lat, SUBURBAN.lat) || !inside(lng, SUBURBAN.lng)) errors.push(`suburban.json: ${id}.coords must be [latitude, longitude] between Kiato and Chalkida, like [37.99284, 23.72015]`);
+        if (!inBox(s.coords, SUBURBAN)) errors.push(`suburban.json: ${id}.coords must be [latitude, longitude] between Kiato and Chalkida, like [37.99284, 23.72015]`);
         if (s.metro !== undefined && !stationIds.has(s.metro)) errors.push(`suburban.json: ${id} shares an unknown metro station "${s.metro}"`);
         else if (s.metro !== undefined && !s.walks?.some(walk => walk.metro === s.metro)) errors.push(`suburban.json: ${id} needs a walk to ${s.metro}, the metro station it shares`);
         for (const walk of s.walks ?? []) {

@@ -1,8 +1,9 @@
 import { join } from 'path';
-import { latinName } from '../../public/js/core/text.js';
 import { meters } from '../places/search.js';
 import { STOP_CODE } from './check-output.js';
+import { isoDate, toSeconds } from './calendar.js';
 import { readCsv } from './csv.js';
+import { KINDS, ownEnglish, round5 as round } from './shared.js';
 
 // The buses' timetable for the trip search (roadmap Plan 7, decision 30).
 //
@@ -43,24 +44,11 @@ const SERVICE = /^day_([1-7])$/;
 const SAME_ROUTE = 0.5;
 // Fewer measured rides than this at an hour say too little
 export const MIN_RIDES = 3;
-const KINDS = ['su', 'wd', 'wd', 'wd', 'wd', 'wd', 'sa'];
 
 /** @typedef {import('./oasa-network.js').Network} Network */
 
-/** @param {number} n */
-const round = n => Math.round(n * 1e5) / 1e5;
 /** @param {LiveRoute} route */
 const variant = route => route.name.includes('[');
-/** @param {string} time */
-const seconds = time => {
-    const [h, m, s] = time.split(':').map(Number);
-    return h * 3600 + m * 60 + s;
-};
-/** @param {string} yyyymmdd */
-const isoDate = yyyymmdd => `${yyyymmdd.slice(0, 4)}-${yyyymmdd.slice(4, 6)}-${yyyymmdd.slice(6)}`;
-// A stop's English name where it isn't its Greek one in Latin letters, else ''
-/** @param {{ el: string, en: string }} stop */
-const ownEnglish = stop => stop.en && stop.en !== latinName(stop.el) ? stop.en : '';
 
 /** @typedef {[number, number]} Trip [start, profile] */
 /** @typedef {{ line: string, mode: 'bus' | 'trolley', code?: string, stops: string[], profiles: number[][], patterns: Trip[][], days: number[] }} WeekRoute */
@@ -113,7 +101,7 @@ export async function weekFromFeed(dir, modified) {
         if (!tripOf.has(call.trip_id)) continue;
         let along = calls.get(call.trip_id);
         if (!along) calls.set(call.trip_id, along = []);
-        along.push([Number(call.stop_sequence), call.stop_id, seconds(call.arrival_time)]);
+        along.push([Number(call.stop_sequence), call.stop_id, toSeconds(call.arrival_time)]);
     }
 
     /** @type {Map<string, { line: string, mode: 'bus' | 'trolley', stops: string[], shapes: Map<string, number>, week: Trip[][] }>} */

@@ -1,5 +1,5 @@
-import { latinName } from '../../public/js/core/text.js';
 import { STOP_CODE } from './check-output.js';
+import { ownEnglish, round5 as round, variant } from './shared.js';
 
 // Build bus-stops.json and bus-lines.json from today's network, as OASA's live
 // API gives it (oasa-network.js).
@@ -48,12 +48,6 @@ const MIN_STOPS = 1000;
 
 /** @param {string} a @param {string} b */
 const byNumber = (a, b) => a.localeCompare(b, 'el', { numeric: true });
-/** @param {number} n */
-const round = n => Math.round(n * 1e5) / 1e5;
-
-// A stop's English name where it isn't its Greek one in Latin letters, else ''
-/** @param {import('./oasa-network.js').NetworkStop} stop */
-const ownEnglish = stop => stop.en && stop.en !== latinName(stop.el) ? stop.en : '';
 
 // A day's network that can't be built from (never fetched): the build keeps the last files
 /** @param {Network | null} network @returns {Network} */
@@ -99,9 +93,6 @@ export function buildBusStops(network) {
 export function towardName(name) {
     return name.replace(/\s*\[[^\]]*\]/g, '').split(' - ').at(-1)?.trim() ?? '';
 }
-
-/** @param {import('./oasa-network.js').NetworkRoute} route */
-const variant = route => /\[/.test(route.name.el);
 
 /**
  * Each line number with its own code and its directions: the route there

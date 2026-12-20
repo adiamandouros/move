@@ -2,6 +2,7 @@ import { existsSync } from 'fs';
 import { join } from 'path';
 import { readCsv, readCsvAll } from './csv.js';
 import { DAY_NAMES, addDays, crowdedDates, isoDate, pickWeek, serviceDates, toSeconds, weekday } from './calendar.js';
+import { round5 } from './shared.js';
 import { applyHours } from './stasy.js';
 import { EXIT_WAYS, POSITIONS } from './validate.js';
 import { offeredExits } from '../../public/js/core/osm-exits.js';
@@ -270,7 +271,7 @@ export async function buildRail({ dir, curated, today, stasy = null }) {
         const exits = streetExits(street[id], osm?.exits?.[id]);
         stationsOut[id] = {
             name: s.name,
-            coords: [round(sum.lat / sum.n, 5), round(sum.lng / sum.n, 5)],
+            coords: [round5(sum.lat / sum.n), round5(sum.lng / sum.n)],
             lines: [...stationLines.get(id) ?? []].sort(),
             ...(exits.length && { exits }),
         };
@@ -621,10 +622,4 @@ function trimToHours(dirTrips, stops, label, warnings) {
     }
     dirTrips.push(...variants);
     if (left || shortened) warnings.push(`${label}: ${left + shortened} trains run outside STASY's first and last trains: ${left} left out, ${shortened} shortened`);
-}
-
-/** @param {number} n @param {number} digits */
-function round(n, digits) {
-    const f = 10 ** digits;
-    return Math.round(n * f) / f;
 }

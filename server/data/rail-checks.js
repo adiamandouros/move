@@ -1,3 +1,4 @@
+import { clockTime } from '../../public/js/core/metro.js';
 import { messageOf } from '../errors.js';
 import { DAY_NAMES } from './calendar.js';
 import { HOURS_LEEWAY } from './build-rail.js';
@@ -105,8 +106,8 @@ function firstAndLastNotes(rail) {
     }
     return [...found.values()].map(f => {
         const more = f.stops.size > 1 ? `, and at ${f.stops.size - 1} more stops` : '';
-        const gtfs = f.gtfs === null ? 'none' : clock(f.gtfs);
-        return `${f.where}: the ${f.kind} train to ${name(rail, f.to)} from ${name(rail, f.station)} is ${gtfs} in the GTFS, ${clock(f.stasy)} in STASY's table (${dayList([...f.days])})${more}: the GTFS misses trains`;
+        const gtfs = f.gtfs === null ? 'none' : clockTime(f.gtfs);
+        return `${f.where}: the ${f.kind} train to ${name(rail, f.to)} from ${name(rail, f.station)} is ${gtfs} in the GTFS, ${clockTime(f.stasy)} in STASY's table (${dayList([...f.days])})${more}: the GTFS misses trains`;
     });
 }
 
@@ -189,7 +190,7 @@ function frequencyNotes(rail, frequencies) {
                 }
             }
             for (const d of differ.values()) {
-                notes.push(`${lineId} toward ${toward.en}, ${dayList(d.days)} ${clock(d.from)}–${clock(d.to)}: a train every ${minutes(d.gap)} in the GTFS, ${minutes(d.every)} in STASY's table (at ${name(rail, stops[at].station)})`);
+                notes.push(`${lineId} toward ${toward.en}, ${dayList(d.days)} ${clockTime(d.from)}–${clockTime(d.to)}: a train every ${minutes(d.gap)} in the GTFS, ${minutes(d.every)} in STASY's table (at ${name(rail, stops[at].station)})`);
             }
         }
     }
@@ -221,8 +222,6 @@ function datesNotes(rail) {
 
 /** @param {Rail} rail @param {string} station */
 const name = (rail, station) => rail.stations[station]?.name.en ?? station;
-/** @param {number} s */
-const clock = s => `${String(Math.floor(s / 3600) % 24).padStart(2, '0')}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}`;
 /** @param {number} s */
 const minutes = s => `${Math.floor(s / 60)}'${String(Math.round(s % 60)).padStart(2, '0')}"`;
 /** @param {number[]} days */

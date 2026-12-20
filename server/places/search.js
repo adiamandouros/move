@@ -3,6 +3,7 @@
 // answers, and why: decision 22.
 
 import { fold, plain } from '../../public/js/core/text.js';
+import { round5 as round } from '../data/shared.js';
 
 export { fold };
 
@@ -64,8 +65,6 @@ export const keyOf = text => wordsOf(text).join(' ');
 const M_LAT = 111320, M_LNG = 111320 * Math.cos(37.97 * Math.PI / 180);
 /** @param {Point} a @param {Point} b */
 export const meters = (a, b) => Math.hypot((a.lat - b.lat) * M_LAT, (a.lng - b.lng) * M_LNG);
-/** @param {number} n */
-const round = n => Math.round(n * 1e5) / 1e5;
 
 // Closest point on a street's lines
 /** @param {{ lines: Point[][] }} street @param {Point} p */
