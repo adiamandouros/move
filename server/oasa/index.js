@@ -14,10 +14,11 @@ const MAX_STOPS = 12;
 // Most routes one request may ask the bus positions of (decision 91), and what a route code is
 const MAX_ROUTES = 4;
 const ROUTE_CODE = /^\d{1,8}$/;
-// What the Trip page says it asks for (see below), and where it's counted
-// (usage.js SEARCHES)
-/** @type {Map<string, import('./usage.js').Search>} */
-const SEARCHES = new Map([['plan', 'plans'], ['plan-start', 'plans'], ['plan-moved', 'plans'], ['plan-ride', 'plans'], ['plan-other', 'plans'], ['plan-take', 'plans']]);
+// What the Trip page says it asks for (see below), and which of its counts
+// it adds to (usage.js PLAN_COUNTS); plain `plan` only its stop answers.
+// A Map, so a visitor's ?for= is only ever one of these exact tags
+/** @type {Map<string, import('./usage.js').PlanCount | null>} */
+const PLAN_FOR = new Map([['plan', null], ['plan-start', 'searches'], ['plan-moved', 'moved'], ['plan-ride', 'ride'], ['plan-other', 'other'], ['plan-take', 'take']]);
 
 // /api routes for the bus page.
 //   GET /api/arrivals?stops=10361,10341
@@ -111,19 +112,13 @@ export function createBusApi({ routesFile, statusFile, stopsFile, passesDir = nu
         }
 
         const results = await Promise.all(stops.map(s => arrivals.stopArrivals(s)));
-        const searching = SEARCHES.get(String(req.query.for));
-        if (searching) {
-            if (String(req.query.for).endsWith('-start')) usage.tripSearch(searching);
-            if (String(req.query.for).endsWith('-moved')) usage.tripMoved(searching);
-            if (String(req.query.for).endsWith('-ride')) usage.tripRide(searching);
-            if (String(req.query.for).endsWith('-other')) usage.tripOther(searching);
-            if (String(req.query.for).endsWith('-take')) usage.tripTake(searching);
-            results.forEach((r, i) => usage.tripAnswer(cached[i] ? 'cache' : r.unavailable ? 'none' : r.stale ? 'old' : 'oasa', searching));
-        }
-        // Home's "Near you" (decision 81): its nearest stop, counted apart
-        if (req.query.for === 'home') results.forEach((r, i) => usage.homeAnswer(cached[i] ? 'cache' : r.unavailable ? 'none' : r.stale ? 'old' : 'oasa'));
-        // A bus line's page (decision 86): its stop, counted apart
-        if (req.query.for === 'line') results.forEach((r, i) => usage.lineAnswer(cached[i] ? 'cache' : r.unavailable ? 'none' : r.stale ? 'old' : 'oasa'));
+        // The Trip page's, Home's "Near you" (decision 81) and a bus line's page's
+        // (decision 86) stop answers, each counted apart (usage.js APART)
+        const tag = String(req.query.for);
+        const count = PLAN_FOR.get(tag);
+        if (count) usage.plan(count);
+        const by = PLAN_FOR.has(tag) ? 'plans' : tag === 'home' || tag === 'line' ? tag : null;
+        if (by) results.forEach((r, i) => usage.answerFor(by, cached[i] ? 'cache' : r.unavailable ? 'none' : r.stale ? 'old' : 'oasa'));
         // Beside OASA's buses, the ones not on their way yet by the timetable (decision 87)
         const answers = results.map((r, i) => {
             const coming = scheduled.at(stops[i], r.arrivals ?? []);

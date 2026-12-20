@@ -59,10 +59,18 @@ export const KINDS = ['arrivals-new', 'arrivals-refresh', 'route-names', 'route-
 // oasa: a request was made for it; cache: none was needed (cached, or already
 // being asked); old: OASA failed and an older answer was served; none: nothing
 export const SOURCES = ['oasa', 'cache', 'old', 'none'];
-// What's counted apart, by the searches asking: the Trip page's
-/** @typedef {'plans'} Search */
-/** @type {Search[]} */
-export const SEARCHES = ['plans'];
+// Stop answers counted apart, by who asked: the Trip page (plans), Home's
+// "Near you" (decision 81), a bus line's page (decision 86), and the Trip
+// page's bus positions (decision 91)
+/** @typedef {'plans' | 'home' | 'line' | 'busPositions'} Apart */
+/** @type {Apart[]} */
+export const APART = ['plans', 'home', 'line', 'busPositions'];
+// The Trip page's own counts: searches, re-plans from where the rider moved
+// (decision 45), stops first asked for the rider's ride (50), for another way
+// shown (62), and asked again as the rider takes another way (64)
+/** @typedef {'searches' | 'moved' | 'ride' | 'other' | 'take'} PlanCount */
+/** @type {PlanCount[]} */
+export const PLAN_COUNTS = ['searches', 'moved', 'ride', 'other', 'take'];
 // Answer times are counted under these (ms); the last bucket is anything longer, timeouts too
 export const ANSWER_MS = [250, 500, 1000, 2000, 4000, 8000];
 // The queue waits after which arrivals stay fresh longer (arrivals.js)
@@ -76,13 +84,14 @@ const HOUR_MS = 3_600_000;
 // What a summary holds (a day kept from before a count began lacks it: addMinute)
 /**
  * @typedef {{ ok: number, failed: number, ms: number[], downMinutes: number }} RouteCounts
- * @typedef {{ searches: number, moved: number, ride: number, other: number, take: number, answers: Record<string, number> }} SearchCounts
+ * @typedef {{ answers: Record<string, number> }} AnswerCounts
+ * @typedef {AnswerCounts & Record<PlanCount, number>} SearchCounts
  * @typedef {{ asked: number, looks: number, failed: number, bytes: number }} TrainCounts
  * @typedef {{ requests: Record<string, number>, routes: Record<string, RouteCounts>, dropped: Record<string, number>,
  *   paused: number, limited: number, answers: Record<string, number>, stops: number,
  *   peaks: { requests: number, stops: number, waitMs: number }, busyMinutes: Record<string, number>, dropMinutes: number,
- *   network: number | null, schedules?: number | null, horizon: Record<string, number>, plans: SearchCounts, home: { answers: Record<string, number> }, line?: { answers: Record<string, number> },
- *   busPositions?: { answers: Record<string, number> },
+ *   network: number | null, schedules?: number | null, horizon: Record<string, number>, plans: SearchCounts, home: AnswerCounts, line?: AnswerCounts,
+ *   busPositions?: AnswerCounts,
  *   pages: { asked: Record<string, number>, served: Record<string, number> }, passes: number, trains: TrainCounts }} Summary
  * @typedef {Summary & { at: number, stopCodes: Set<string> }} Minute one minute's counts, and the stops asked for in it
  */
@@ -111,10 +120,8 @@ const emptySummary = () => ({
     dropMinutes: 0,
     network: null,
     horizon: {},
-    .../** @type {Record<Search, SearchCounts>} */ (Object.fromEntries(SEARCHES.map(kind => [kind, { searches: 0, moved: 0, ride: 0, other: 0, take: 0, answers: counts(SOURCES) }]))),
-    home: { answers: counts(SOURCES) },
-    line: { answers: counts(SOURCES) },
-    busPositions: { answers: counts(SOURCES) },
+    .../** @type {Record<Apart, AnswerCounts>} */ (Object.fromEntries(APART.map(by => [by, { answers: counts(SOURCES) }]))),
+    plans: /** @type {SearchCounts} */ ({ ...counts(PLAN_COUNTS), answers: counts(SOURCES) }),
     pages: { asked: {}, served: {} },
     passes: 0,
     trains: emptyTrains(),
@@ -150,32 +157,12 @@ function addMinute(summary, minute) {
     // (days kept before the horizon was counted have none)
     summary.horizon ??= {};
     for (const [line, minutes] of Object.entries(minute.horizon)) summary.horizon[line] = Math.max(summary.horizon[line] ?? 0, minutes);
-    // (nor the Trip page's, before it was counted)
-    for (const kind of SEARCHES) {
-        summary[kind] ??= { searches: 0, moved: 0, ride: 0, other: 0, take: 0, answers: counts(SOURCES) };
-        summary[kind].searches += minute[kind].searches;
-        // (nor the re-plans, before decision 45)
-        summary[kind].moved = (summary[kind].moved ?? 0) + minute[kind].moved;
-        // (nor the stops for the rider's own ride, before decision 50)
-        summary[kind].ride = (summary[kind].ride ?? 0) + (minute[kind].ride ?? 0);
-        // (nor the stops for the other ways, before decision 62)
-        summary[kind].other = (summary[kind].other ?? 0) + (minute[kind].other ?? 0);
-        // (nor the checks on taking another way, before decision 64)
-        summary[kind].take = (summary[kind].take ?? 0) + (minute[kind].take ?? 0);
-        for (const s of SOURCES) summary[kind].answers[s] += minute[kind].answers[s];
+    // (nor the answers counted apart, nor each of the Trip page's counts, before each was counted)
+    for (const by of APART) {
+        const into = summary[by] ??= /** @type {SearchCounts} */ ({ answers: counts(SOURCES) });
+        for (const s of SOURCES) into.answers[s] += minute[by]?.answers[s] ?? 0;
     }
-    // (nor Home's, before decision 81)
-    summary.home ??= { answers: counts(SOURCES) };
-    for (const s of SOURCES) summary.home.answers[s] += minute.home.answers[s];
-    if (minute.line) {
-        summary.line ??= { answers: counts(SOURCES) };
-        for (const s of SOURCES) summary.line.answers[s] += minute.line.answers[s];
-    }
-    // (nor the Trip page's bus positions, before decision 91)
-    if (minute.busPositions) {
-        summary.busPositions ??= { answers: counts(SOURCES) };
-        for (const s of SOURCES) summary.busPositions.answers[s] += minute.busPositions.answers[s];
-    }
+    for (const c of PLAN_COUNTS) summary.plans[c] = (summary.plans[c] ?? 0) + (minute.plans[c] ?? 0);
     // (nor the pages, before they were counted)
     summary.pages ??= { asked: {}, served: {} };
     for (const part of /** @type {const} */ (['asked', 'served'])) {
@@ -321,33 +308,12 @@ export function createUsage({ file = null, requestsFile = null, now = Date.now, 
         // A stop's answer to a visitor, and where it came from
         /** @param {string} stop @param {string} source */
         answer(stop, source) { const m = current(); m.answers[source]++; m.stopCodes.add(stop); },
-        // The Trip page (`kind`, SEARCHES): a new search, a re-plan from where
-        // the rider moved to that asked for a stop, a stop first asked for
-        // the ride the rider is on, one first asked for another way shown,
-        // one asked again as the rider takes another way,
-        // and a stop's answer to any (by where it
-        // came from)
-        /** @param {Search} [kind] */
-        tripSearch(kind = 'plans') { current()[kind].searches++; },
-        /** @param {Search} [kind] */
-        tripMoved(kind = 'plans') { current()[kind].moved++; },
-        /** @param {Search} [kind] */
-        tripRide(kind = 'plans') { current()[kind].ride++; },
-        /** @param {Search} [kind] */
-        tripOther(kind = 'plans') { current()[kind].other++; },
-        /** @param {Search} [kind] */
-        tripTake(kind = 'plans') { current()[kind].take++; },
-        /** @param {string} source @param {Search} [kind] */
-        tripAnswer(source, kind = 'plans') { current()[kind].answers[source]++; },
-        // A stop's answer to Home's "Near you" (decision 81), by where it came from
-        /** @param {string} source */
-        homeAnswer(source) { current().home.answers[source]++; },
-        // A stop's answer to a bus line's page (decision 86), by where it came from
-        /** @param {string} source */
-        lineAnswer(source) { (current().line ??= { answers: counts(SOURCES) }).answers[source]++; },
-        // A route's bus positions for the Trip page (decision 91), by where they came from
-        /** @param {string} source */
-        busPositions(source) { (current().busPositions ??= { answers: counts(SOURCES) }).answers[source]++; },
+        // One of the Trip page's counts (PLAN_COUNTS)
+        /** @param {PlanCount} count */
+        plan(count) { current().plans[count]++; },
+        // An answer to one of APART, by where it came from
+        /** @param {Apart} by @param {string} source */
+        answerFor(by, source) { /** @type {AnswerCounts} */ (current()[by]).answers[source]++; },
         // Buses seen passing a stop (passes.js)
         /** @param {number} n */
         passes(n) { current().passes += n; },

@@ -246,19 +246,19 @@ test('the Trip page\'s live times: its searches, its re-plans and its stop answe
         '2026-11-05': { ...today, plans: undefined, trips: finder },
     } }));
     const usage = createUsage({ file, now: c.now });
-    usage.tripSearch();
-    for (const source of ['oasa', 'oasa', 'oasa', 'cache', 'old']) usage.tripAnswer(source);
+    usage.plan('searches');
+    for (const source of ['oasa', 'oasa', 'oasa', 'cache', 'old']) usage.answerFor('plans', source);
     // Planned again twice from where the rider moved to, asking for one stop
-    usage.tripMoved();
-    usage.tripMoved();
-    usage.tripAnswer('oasa');
+    usage.plan('moved');
+    usage.plan('moved');
+    usage.answerFor('plans', 'oasa');
     // A stop first asked for the ride the rider is on (decision 50), and
     // two for other ways shown (decision 62)
-    usage.tripRide();
-    usage.tripOther();
-    usage.tripOther();
+    usage.plan('ride');
+    usage.plan('other');
+    usage.plan('other');
     // And one checked as another way is taken (decision 64)
-    usage.tripTake();
+    usage.plan('take');
 
     assert.deepEqual(usage.status().hour.plans, { searches: 1, moved: 2, ride: 1, other: 2, take: 1, answers: { oasa: 4, cache: 1, old: 1, none: 0 } });
     assert.equal(usage.status().hour.trips, undefined);
@@ -407,7 +407,7 @@ test('Home\'s "Near you" stop answers are counted apart, by where they came from
     const today = createUsage({ now: c.now }).status().today;
     writeFileSync(file, JSON.stringify({ days: { '2026-11-05': { ...today, home: undefined } } }));
     const usage = createUsage({ file, now: c.now });
-    for (const source of ['oasa', 'cache', 'cache', 'oasa']) usage.homeAnswer(source);
+    for (const source of ['oasa', 'cache', 'cache', 'oasa']) usage.answerFor('home', source);
     assert.deepEqual(usage.status().hour.home, { answers: { oasa: 2, cache: 2, old: 0, none: 0 } });
     const view = usageView(usage.days());
     assert.deepEqual(view.asked.map(d => [d.homeAsked, d.homeCached]), [[2, '50%'], ['–', '–']]);
@@ -420,7 +420,7 @@ test('a bus line\'s page\'s stop answers are counted apart, by where they came f
     const today = createUsage({ now: c.now }).status().today;
     writeFileSync(file, JSON.stringify({ days: { '2026-12-03': { ...today, line: undefined } } }));
     const usage = createUsage({ file, now: c.now });
-    for (const source of ['oasa', 'cache', 'cache', 'cache', 'none']) usage.lineAnswer(source);
+    for (const source of ['oasa', 'cache', 'cache', 'cache', 'none']) usage.answerFor('line', source);
     assert.deepEqual(usage.status().hour.line, { answers: { oasa: 1, cache: 3, old: 0, none: 1 } });
     const view = usageView(usage.days());
     assert.deepEqual(view.asked.map(d => [d.lineAsked, d.lineCached]), [[1, '60%'], ['–', '–']]);
@@ -434,8 +434,8 @@ test('the Trip page\'s bus positions (decision 91): OASA\'s requests for them, a
     writeFileSync(file, JSON.stringify({ days: { '2026-12-06': { ...today, busPositions: undefined } } }));
     const usage = createUsage({ file, now: c.now });
     usage.request('bus-positions');
-    usage.busPositions('oasa');
-    for (const source of ['cache', 'cache', 'cache']) usage.busPositions(source);
+    usage.answerFor('busPositions', 'oasa');
+    for (const source of ['cache', 'cache', 'cache']) usage.answerFor('busPositions', source);
     assert.deepEqual(usage.status().hour.busPositions.answers, { oasa: 1, cache: 3, old: 0, none: 0 });
     const view = usageView(usage.days());
     assert.deepEqual(view.asked.map(d => [d.date, d.positionsAsked, d.positionsCached]), [['2026-12-07', 1, '75%'], ['2026-12-06', '–', '–']]);

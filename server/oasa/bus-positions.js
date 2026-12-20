@@ -9,7 +9,7 @@ import { athensNow } from '../../tools/subway/client/network.js';
 //     for up to STALE_MAX_MS
 // Asked as refreshes are, in the client's 'normal' lane (client.js counts
 // them as their own kind, 'bus-positions'), and each answer is counted by
-// where it came from (`usage.busPositions`).
+// where it came from (`usage.answerFor('busPositions', …)`).
 //
 // OASA answers, per bus: {"VEH_NO":"32142","CS_DATE":"2026-12-06 13:35:41.000",
 // "CS_LAT":"37.993135","CS_LNG":"23.716997","ROUTE_CODE":"1810","VEH_HEADING":145}.
@@ -79,9 +79,9 @@ export function busPositions(raw) {
 
 /**
  * @param {{ client: Pick<import('./client.js').OasaClient, 'request'>, now?: () => number,
- *   usage?: Pick<import('./usage.js').Usage, 'busPositions'> }} options
+ *   usage?: Pick<import('./usage.js').Usage, 'answerFor'> }} options
  */
-export function createBusPositions({ client, now = Date.now, usage = { busPositions() {} } }) {
+export function createBusPositions({ client, now = Date.now, usage = { answerFor() {} } }) {
     /** @type {Map<string, { at: number, buses: BusPosition[] }>} */
     const cache = new Map();
     /** @type {Map<string, Promise<RouteAnswer>>} */
@@ -91,13 +91,13 @@ export function createBusPositions({ client, now = Date.now, usage = { busPositi
     function routePositions(route) {
         const hit = cache.get(route);
         if (hit && now() - hit.at < BUS_POSITIONS_TTL_MS) {
-            usage.busPositions('cache');
+            usage.answerFor('busPositions', 'cache');
             return Promise.resolve({ buses: hit.buses, updated: hit.at, stale: false });
         }
         // Already being asked for: this answer shares that request
         const asking = inflight.get(route);
         if (asking) {
-            usage.busPositions('cache');
+            usage.answerFor('busPositions', 'cache');
             return asking;
         }
         const pending = (/** @returns {Promise<RouteAnswer>} */ async () => {
@@ -106,14 +106,14 @@ export function createBusPositions({ client, now = Date.now, usage = { busPositi
             try {
                 const buses = busPositions(await client.request('getBusLocation', route));
                 cache.set(route, { at: asked, buses });
-                usage.busPositions('oasa');
+                usage.answerFor('busPositions', 'oasa');
                 return { buses, updated: asked, stale: false };
             } catch {
                 if (hit && now() - hit.at < STALE_MAX_MS) {
-                    usage.busPositions('old');
+                    usage.answerFor('busPositions', 'old');
                     return { buses: hit.buses, updated: hit.at, stale: true };
                 }
-                usage.busPositions('none');
+                usage.answerFor('busPositions', 'none');
                 return { buses: [], updated: null, stale: false, unavailable: true };
             } finally {
                 inflight.delete(route);
