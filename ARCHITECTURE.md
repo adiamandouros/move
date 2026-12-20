@@ -621,7 +621,8 @@ and last trains is a problem, and fails `/api/health`; first or last trains off 
 trains), how often trains run against STASY's frequency tables, the dates
 with trains of their own and dates the GTFS lays two timetables over (those
 keep the typical week) are notes, on `/admin/diagnostics`. The same feed has
-the tram: `build-tram.js` adds its lines, stops and timetables to `rail.json`
+the tram, read in the same passes (`build-rail.js` hands its part on, the
+feed's stop times being 62 MB): `build-tram.js` adds its lines, stops and timetables to `rail.json`
 (`tram`, the shape of the metro part, on the metro's week and dates) for the
 Info page's tram map and the subway planner, with names, changes to the metro
 and walks between stops from `data/curated/tram.json`; a problem there is a

@@ -1,7 +1,4 @@
-import { join } from 'path';
 import { buildTimetable, dropCopies, exitLabel } from './build-rail.js';
-import { toSeconds } from './calendar.js';
-import { readCsv, readCsvAll } from './csv.js';
 
 // The tram network for the Info page's tram map and the subway planner, from
 // the same rail feed as the metro: rail.json's `tram`, in the shape of its
@@ -48,62 +45,15 @@ import { readCsv, readCsvAll } from './csv.js';
  * @typedef {Record<string, { lines: string[], exits?: import('../../types/data.js').Exit[] }>} MetroStations
  */
 /**
- * @param {{ dir: string, tram: import('../../types/data.js').CuratedTram, metroStations: MetroStations, calendar: Calendar }} options
- * @returns {Promise<{ data: import('../../types/data.js').Tram, warnings: string[] }>}
+ * The tram's part of the rail feed, as buildRail reads it with the metro's
+ * @typedef {{ trips: Map<string, { line: string, dirKey: string, service: string }>, tripStops: Map<string, [number, string, number][]>,
+ *   coordSums: Map<string, { lat: number, lng: number, n: number }>, unknown: Set<string> }} TramFeed
+ * @param {{ feed: TramFeed, tram: import('../../types/data.js').CuratedTram, metroStations: MetroStations, calendar: Calendar }} options
+ * @returns {{ data: import('../../types/data.js').Tram, warnings: string[] }}
  */
-export async function buildTram({ dir, tram, metroStations, calendar }) {
-    /** @param {string} name */
-    const file = name => join(dir, name);
+export function buildTram({ feed: { trips, tripStops, coordSums, unknown }, tram, metroStations, calendar }) {
     /** @type {string[]} */
     const warnings = [];
-
-    /** @type {Map<string, string>} */
-    const routeLine = new Map();
-    for (const r of await readCsvAll(file('routes.txt'), { required: ['route_id', 'route_short_name'] })) {
-        if (tram.lines[r.route_short_name]) routeLine.set(r.route_id, r.route_short_name);
-    }
-    /** @type {Record<string, Record<string, string>>} */
-    const dirKeyOf = Object.fromEntries(Object.entries(tram.lines).map(([id, line]) =>
-        [id, Object.fromEntries(Object.entries(line.directions).map(([key, d]) => [d.gtfsDirection, key]))]));
-
-    /** @type {Map<string, { line: string, dirKey: string, service: string }>} */
-    const trips = new Map();
-    for (const t of await readCsvAll(file('trips.txt'), { required: ['route_id', 'service_id', 'trip_id', 'direction_id'] })) {
-        const line = routeLine.get(t.route_id);
-        const dirKey = line && dirKeyOf[line][t.direction_id];
-        if (line && dirKey) trips.set(t.trip_id, { line, dirKey, service: t.service_id });
-    }
-
-    /** @type {Map<string, string>} */
-    const stopOfCode = new Map();
-    for (const [id, s] of Object.entries(tram.stops)) for (const code of s.gtfs) stopOfCode.set(code, id);
-    /** @type {Map<string, string>} */
-    const stopById = new Map();
-    /** @type {Map<string, { lat: number, lng: number, n: number }>} */
-    const coordSums = new Map();
-    for (const s of await readCsvAll(file('stops.txt'), { required: ['stop_id', 'stop_code', 'stop_lat', 'stop_lon'] })) {
-        stopById.set(s.stop_id, s.stop_code);
-        const id = stopOfCode.get(s.stop_code);
-        if (!id) continue;
-        const sum = coordSums.get(id) ?? { lat: 0, lng: 0, n: 0 };
-        sum.lat += +s.stop_lat; sum.lng += +s.stop_lon; sum.n++;
-        coordSums.set(id, sum);
-    }
-
-    // Each trip's stops in order
-    /** @type {Map<string, [number, string, number][]>} */
-    const tripStops = new Map();
-    /** @type {Set<string>} */
-    const unknown = new Set();
-    for await (const st of readCsv(file('stop_times.txt'), { required: ['trip_id', 'departure_time', 'stop_id', 'stop_sequence'] })) {
-        if (!trips.has(st.trip_id)) continue;
-        const code = stopById.get(st.stop_id);
-        const id = code === undefined ? undefined : stopOfCode.get(code);
-        if (!id) { unknown.add(code ?? st.stop_id); continue; }
-        let list = tripStops.get(st.trip_id);
-        if (!list) tripStops.set(st.trip_id, list = []);
-        list.push([+st.stop_sequence, id, toSeconds(st.departure_time || st.arrival_time)]);
-    }
     if (unknown.size) warnings.push(`tram.json: tram stops not on the map (add them to a stop's "gtfs" list): ${[...unknown].sort().join(', ')}`);
 
     // How many trips run each stop pattern, per line and direction, and what

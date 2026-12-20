@@ -56,29 +56,29 @@ const DAY = 86_400;
 /**
  * stasy: the copy of STASY's timetables (stasy.js, stasyTables), or null
  * @param {{ dir: string, curated: import('../../types/data.js').Curated, today: string, stasy?: import('./stasy.js').StasyCopy | null }} options
- * @returns {Promise<{ data: import('../../types/data.js').Rail, warnings: string[], notes: string[], calendar: import('./build-tram.js').Calendar }>}
+ * @returns {Promise<{ data: import('../../types/data.js').Rail, warnings: string[], notes: string[], calendar: import('./build-tram.js').Calendar, tramFeed: import('./build-tram.js').TramFeed }>}
  */
 export async function buildRail({ dir, curated, today, stasy = null }) {
-    const { stations, lines, positions, airport = null, street = {}, osm = null } = curated;
+    const { stations, lines, positions, airport = null, street = {}, osm = null, tram = null } = curated;
     /** @param {string} name */
     const file = name => join(dir, name);
     /** @type {string[]} */
     const warnings = [];
 
     // ── Routes and directions ───────────────────────────────────────────────
-    /** @type {Map<string, string>} */
+    // The tram's (tram.json, build-tram.js) too: the feed is read once for
+    // both, its stop_times.txt being 62 MB
+    /** @type {Map<string, { line: string, tram: boolean }>} */
     const routeLine = new Map();
     for (const r of await readCsvAll(file('routes.txt'), { required: ['route_id', 'route_short_name'] })) {
-        if (lines[r.route_short_name]) routeLine.set(r.route_id, r.route_short_name);
+        if (lines[r.route_short_name] || tram?.lines[r.route_short_name]) routeLine.set(r.route_id, { line: r.route_short_name, tram: !lines[r.route_short_name] });
     }
-    const foundLines = new Set(routeLine.values());
+    const foundLines = new Set([...routeLine.values()].map(r => r.line));
     for (const id of Object.keys(lines)) if (!foundLines.has(id)) throw new Error(`Line ${id} is not in the rail feed's routes.txt`);
 
     /** @type {Record<string, Record<string, string>>} */
-    const dirKeyOf = {};
-    for (const [id, line] of Object.entries(lines)) {
-        dirKeyOf[id] = Object.fromEntries(Object.entries(line.directions).map(([key, d]) => [d.gtfsDirection, key]));
-    }
+    const dirKeyOf = Object.fromEntries([...Object.entries(lines), ...Object.entries(tram?.lines ?? {})].map(([id, line]) =>
+        [id, Object.fromEntries(Object.entries(line.directions).map(([key, d]) => [d.gtfsDirection, key]))]));
 
     // ── Calendar and trips ──────────────────────────────────────────────────
     /** @param {string} name */
@@ -88,12 +88,19 @@ export async function buildRail({ dir, curated, today, stasy = null }) {
 
     /** @type {Map<string, { line: string, dirKey: string, service: string }>} */
     const trips = new Map();
+    /** @type {typeof trips} */
+    const tramTrips = new Map();
     /** @type {import('./calendar.js').TripsPerService} */
     const tripsPerService = new Map();
     for (const t of await readCsvAll(file('trips.txt'), { required: ['route_id', 'service_id', 'trip_id', 'direction_id'] })) {
-        const line = routeLine.get(t.route_id);
-        if (!line) continue;
+        const route = routeLine.get(t.route_id);
+        if (!route) continue;
+        const { line } = route;
         const dirKey = dirKeyOf[line][t.direction_id];
+        if (route.tram) {
+            if (dirKey) tramTrips.set(t.trip_id, { line, dirKey, service: t.service_id });
+            continue;
+        }
         if (!dirKey) throw new Error(`Trip ${t.trip_id}: ${line} has no direction with gtfsDirection ${t.direction_id} in lines.json`);
         trips.set(t.trip_id, { line, dirKey, service: t.service_id });
         let perLine = tripsPerService.get(t.service_id);
@@ -131,18 +138,26 @@ export async function buildRail({ dir, curated, today, stasy = null }) {
     const stationOfCode = new Map();
     for (const [id, s] of Object.entries(stations.stations)) for (const code of s.gtfs) stationOfCode.set(code, id);
     const ignored = new Set(stations.ignoreGtfs ?? []);
+    /** @type {Map<string, string>} */
+    const tramStopOfCode = new Map();
+    for (const [id, s] of Object.entries(tram?.stops ?? {})) for (const code of s.gtfs) tramStopOfCode.set(code, id);
 
-    /** @type {Map<string, { code: string, station: string | null }>} */
+    /** @type {Map<string, { code: string, station: string | null, tramStop: string | undefined }>} */
     const stopById = new Map();
     /** @type {Map<string, { lat: number, lng: number, n: number }>} */
     const coordSums = new Map();
+    /** @type {typeof coordSums} */
+    const tramSums = new Map();
     for (const s of await readCsvAll(file('stops.txt'), { required: ['stop_id', 'stop_code', 'stop_lat', 'stop_lon'] })) {
         const station = stationOfCode.get(s.stop_code) ?? null;
-        stopById.set(s.stop_id, { code: s.stop_code, station });
-        if (!station) continue;
-        const sum = coordSums.get(station) ?? { lat: 0, lng: 0, n: 0 };
-        sum.lat += +s.stop_lat; sum.lng += +s.stop_lon; sum.n++;
-        coordSums.set(station, sum);
+        const tramStop = tramStopOfCode.get(s.stop_code);
+        stopById.set(s.stop_id, { code: s.stop_code, station, tramStop });
+        for (const [sums, id] of /** @type {const} */ ([[coordSums, station], [tramSums, tramStop]])) {
+            if (!id) continue;
+            const sum = sums.get(id) ?? { lat: 0, lng: 0, n: 0 };
+            sum.lat += +s.stop_lat; sum.lng += +s.stop_lon; sum.n++;
+            sums.set(id, sum);
+        }
     }
     const feedCodes = new Set([...stopById.values()].map(s => s.code));
     const missingCodes = [...stationOfCode.keys()].filter(c => !feedCodes.has(c));
@@ -153,8 +168,22 @@ export async function buildRail({ dir, curated, today, stasy = null }) {
     const tripStops = new Map();
     /** @type {Set<string>} */
     const unmapped = new Set();
+    /** @type {typeof tripStops} */
+    const tramStops = new Map();
+    /** @type {Set<string>} */
+    const tramUnknown = new Set();
     const stopTimeCols = ['trip_id', 'departure_time', 'stop_id', 'stop_sequence'];
     for await (const st of readCsv(file('stop_times.txt'), { required: stopTimeCols })) {
+        if (tramTrips.has(st.trip_id)) {
+            const stop = stopById.get(st.stop_id);
+            if (!stop?.tramStop) tramUnknown.add(stop?.code ?? st.stop_id);
+            else {
+                let list = tramStops.get(st.trip_id);
+                if (!list) tramStops.set(st.trip_id, list = []);
+                list.push([+st.stop_sequence, stop.tramStop, toSeconds(st.departure_time || st.arrival_time)]);
+            }
+            continue;
+        }
         const trip = trips.get(st.trip_id);
         if (!trip || !neededServices.has(trip.service)) continue;
         const stop = stopById.get(st.stop_id);
@@ -267,8 +296,9 @@ export async function buildRail({ dir, curated, today, stasy = null }) {
         warnings,
         // For the nightly checks (rail-checks.js)
         notes,
-        // For the tram, on the same week and dates (build-tram.js)
+        // For the tram, on the same week and dates, and its part of the feed (build-tram.js)
         calendar: { daysOf, serviceDays, ownDates },
+        tramFeed: { trips: tramTrips, tripStops: tramStops, coordSums: tramSums, unknown: tramUnknown },
     };
 }
 

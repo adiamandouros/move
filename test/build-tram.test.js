@@ -14,8 +14,12 @@ const metroCurated = {
     lines: { M9: { name: 'M9', color: '#000000', directions: { x: { gtfsDirection: '0', toward: { el: 'Μ', en: 'M' } } } } },
     positions: {},
 };
-const calendarOf = async dir => (await buildRail({ dir, curated: metroCurated, today: '20260803' })).calendar;
-const built = async (tram = tramCurated(), dir = tramFeed()) => buildTram({ dir, tram, metroStations, calendar: await calendarOf(dir) });
+// The tram's part of the feed, read by the metro's build (build-rail.js)
+const feedOf = async (tram = tramCurated(), dir = tramFeed()) => buildRail({ dir, curated: { ...metroCurated, tram }, today: '20260803' });
+const built = async (tram = tramCurated(), dir = tramFeed()) => {
+    const { tramFeed: feed, calendar } = await feedOf(tram, dir);
+    return buildTram({ feed, tram, metroStations, calendar });
+};
 const at = (hours, minutes) => hours * 3600 + minutes * 60;
 
 test('each direction is its most common run of stops, and may go another way', async () => {
@@ -97,7 +101,7 @@ test('each direction has a timetable, on the same days as the metro', async () =
 
 test('the calendar decides the days: a tram on no kept day isn\'t in the timetable', async () => {
     const calendar = { daysOf: () => [1, 2], serviceDays: [{ key: 1, before: 0 }, { key: 2, before: 1 }], ownDates: [] };
-    const { data } = await buildTram({ dir: tramFeed(), tram: tramCurated(), metroStations, calendar });
+    const { data } = buildTram({ feed: (await feedOf()).tramFeed, tram: tramCurated(), metroStations, calendar });
     const { days, patterns } = data.lines.T1.directions.out.timetable;
     assert.equal(patterns[days[1]].length, 2);
     assert.equal(patterns[days[0]].length, 0);
@@ -143,8 +147,8 @@ test('a line with no trips in the feed is left out, with a warning', async () =>
 });
 
 test('a direction with no trams on the kept days says so', async () => {
-    const { warnings } = await buildTram({
-        dir: tramFeed(), tram: tramCurated(), metroStations,
+    const { warnings } = buildTram({
+        feed: (await feedOf()).tramFeed, tram: tramCurated(), metroStations,
         calendar: { daysOf: () => [], serviceDays: [], ownDates: [] },
     });
     assert.ok(warnings.includes('T1/out: no tram trips in the chosen week'), warnings.join('\n'));
