@@ -2,6 +2,7 @@ import { mkdirSync } from 'fs';
 import { join } from 'path';
 import { messageOf } from '../errors.js';
 import { readJson, writeFileAtomic } from '../files.js';
+import { realSleep } from './fetching.js';
 import { decode } from '../info/announcements.js';
 
 // STASY's own first and last trains for metro lines 1–3, from its timetable
@@ -47,8 +48,6 @@ const tablesFile = rawDir => join(rawDir, 'stasy', 'tables.json');
 
 const DAY = 86_400;
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
-/** @param {number} ms @returns {Promise<void>} */
-const realSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // ── Reading the pages ───────────────────────────────────────────────────────
 
