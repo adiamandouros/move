@@ -142,8 +142,14 @@ test('the Trip page\'s live times are counted apart: a search when it starts, a 
     assert.equal((await get(`stops=${KNOWN[36]}`)).status, 200);
     assert.equal((await get(`stops=${KNOWN[37]}&for=trip-start`)).status, 200);
     assert.equal((await get(`stops=${KNOWN[37]}&for=other`)).status, 200);
-    assert.equal((await get(`stops=${KNOWN[37]}&for=__proto__`)).status, 200);
+    // Names every object has, and tags that only start like the Trip page's
+    // (review OPS-03): no count, and no key, comes of them
+    for (const tag of ['__proto__', 'constructor', 'toString', 'hasOwnProperty', 'planner', 'plans', 'plan-x']) {
+        assert.equal((await get(`stops=${KNOWN[37]}&for=${tag}`)).status, 200, tag);
+    }
     const after = plans();
+    assert.deepEqual(Object.keys(after), Object.keys(before));
+    assert.deepEqual(Object.keys(after.answers), Object.keys(before.answers));
     assert.equal(after.searches - before.searches, 1);
     assert.equal(after.moved - before.moved, 1);
     assert.equal(after.ride - before.ride, 1);
