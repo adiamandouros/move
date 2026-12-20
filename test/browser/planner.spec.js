@@ -385,8 +385,17 @@ test('home: where to and what\'s near you, no footer; the metro stations in the 
     await expect(content(page)).toContainText('Πού πάτε;');
 });
 
+// The planner wires its station fields once rail.json has come (main.js):
+// the station from the address shown in its field says both are listening.
+// A tap or a key before that does nothing, as on a slow runner.
+/** @param {import('@playwright/test').Page} page @param {string} path */
+const openPlanner = async (page, path) => {
+    await page.goto(path);
+    await expect(page.locator('#stop-search-from')).toHaveValue('Syntagma');
+};
+
 test('tapping a suggestion picks it and leaves the field, so the phone\'s keyboard closes', async ({ page }) => {
-    await page.goto('/subway?from=syntagma');
+    await openPlanner(page, '/subway?from=syntagma');
     const to = page.locator('#stop-search-to');
     await to.fill('Airp');
     await page.locator('#stop-suggestions-to .suggestion-item').first().tap();
@@ -398,7 +407,7 @@ test('tapping a suggestion picks it and leaves the field, so the phone\'s keyboa
 
 test('tapping an empty field lists stations to start from: the interchanges, then the ends of the lines', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('tram-hidden', '1'));
-    await page.goto('/subway?from=syntagma');
+    await openPlanner(page, '/subway?from=syntagma');
     const list = page.locator('#stop-suggestions-to');
     await page.locator('#stop-search-to').tap();
     await expect(list.locator('.suggestion-name-en')).toHaveText([
@@ -413,10 +422,11 @@ test('tapping an empty field lists stations to start from: the interchanges, the
 });
 
 test('the stations picked lately come first, in either field, and are still there later', async ({ page }) => {
-    await page.goto('/subway?from=syntagma');
+    await openPlanner(page, '/subway?from=syntagma');
     await page.locator('#stop-search-to').fill('Kerame');
     await page.locator('#stop-suggestions-to .suggestion-item').first().tap();
     await page.reload();
+    await expect(page.locator('#stop-search-from')).toHaveValue('Syntagma');
     await page.locator('#stop-search-from').tap();
     await expect(page.locator('#stop-suggestions-from .suggestion-name-en').first()).toHaveText('Kerameikos');
     // A station from the address wasn't picked here, so it isn't offered
@@ -424,7 +434,7 @@ test('the stations picked lately come first, in either field, and are still ther
 });
 
 test('tapping into a field with a station selects its name, so typing replaces it, and lists the stations; a second tap places the cursor', async ({ page }) => {
-    await page.goto('/subway?from=syntagma&to=airport');
+    await openPlanner(page, '/subway?from=syntagma&to=airport');
     const to = page.locator('#stop-search-to');
     const selected = () => to.evaluate(input => input.value.slice(input.selectionStart, input.selectionEnd));
     await to.tap();
@@ -443,7 +453,7 @@ test('tapping into a field with a station selects its name, so typing replaces i
 });
 
 test('with the keyboard: ArrowDown opens the list, Enter picks, and the list stays closed after', async ({ page }) => {
-    await page.goto('/subway?from=syntagma');
+    await openPlanner(page, '/subway?from=syntagma');
     const to = page.locator('#stop-search-to');
     const list = page.locator('#stop-suggestions-to');
     await to.focus();
