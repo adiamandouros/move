@@ -131,7 +131,7 @@ function tramBreadcrumb(rail, id, lang, s) {
  * @param {Trains | null} [trains] for the walks to the suburban railway
  * @param {BusStops | null} [busStops] for the bus lines that stop near it
  */
-export function tramStopView(rail, id, lang, s, trains = null, busStops = null) {
+function tramStopView(rail, id, lang, s, trains = null, busStops = null) {
     const tram = tramOf(rail);
     const stop = tram.stations[id];
     const name = localName(stop.name, lang);
@@ -165,7 +165,7 @@ export function tramStopView(rail, id, lang, s, trains = null, busStops = null) 
 
 // The index of every tram stop by line
 /** @param {Rail} rail @param {Lang} lang @param {(key: string) => string} s */
-export function tramIndexView(rail, lang, s) {
+function tramIndexView(rail, lang, s) {
     const tram = tramOf(rail);
     return {
         crumbs: tramBreadcrumb(rail, null, lang, s),
@@ -252,7 +252,7 @@ function suburbanBreadcrumb(trains, id, lang, s) {
  * @param {Rail} rail @param {Trains} trains @param {string} id @param {Lang} lang @param {(key: string) => string} s
  * @param {string} [today] @param {boolean} [dated] @param {BusStops | null} [busStops]
  */
-export function suburbanStationView(rail, trains, id, lang, s, today = athensDate(), dated = true, busStops = null) {
+function suburbanStationView(rail, trains, id, lang, s, today = athensDate(), dated = true, busStops = null) {
     const network = networkOf(trains);
     const station = network.stations[id];
     const name = localName(station.name, lang);
@@ -287,7 +287,7 @@ export function suburbanStationView(rail, trains, id, lang, s, today = athensDat
 
 // The index of every suburban station by line
 /** @param {Rail} rail @param {Trains} trains @param {Lang} lang @param {(key: string) => string} s */
-export function suburbanIndexView(rail, trains, lang, s) {
+function suburbanIndexView(rail, trains, lang, s) {
     const network = networkOf(trains);
     // The metro lines a short walk from each station
     /** @type {Record<string, string[]>} */

@@ -9,7 +9,10 @@ import { createPages } from '../server/pages/index.js';
 import { euro } from '../server/pages/fares.js';
 import { loadTools } from '../server/pages/registry.js';
 import { renderPages } from '../server/pages/index.js';
-import { breadcrumb, firstAndLast, indexView, mainDestination, stationPage, stationView } from '../server/pages/stations.js';
+import { firstAndLast, mainDestination, stationPage } from '../server/pages/stations.js';
+import { stringGetter } from '../server/pages/i18n.js';
+import { strings } from './support/browser-modules.js';
+import { directionCards, drawn, stationPageOf, text as shown } from './support/station-pages.js';
 import { rail } from './fixtures/rail.js';
 import { athensDate } from '../tools/subway/client/network.js';
 import { listen } from './support/listen.js';
@@ -114,28 +117,25 @@ function branching() {
 
 test('STASY\'s times: the table for where most trains go, a sentence for each other destination', () => {
     const r = branching();
-    const [out] = stationView(r, 'p', 'en', key => key).lines.find(l => l.key === 'l3').directions;
-    assert.equal(out.timesToward, 'Ro');
-    assert.deepEqual(out.times, [
-        { days: 'stations.day.1-stations.day.4', first: '05:30', last: '23:57' },
-        { days: 'stations.day.5', first: '05:30', last: '01:30' },
-        { days: 'stations.day.6', first: '05:30', last: 'stations.all-night' },
-        { days: 'stations.day.0', first: 'stations.all-night', last: '23:57' },
+    const l3 = () => directionCards(drawn('metro', 'p', 'en', { rail: r })).find(card => card.title.startsWith('L3'));
+    const out = l3();
+    assert.equal(out.caption, 'First and last trains from Pi toward Ro');
+    assert.deepEqual(out.rows, [
+        ['Mon-Thu', '05:30', '23:57'],
+        ['Fri', '05:30', '01:30'],
+        ['Sat', '05:30', 'All night'],
+        ['Sun', 'All night', '23:57'],
     ]);
     // Nearer: only the last train, later than the table's; further on: first and last, by days when they differ
-    const [q, , s] = r.lines.L3.directions.out.stops[0].hours;
-    const strings = { 'stations.other-further': 'To {name}: {times}.', 'stations.other-shorter': 'Only as far as {name}: {times}.', 'stations.other-first-last': 'first {first}, last {last}',
-        'stations.other-last': 'last {last}', 'stations.other-every-day': '{times}, every day', 'stations.other-days': '{days}: {times}', 'stations.all-night': 'All night',
-        ...Object.fromEntries(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, i) => [`stations.day.${i}`, d])) };
-    const english = stationView(r, 'p', 'en', key => strings[key] ?? key).lines.find(l => l.key === 'l3').directions[0];
-    assert.deepEqual(english.others, [
+    assert.deepEqual(out.others, [
         'Only as far as Qu: Mon-Thu: last 00:30; Fri: last 01:30; Sat: last All night; Sun: last 00:30.',
         'To Sigma: Mon-Fri: first 05:30, last 22:54; Sat, Sun: first 05:30, last 23:30.',
     ]);
     // The same every day: "every day"; a nearer one never later than the table's: nothing
+    const [q, , sigma] = r.lines.L3.directions.out.stops[0].hours;
     q.last = Array(7).fill(23 * 3600);
-    s.last = Array(7).fill(22.9 * 3600);
-    assert.deepEqual(stationView(r, 'p', 'en', key => strings[key] ?? key).lines.find(l => l.key === 'l3').directions[0].others, ['To Sigma: first 05:30, last 22:54, every day.']);
+    sigma.last = Array(7).fill(22.9 * 3600);
+    assert.deepEqual(l3().others, ['To Sigma: first 05:30, last 22:54, every day.']);
 });
 
 test('the table\'s destination is where most of the stop\'s trains go', () => {
@@ -335,14 +335,14 @@ test('a page\'s own strings go to the browser only when it has scripts of its ow
     assert.equal(sent(pages['/subway'])['subway.doors-left'], tools.find(t => t.id === 'subway').strings.en['subway.doors-left']);
 });
 
-test('the breadcrumb: from the subway page to the page itself, in the views and the structured data alike', () => {
-    const s = key => ({ 'stations.subway': 'Subway', 'stations.title': 'Metro stations' })[key] ?? key;
-    assert.deepEqual(breadcrumb(rail, 'x', 'el', s), [
-        { name: 'Subway', path: '/subway' }, { name: 'Metro stations', path: '/subway/stations' }, { name: 'Κόμβος', path: '/subway/stations/x' },
+test('the breadcrumb: from the subway page to the page itself, on the page and in the structured data alike', () => {
+    const crumbs = html => [...html.match(/<ol class="breadcrumb[\s\S]*?<\/ol>/)[0].matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map(([, li]) => [shown(li), /href="([^"]+)"/.exec(li)?.[1] ?? null]);
+    assert.deepEqual(crumbs(drawn('metro', 'x', 'el', { rail })), [['Μετρό', '/el/subway'], ['Σταθμοί μετρό', '/el/subway/stations'], ['Κόμβος', null]]);
+    assert.deepEqual(crumbs(drawn('metro', null, 'en', { rail })), [['Subway', '/subway'], ['Metro stations', null]]);
+    const data = stationPageOf('metro', 'x', { rail, origin: 'https://wayhop.example' }).structuredData('el', stringGetter(strings('el'), 'el'));
+    assert.deepEqual(data['@graph'][1].itemListElement.map(item => [item.name, item.item]), [
+        ['Μετρό', 'https://wayhop.example/el/subway'], ['Σταθμοί μετρό', 'https://wayhop.example/el/subway/stations'], ['Κόμβος', 'https://wayhop.example/el/subway/stations/x'],
     ]);
-    assert.deepEqual(breadcrumb(rail, null, 'en', s).map(c => c.path), ['/subway', '/subway/stations']);
-    assert.deepEqual(stationView(rail, 'x', 'en', s).crumbs, breadcrumb(rail, 'x', 'en', s));
-    assert.deepEqual(indexView(rail, 'en', s).crumbs, breadcrumb(rail, null, 'en', s));
 });
 
 // The sitemap's dates (decision 85): drawn from rail.json, a station's page

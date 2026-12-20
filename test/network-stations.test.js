@@ -8,13 +8,11 @@ import { loadConfig } from '../server/config.js';
 import { createPages, renderPages } from '../server/pages/index.js';
 import { loadTools } from '../server/pages/registry.js';
 import { stringGetter } from '../server/pages/i18n.js';
-import {
-    firstAndLastByDate, suburbanIndexView, suburbanStationPage, suburbanStationView, tramIndexView, tramStopPage, tramStopView,
-} from '../server/pages/network-stations.js';
-import { stationView } from '../server/pages/stations.js';
+import { firstAndLastByDate } from '../server/pages/network-stations.js';
 import { STASY_LIFTS_PAGE } from '../public/js/core/metro.js';
 import { browserModule, strings } from './support/browser-modules.js';
 import { listen } from './support/listen.js';
+import { changes, directionCards, drawn, stationPageOf, text } from './support/station-pages.js';
 
 // The tram's and the suburban railway's station pages (decision 55): one page
 // per network, joined by the walks between them, from the browser tests' data
@@ -26,9 +24,18 @@ const TODAY = '2026-10-21'; // a Wednesday
 const tools = loadTools();
 const s = lang => stringGetter(strings(lang), lang);
 const en = s('en');
-// What a reader sees of a piece of HTML
-const text = html => String(html).replace(/<[^>]+>/g, ' ').replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, ' ').trim();
-const cards = view => view.lines.flatMap(line => line.directions);
+// Each network's page as drawn, from the test data
+/** @param {string} id @param {'en' | 'el'} [lang] */
+const tramStop = (id, lang = 'en', data = { rail, trains }) => drawn('tram', id, lang, data);
+/** @param {string} id @param {'en' | 'el'} [lang] */
+const suburban = (id, lang = 'en', data = { rail, trains, today: TODAY }) => drawn('suburban', id, lang, data);
+/** @param {string} id @param {'en' | 'el'} [lang] */
+const metro = (id, lang = 'en', data = { rail, trains }) => drawn('metro', id, lang, data);
+// Under the name: "Tram stop on T6"
+const here = html => text(html.match(/<p class="text-body-secondary mb-3">([\s\S]*?)<\/p>/)[1]);
+const stepFreeSaid = html => directionCards(html).map(card => card.neighbours.at(-1));
+// The line after the icon: the ticket it needs, Info's links
+const notes = (html, symbol) => [...html.matchAll(new RegExp(`<p class="small"><svg[^>]*><use href="[^"]*#${symbol}"></use></svg>([\\s\\S]*?)</p>`, 'g'))].map(([, said]) => text(said));
 
 test('first and last trains by date: only trains that go on from the stop, none on a date with no trains', () => {
     // Stops 0 → 1 → 2; one train turns back at 1
@@ -47,138 +54,139 @@ test('first and last trains by date: only trains that go on from the stop, none 
 });
 
 test('a tram stop\'s page: its own sign, the walk to the metro station of the same name, a card per direction leaving, step-free from the street', () => {
-    const view = tramStopView(rail, 'syntagma', 'en', en, trains);
-    assert.equal(view.plannerId, 'syntagma-tram', 'the planner\'s id, as Syntagma the metro station has its own');
-    assert.equal(text(view.here), 'Tram stop on');
-    assert.match(String(view.favourite), /data-favourite="station" data-key="syntagma-tram"/);
-    assert.equal(view.changes.length, 1);
-    assert.match(String(view.changes[0].text), /<a href="\/subway\/stations\/syntagma">Syntagma<\/a>/);
-    assert.match(text(view.changes[0].text), /M2 , M3 Syntagma · ~4' about 4 minutes on foot/);
+    const page = tramStop('syntagma');
+    assert.match(page, /href="\/subway\?from=syntagma-tram"/, 'the planner\'s id, as Syntagma the metro station has its own');
+    assert.equal(here(page), 'Tram stop on T6');
+    assert.match(page, /data-favourite="station" data-key="syntagma-tram"/);
+    const [change, ...more] = changes(page);
+    assert.equal(more.length, 0);
+    assert.match(change.html, /<a href="\/subway\/stations\/syntagma">Syntagma<\/a>/);
+    assert.match(change.text, /M2 , M3 Syntagma · ~4' about 4 minutes on foot/);
     // Syntagma is T6's end: one direction leaves from here ("toward" for
     // screen readers, before the sign)
-    assert.deepEqual(cards(view).map(card => text(card.endSign)), ['toward Pikrodafni']);
-    const [card] = cards(view);
-    assert.equal(card.previous, null);
-    assert.deepEqual(card.next, { href: '/tram/stops/zappeio', name: 'Zappio' });
-    assert.deepEqual(card.stepFree, { text: 'Step-free from the street', none: false }, 'every tram stop (decision 101)');
-    assert.deepEqual(card.times.map(row => row.days), ['Mon-Thu', 'Fri', 'Sat', 'Sun']);
-    assert.equal(card.arriving, null, 'no exits recorded for the tram');
-    assert.ok(!view.lifts && !view.liftCaution, 'no lifts: no lift status, no lift caution');
-    assert.deepEqual(view.timetable.gtfs, { old: true, date: '31/10/2026' }, 'the metro\'s feed, which ended on 31 Oct');
+    const cards = directionCards(page);
+    assert.deepEqual(cards.map(card => card.title), ['T6 → toward Pikrodafni']);
+    const [card] = cards;
+    assert.deepEqual(card.neighbours, ['Next stop: Zappio', 'Step-free from the street'], 'no previous stop; step-free, as every tram stop (decision 101)');
+    assert.match(card.html, /Next stop: <a href="\/tram\/stops\/zappeio">Zappio<\/a>/);
+    assert.deepEqual(card.rows.map(([days]) => days), ['Mon-Thu', 'Fri', 'Sat', 'Sun']);
+    assert.doesNotMatch(card.html, /Getting off here/, 'no exits recorded for the tram');
+    assert.ok(!page.includes('id="lift-status"') && !page.includes(STASY_LIFTS_PAGE.en), 'no lifts: no lift status, no lift caution');
+    assert.match(text(page), /From OASA's timetable that ended on 31\/10\/2026\./, 'the metro\'s feed, which ended on 31 Oct');
 });
 
 // Decision 101: every tram stop is at street level, reached without steps;
 // there are no lifts, so no lift caution. The railway's is not known yet.
 test('every tram stop\'s cards say step-free from the street, in both languages; a rail.json from before says not known yet, as the railway\'s', () => {
-    const tram = rail.tram;
-    for (const id of Object.keys(tram.stations)) {
-        const view = tramStopView(rail, id, 'en', en, trains);
-        assert.ok(cards(view).length && cards(view).every(card => card.stepFree.text === 'Step-free from the street'), id);
-        assert.equal(view.liftCaution, undefined, id);
+    for (const id of Object.keys(rail.tram.stations)) {
+        const page = tramStop(id);
+        assert.ok(stepFreeSaid(page).length && stepFreeSaid(page).every(said => said === 'Step-free from the street'), id);
+        assert.ok(!page.includes(STASY_LIFTS_PAGE.en), id);
     }
-    assert.deepEqual(cards(tramStopView(rail, 'fix', 'el', s('el'))).map(card => card.stepFree.text), ['Πρόσβαση από τον δρόμο χωρίς σκαλοπάτια', 'Πρόσβαση από τον δρόμο χωρίς σκαλοπάτια']);
+    assert.deepEqual(stepFreeSaid(tramStop('fix', 'el', { rail })), ['Πρόσβαση από τον δρόμο χωρίς σκαλοπάτια', 'Πρόσβαση από τον δρόμο χωρίς σκαλοπάτια']);
     // Deployed before the build that adds it: the old file
     const old = structuredClone(rail);
     for (const line of Object.values(old.tram.lines)) for (const direction of Object.values(line.directions)) for (const stop of direction.stops) delete stop.stepFree;
-    assert.ok(cards(tramStopView(old, 'fix', 'en', en)).every(card => card.stepFree.text === 'Step-free access: not known yet'));
-    assert.ok(cards(suburbanStationView(rail, trains, 'piraeus', 'en', en, TODAY)).every(card => card.stepFree.text === 'Step-free access: not known yet'));
+    assert.ok(stepFreeSaid(tramStop('fix', 'en', { rail: old })).every(said => said === 'Step-free access: not known yet'));
+    assert.ok(stepFreeSaid(suburban('piraeus')).every(said => said === 'Step-free access: not known yet'));
 });
 
 test('a tram stop named as a metro station elsewhere isn\'t joined to it: Kallithea on T7 is not M1\'s Kallithea', () => {
-    const view = tramStopView(rail, 'kallithea', 'en', en, trains);
-    assert.equal(view.plannerId, 'kallithea-tram');
-    assert.deepEqual(view.changes, []);
-    assert.equal(cards(view).length, 2, 'both directions of T7 leave from here');
-    assert.ok(cards(view).every(card => card.previous && card.next));
+    const page = tramStop('kallithea');
+    assert.match(page, /href="\/subway\?from=kallithea-tram"/);
+    assert.deepEqual(changes(page), []);
+    assert.equal(directionCards(page).length, 2, 'both directions of T7 leave from here');
+    assert.ok(directionCards(page).every(card => card.neighbours[0].startsWith('Previous stop: ') && card.neighbours[1].startsWith('Next stop: ')));
 });
 
 test('a metro station\'s page lists the walks to the tram and the suburban railway', () => {
-    const syntagma = stationView(rail, 'syntagma', 'en', en, trains);
-    assert.equal(syntagma.changes.length, 1);
-    assert.match(String(syntagma.changes[0].text), /<a href="\/tram\/stops\/syntagma">Syntagma<\/a>/);
-    assert.match(String(syntagma.changes[0].text), /line-t6/);
-    const piraeus = stationView(rail, 'piraeus', 'el', s('el'), trains);
-    const toTrain = piraeus.changes.find(change => String(change.text).includes('/suburban/stations/piraeus'));
+    const syntagma = changes(metro('syntagma'));
+    assert.equal(syntagma.length, 1);
+    assert.match(syntagma[0].html, /<a href="\/tram\/stops\/syntagma">Syntagma<\/a>/);
+    assert.match(syntagma[0].html, /line-t6/);
+    const toTrain = changes(metro('piraeus', 'el')).find(change => change.html.includes('/suburban/stations/piraeus'));
     assert.ok(toTrain, 'Piraeus links to the railway\'s Piraeus');
-    assert.match(toTrain.note, /Ο σταθμός του Προαστιακού/, 'with the walk\'s note, in Greek');
-    assert.deepEqual(stationView(rail, 'kallithea', 'en', en, trains).changes, []);
-    assert.deepEqual(stationView(rail, 'syntagma', 'en', en).changes.length, 1, 'without trains.json, the tram\'s walks still');
+    assert.match(toTrain.text, /Ο σταθμός του Προαστιακού/, 'with the walk\'s note, in Greek');
+    assert.deepEqual(changes(metro('kallithea')), []);
+    assert.equal(changes(metro('syntagma', 'en', { rail })).length, 1, 'without trains.json, the tram\'s walks still');
 });
 
 // The rider, 6 December 2026: at the Airport, Koropi, Paiania-Kantza and
 // Pallini the metro and the suburban railway share the platforms
 test('a station on the same platforms as the other network\'s says so in its changes, with the change\'s symbol, not the walk\'s', () => {
-    const koropi = suburbanStationView(rail, trains, 'koropi', 'en', en, TODAY);
-    assert.equal(text(koropi.changes[0].text), 'M3 Koropi · Same platform');
-    assert.match(String(koropi.changes[0].text), /<a href="\/subway\/stations\/koropi">Koropi<\/a>/);
-    assert.equal(koropi.changes[0].symbol, 'change-trains');
-    const { renderPage } = renderPages(tools, loadConfig({}));
-    const page = renderPage(suburbanStationPage(rail, trains, 'koropi', { tools, today: TODAY }), 'en');
-    assert.match(page, /<ul class="list-unstyled station-changes mb-4">\s*<li><svg class="icon me-1" aria-hidden="true"><use href="[^"]*#change-trains"><\/use><\/svg>/);
-    const airport = stationView(rail, 'airport', 'el', s('el'), trains);
-    assert.deepEqual(airport.changes.map(change => [text(change.text), change.symbol]), [['A1 , A2 Αεροδρόμιο · Ίδια αποβάθρα', 'change-trains']]);
+    const [koropi] = changes(suburban('koropi'));
+    assert.equal(koropi.text, 'M3 Koropi · Same platform');
+    assert.match(koropi.html, /<a href="\/subway\/stations\/koropi">Koropi<\/a>/);
+    assert.equal(koropi.symbol, 'change-trains');
+    assert.match(suburban('koropi'), /<ul class="list-unstyled station-changes mb-4">\s*<li><svg class="icon me-1" aria-hidden="true"><use href="[^"]*#change-trains"><\/use><\/svg>/);
+    assert.deepEqual(changes(metro('airport', 'el')).map(change => [change.text, change.symbol]), [['A1 , A2 Αεροδρόμιο · Ίδια αποβάθρα', 'change-trains']]);
     // Doukissis Plakentias is two stations, a walk apart
-    const doukissis = stationView(rail, 'doukissis-plakentias', 'en', en, trains);
-    assert.match(text(doukissis.changes[0].text), /· ~4' about 4 minutes on foot$/);
-    assert.equal(doukissis.changes[0].symbol, 'walk');
+    const [doukissis] = changes(metro('doukissis-plakentias'));
+    assert.match(doukissis.text, /· ~4' about 4 minutes on foot$/);
+    assert.equal(doukissis.symbol, 'walk');
 });
 
 test('a suburban station\'s page: by its own id, its trains by date from today, toward where each ends', () => {
-    const view = suburbanStationView(rail, trains, 'piraeus', 'en', en, TODAY);
-    assert.equal(view.plannerId, 'piraeus-suburban');
-    assert.equal(text(view.here), 'Suburban railway station on');
-    assert.match(String(view.changes[0].text), /<a href="\/subway\/stations\/piraeus">Piraeus<\/a>/);
-    assert.match(view.changes[0].note, /isn’t in the metro’s building/);
-    assert.equal(view.ticket, null, 'inside OASA\'s ticket');
+    const page = suburban('piraeus');
+    assert.match(page, /href="\/subway\?from=piraeus-suburban"/);
+    assert.equal(here(page), 'Suburban railway station on A1 A4');
+    const [change] = changes(page);
+    assert.match(change.html, /<a href="\/subway\/stations\/piraeus">Piraeus<\/a>/);
+    assert.match(change.text, /isn’t in the metro’s building/);
+    assert.deepEqual(notes(page, 'info'), [], 'inside OASA\'s ticket');
     // Piraeus is where A1 and A4 begin
-    assert.deepEqual(cards(view).map(card => text(card.lineBadge) + ' ' + text(card.endSign)), ['A1 toward Airport', 'A4 toward Kiato']);
-    const [a1] = cards(view);
-    assert.deepEqual(a1.times.map(row => row.days), ['Today, Wed 21/10', 'Thu 22/10', 'Fri 23/10', 'Sat 24/10', 'Sun 25/10'], 'yesterday left out');
-    assert.ok(a1.times.every(row => /^\d\d:\d\d$/.test(row.first) && /^\d\d:\d\d$/.test(row.last) && row.none === null));
-    assert.deepEqual(view.timetable, { suburban: true });
-    assert.ok(!view.lifts);
+    const cards = directionCards(page);
+    assert.deepEqual(cards.map(card => card.title), ['A1 → toward Airport', 'A4 → toward Kiato']);
+    const [a1] = cards;
+    assert.deepEqual(a1.rows.map(([days]) => days), ['Today, Wed 21/10', 'Thu 22/10', 'Fri 23/10', 'Sat 24/10', 'Sun 25/10'], 'yesterday left out');
+    assert.ok(a1.rows.every(([, first, last]) => /^\d\d:\d\d$/.test(first) && /^\d\d:\d\d$/.test(last)));
+    assert.ok(text(page).includes(en('stations.timetable-suburban')), 'the railway\'s timetable');
+    assert.doesNotMatch(text(page), /OASA's timetable/);
+    assert.ok(!page.includes('id="lift-status"'));
 });
 
 test('a suburban station outside OASA\'s ticket says the ticket it needs, the Airport the airport ticket with its prices; a date with no trains says "No trains"', () => {
     const quiet = structuredClone(trains);
     quiet.dates['2026-10-22'] = [];
-    const view = suburbanStationView(rail, quiet, 'airport', 'en', en, TODAY);
-    assert.equal(view.ticket, en('stations.airport-ticket'));
-    assert.match(view.ticket, /^Needs the airport ticket: €\d+, or €\d+ return \(valid \d+ days\), the same on the metro and the suburban railway\. Ordinary tickets and passes don't cover the airport\.$/);
-    assert.match(suburbanStationView(rail, trains, 'airport', 'el', s('el'), TODAY).ticket, /^Χρειάζεται το εισιτήριο του αεροδρομίου: €\d+, ή €\d+ μετ' επιστροφής \(ισχύει \d+ ημέρες\)/);
-    assert.equal(suburbanStationView(rail, trains, 'megara', 'en', en, TODAY).ticket, 'Needs a Hellenic Train ticket, as OASA\'s ticket doesn\'t cover Megara.');
-    assert.equal(view.plannerId, 'airport-suburban');
-    const rows = cards(view)[0].times;
-    assert.deepEqual(rows[1], { days: 'Thu 22/10', first: '', last: '', none: 'No trains' });
-    const greek = suburbanStationView(rail, trains, 'airport', 'el', s('el'), TODAY);
-    assert.equal(cards(greek)[0].times[0].days, 'Σήμερα, Τετ 21/10');
+    const page = suburban('airport', 'en', { rail, trains: quiet, today: TODAY });
+    assert.equal(notes(page, 'info')[0], en('stations.airport-ticket'));
+    assert.match(notes(page, 'info')[0], /^Needs the airport ticket: €\d+, or €\d+ return \(valid \d+ days\), the same on the metro and the suburban railway\. Ordinary tickets and passes don't cover the airport\.$/);
+    assert.match(notes(suburban('airport', 'el'), 'info')[0], /^Χρειάζεται το εισιτήριο του αεροδρομίου: €\d+, ή €\d+ μετ' επιστροφής \(ισχύει \d+ ημέρες\)/);
+    assert.equal(notes(suburban('megara'), 'info')[0], 'Needs a Hellenic Train ticket, as OASA\'s ticket doesn\'t cover Megara.');
+    assert.match(page, /href="\/subway\?from=airport-suburban"/);
+    assert.deepEqual(directionCards(page)[0].rows[1], ['Thu 22/10', 'No trains']);
+    assert.equal(directionCards(suburban('airport', 'el'))[0].rows[0][0], 'Σήμερα, Τετ 21/10');
 });
 
 test('the two stations at SKA link to each other, with the footbridge\'s note', () => {
-    const view = suburbanStationView(rail, trains, 'ska-a3', 'en', en, TODAY);
-    assert.equal(view.plannerId, 'ska-a3');
-    assert.match(String(view.changes[0].text), /<a href="\/suburban\/stations\/ska">/);
-    assert.match(view.changes[0].note, /footbridge/);
+    const page = suburban('ska-a3');
+    assert.match(page, /href="\/subway\?from=ska-a3"/);
+    const [change] = changes(page);
+    assert.match(change.html, /<a href="\/suburban\/stations\/ska">/);
+    assert.match(change.text, /footbridge/);
 });
 
 test('the indexes: each line\'s stops in order, the metro to change to, and the other networks\' indexes', () => {
-    const tram = tramIndexView(rail, 'en', en);
-    assert.deepEqual(tram.lines.map(line => line.key), ['t6', 't7']);
-    const syntagma = tram.lines[0].stops[0];
-    assert.equal(syntagma.href, '/tram/stops/syntagma');
-    assert.match(String(syntagma.changes), /line-m2[^]*line-m3/);
-    assert.deepEqual(tram.seeAlso.map(link => link.href), ['/subway/stations', '/suburban/stations']);
+    // Each line's heading, then its stops: each a link, with the lines to change to
+    const lines = html => [...html.matchAll(/<h2[^>]*>([\s\S]*?)<span class="sr-only">[\s\S]*?<\/h2>\s*<ol[^>]*>([\s\S]*?)<\/ol>/g)].map(([, heading, list]) => ({ heading: text(heading), stops: [...list.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(([, li]) => li) }));
+    const seeAlso = html => [...html.match(/<p class="station-index-link[\s\S]*?<\/p>/)[0].matchAll(/<a href="([^"]+)"/g)].map(([, href]) => href);
+    const tram = drawn('tram', null, 'en', { rail });
+    assert.deepEqual(lines(tram).map(line => line.heading), ['T6', 'T7']);
+    const [syntagma] = lines(tram)[0].stops;
+    assert.match(syntagma, /^<a href="\/tram\/stops\/syntagma">/);
+    assert.match(syntagma, /line-m2[^]*line-m3/);
+    assert.deepEqual(seeAlso(tram), ['/subway/stations', '/suburban/stations']);
 
-    const suburban = suburbanIndexView(rail, trains, 'en', en);
-    assert.deepEqual(suburban.lines.map(line => line.key), ['a1', 'a2', 'a3', 'a4']);
-    const piraeus = suburban.lines[0].stops.find(stop => stop.href === '/suburban/stations/piraeus');
-    assert.match(String(piraeus.changes), /line-m1/);
-    assert.doesNotMatch(String(piraeus.changes), /line-a4/, 'lines sharing the track aren\'t a change');
-    assert.deepEqual(suburban.seeAlso.map(link => link.href), ['/subway/stations', '/tram/stops']);
+    const railway = drawn('suburban', null, 'en', { rail, trains });
+    assert.deepEqual(lines(railway).map(line => line.heading), ['A1', 'A2', 'A3', 'A4']);
+    const piraeus = lines(railway)[0].stops.find(stop => stop.includes('href="/suburban/stations/piraeus"'));
+    assert.match(piraeus, /line-m1/);
+    assert.doesNotMatch(piraeus, /line-a4/, 'lines sharing the track aren\'t a change');
+    assert.deepEqual(seeAlso(railway), ['/subway/stations', '/tram/stops']);
 });
 
 test('the pages\' titles and structured data: a light rail station and a train station', () => {
-    const tram = tramStopPage(rail, 'neo-faliro', { tools, origin: 'https://wayhop.example', trains });
+    const tram = stationPageOf('tram', 'neo-faliro', { rail, trains, origin: 'https://wayhop.example' });
     assert.equal(tram.path, '/tram/stops/neo-faliro');
     assert.deepEqual(tram.values('el'), { name: 'Νέο Φάληρο', lines: 'T7' });
     const data = tram.structuredData('en', en);
@@ -186,7 +194,7 @@ test('the pages\' titles and structured data: a light rail station and a train s
     assert.equal(data['@graph'][0].url, 'https://wayhop.example/tram/stops/neo-faliro');
     assert.deepEqual(data['@graph'][1].itemListElement.map(item => item.item), ['https://wayhop.example/subway', 'https://wayhop.example/tram/stops', 'https://wayhop.example/tram/stops/neo-faliro']);
 
-    const train = suburbanStationPage(rail, trains, 'kifisias', { tools, origin: 'https://wayhop.example' });
+    const train = stationPageOf('suburban', 'kifisias', { rail, trains, origin: 'https://wayhop.example' });
     assert.equal(train.structuredData('en', en)['@graph'][0]['@type'], 'TrainStation');
     assert.deepEqual(train.values('en'), { name: 'Kifisias', lines: 'A1, A2' });
 });
@@ -276,7 +284,7 @@ test('a tram stop\'s first and last times say trams, the metro\'s and the railwa
     assert.doesNotMatch(tram, /First and last trains/);
     // The railway's rows are by date: drawn on a day of the test data's trains
     const { renderPage } = renderPages(tools, loadConfig({}));
-    const suburban = renderPage(suburbanStationPage(rail, trains, 'piraeus', { tools, today: TODAY }), 'en');
+    const suburban = renderPage(stationPageOf('suburban', 'piraeus', { rail, trains, today: TODAY }), 'en');
     for (const [name, page] of [['metro', (await get('/subway/stations/syntagma')).html], ['suburban', suburban]]) {
         assert.match(page, />First and last trains<\/h3>/, name);
         assert.match(page, /<caption class="sr-only">First and last trains from /, name);
@@ -304,7 +312,7 @@ test('a Greek station page says where its trains go as Greek does: “προς �
 test('a suburban station\'s rows by date move on every day, and the sitemap\'s dates don\'t count that as a change', () => {
     const { renderPage, fingerprintPage } = renderPages(tools, loadConfig({}));
     const main = html => html.match(/<main[\s\S]*<\/main>/)[0];
-    const [today, tomorrow] = ['2026-10-21', '2026-10-22'].map(day => suburbanStationPage(rail, trains, 'kifisias', { tools, today: day }));
+    const [today, tomorrow] = ['2026-10-21', '2026-10-22'].map(day => stationPageOf('suburban', 'kifisias', { rail, trains, today: day }));
     for (const lang of /** @type {const} */ (['en', 'el'])) {
         assert.notEqual(main(renderPage(today, lang)), main(renderPage(tomorrow, lang)));
         assert.equal(fingerprintPage(today, lang), fingerprintPage(tomorrow, lang));
@@ -317,19 +325,19 @@ test('a suburban station\'s rows by date move on every day, and the sitemap\'s d
     // its directions and the stations either side
     assert.match(steady, /href="\/suburban\/stations\/[a-z-]+"/);
     // Another station is another fingerprint; a tram stop has no rows by date, so its content is what counts
-    assert.notEqual(fingerprintPage(suburbanStationPage(rail, trains, 'piraeus', { tools, today: '2026-10-21' }), 'en'), fingerprintPage(today, 'en'));
-    assert.equal(tramStopPage(rail, 'syntagma', { tools, trains }).steadyContent, undefined);
+    assert.notEqual(fingerprintPage(stationPageOf('suburban', 'piraeus', { rail, trains, today: '2026-10-21' }), 'en'), fingerprintPage(today, 'en'));
+    assert.equal(stationPageOf('tram', 'syntagma', { rail, trains }).steadyContent, undefined);
 });
 
 test('Info\'s sections by name: the tram\'s closing times on its stops, getting to the airport at the railway\'s Airport only', () => {
     const { renderPage } = renderPages(tools, loadConfig({}));
     const info = tools.find(t => t.id === 'info').strings;
-    const tram = renderPage(tramStopPage(rail, 'syntagma', { tools, trains }), 'el');
+    const tram = renderPage(stationPageOf('tram', 'syntagma', { rail, trains }), 'el');
     assert.ok(tram.includes(`<a href="/el/info#hours">${info.el['info.hours']}</a>`));
     assert.doesNotMatch(tram, /info#airport/);
     // The railway's hours aren't Info's: only the Airport links in, to getting there
-    const airport = renderPage(suburbanStationPage(rail, trains, 'airport', { tools, today: TODAY }), 'en');
+    const airport = renderPage(stationPageOf('suburban', 'airport', { rail, trains, today: TODAY }), 'en');
     assert.ok(airport.includes(`<a href="/info#airport">${info.en['info.airport']}</a>: the metro, the suburban railway and the express buses, with their fares.`));
     assert.doesNotMatch(airport, /info#hours/);
-    assert.doesNotMatch(renderPage(suburbanStationPage(rail, trains, 'kifisias', { tools, today: TODAY }), 'en'), /\/info#/);
+    assert.doesNotMatch(renderPage(stationPageOf('suburban', 'kifisias', { rail, trains, today: TODAY }), 'en'), /\/info#/);
 });

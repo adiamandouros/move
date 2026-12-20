@@ -187,7 +187,7 @@ export function directionCard({ n, lineId, lineName, dirId, end, previous, next,
  * @param {import('../../types/data.js').Trains | null} [trains] for the walks to the suburban railway
  * @param {import('../../types/data.js').BusStops | null} [busStops] for the bus lines that stop near it
  */
-export function stationView(rail, id, lang, s, trains = null, busStops = null) {
+function stationView(rail, id, lang, s, trains = null, busStops = null) {
     const station = rail.stations[id];
     /** @param {string} stationId */
     const name = stationId => localName(rail.stations[stationId].name, lang);
@@ -284,7 +284,7 @@ export function stationView(rail, id, lang, s, trains = null, busStops = null) {
 
 // The index of every station by line, as data for server/views/stations/index.hbs
 /** @param {Rail} rail @param {Lang} lang @param {(key: string) => string} s */
-export function indexView(rail, lang, s) {
+function indexView(rail, lang, s) {
     return {
         crumbs: breadcrumb(rail, null, lang, s),
         title: s('stations.title'),
