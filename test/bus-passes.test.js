@@ -174,7 +174,8 @@ test('the usage page shows the collector\'s requests, its skipped turns and the 
     c.advance(MIN);
 
     const view = usageView(usage.days());
-    const pick = d => [d.date, d.collector, d.collectorSkipped, d.passes, d.dropped];
+    const column = h => view.askedColumns.indexOf(h);
+    const pick = d => [d.date, ...['Collector requests', 'Collector turns skipped', 'Buses seen passing', 'Dropped'].map(h => d.cells[column(h)])];
     assert.deepEqual(view.asked.map(pick), [
         ['2026-11-03', 2, 1, 4, '1 (in 1 min)'],
         ['2026-11-02', '–', '–', '–', 0],

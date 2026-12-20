@@ -4,6 +4,12 @@
         <a class="btn btn-sm btn-outline-secondary" href="/admin/diagnostics">Diagnostics</a>
     </div>
     <p class="small text-body-secondary">What Wayhop asked of OASA each day (Athens time) and how OASA answered, and the pages opened, as the running app counted it (<code>server/oasa/usage.js</code>), kept for {{keepDays}} days. Today's row is so far. Counts only: stop codes, routes and languages, nothing about who asked.</p>
+{{#if moreDays}}
+    <p class="small">The newest {{shownDays}} days of the {{moreDays}} kept. <a href="/admin/usage?days=all">Show all {{moreDays}} days</a></p>
+{{/if}}
+{{#if all}}
+    <p class="small">Every day kept. <a href="/admin/usage">Show the newest {{shownDays}} days</a></p>
+{{/if}}
 {{#if asked.length}}
     <h2 class="fs-6 mt-4" id="asked-title">What Wayhop asked for</h2>
     <p class="small text-body-secondary">About {{stopsKeptFresh}} stops can be kept fresh at once. The nightly bus network and a seventh of the bus schedules are fetched by the data build, apart from the rest (decision 86); each of their requests counts as it is made, a fetch stopped part way too (until 6 December 2026, only the last fetch of a day counted). As a rider boards a bus, the Trip page asks where the buses of up to 4 routes are, every 30 s, each route's answer shared for 25 s (decision 91). The collector asks for a few stops through the weekday rush hours, last in the queue, and skips its turn when anyone is waiting; buses seen passing are kept by day in <code>data/local/bus-passes</code> (decision 26).</p>
@@ -13,74 +19,18 @@
             <thead>
                 <tr>
                     <th scope="col">Day</th>
-                    <th scope="col">Requests</th>
-                    <th scope="col">First looks at a stop</th>
-                    <th scope="col">Refreshes</th>
-                    <th scope="col">Route names</th>
-                    <th scope="col">Route tests</th>
-                    <th scope="col">Nightly bus network</th>
-                    <th scope="col">Nightly bus schedules</th>
-                    <th scope="col">Stop answers from the cache</th>
-                    <th scope="col">Different stops</th>
-                    <th scope="col">Most stops in one minute</th>
-                    <th scope="col">Longest wait for a slot</th>
-                    <th scope="col">Minutes waiting over {{busyWaits}}</th>
-                    <th scope="col">Dropped</th>
-                    <th scope="col">Refused, every route resting</th>
-                    <th scope="col">Refused, visitor over their share</th>
-                    <th scope="col">Trip page searches</th>
-                    <th scope="col">Trip page re-plans from where the rider moved</th>
-                    <th scope="col">Trip page stops asked for the rider's own ride</th>
-                    <th scope="col">Trip page stops asked for the other ways</th>
-                    <th scope="col">Trip page stops checked as another way is taken</th>
-                    <th scope="col">Trip page stops asked of OASA</th>
-                    <th scope="col">Asked of OASA per Trip page search</th>
-                    <th scope="col">Trip page bus positions asked of OASA</th>
-                    <th scope="col">Trip page bus positions from the cache</th>
-                    <th scope="col">Home stops asked of OASA</th>
-                    <th scope="col">Home stop answers from the cache</th>
-                    <th scope="col">Line page stops asked of OASA</th>
-                    <th scope="col">Line page stop answers from the cache</th>
-                    <th scope="col">Collector requests</th>
-                    <th scope="col">Collector turns skipped</th>
-                    <th scope="col">Buses seen passing</th>
+{{#each askedColumns}}
+                    <th scope="col">{{this}}</th>
+{{/each}}
                 </tr>
             </thead>
             <tbody>
 {{#each asked}}
                 <tr>
                     <th scope="row">{{date}}</th>
-                    <td>{{requests}}</td>
-                    <td>{{firstLooks}}</td>
-                    <td>{{refreshes}}</td>
-                    <td>{{routeNames}}</td>
-                    <td>{{routeTests}}</td>
-                    <td>{{network}}</td>
-                    <td>{{schedules}}</td>
-                    <td>{{fromCache}}</td>
-                    <td>{{stops}}</td>
-                    <td>{{mostAtOnce}}</td>
-                    <td>{{longestWait}}</td>
-                    <td>{{busyMinutes}}</td>
-                    <td>{{dropped}}</td>
-                    <td>{{paused}}</td>
-                    <td>{{limited}}</td>
-                    <td>{{planSearches}}</td>
-                    <td>{{planMoved}}</td>
-                    <td>{{planRide}}</td>
-                    <td>{{planOther}}</td>
-                    <td>{{planTake}}</td>
-                    <td>{{planAsked}}</td>
-                    <td>{{planPerSearch}}</td>
-                    <td>{{positionsAsked}}</td>
-                    <td>{{positionsCached}}</td>
-                    <td>{{homeAsked}}</td>
-                    <td>{{homeCached}}</td>
-                    <td>{{lineAsked}}</td>
-                    <td>{{lineCached}}</td>
-                    <td>{{collector}}</td>
-                    <td>{{collectorSkipped}}</td>
-                    <td>{{passes}}</td>
+{{#each cells}}
+                    <td>{{this}}</td>
+{{/each}}
                 </tr>
 {{/each}}
             </tbody>

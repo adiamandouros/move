@@ -21,6 +21,12 @@ function clock(t = T0) {
 }
 // The page's view, in English like every admin page
 const view_ = data => view('admin/usage.hbs')(data, { lang: 'en', strings: {} });
+// A table row's cells by their headings, as the page shows them
+const cells = (view, row, ...headings) => headings.map(h => {
+    const i = view.askedColumns.indexOf(h);
+    assert.ok(i >= 0, `no column "${h}"`);
+    return row.cells[i];
+});
 const tempFile = () => join(mkdtempSync(join(tmpdir(), 'wayhop-usage-')), 'oasa-usage.json');
 
 test('each minute is added to its day: sums, the busiest minute, minutes waiting and dropping', () => {
@@ -214,11 +220,16 @@ test('the usage page: a day per row, newest first, and each route\'s answers per
 
     const view = usageView(usage.days());
     assert.deepEqual(view.asked.map(d => d.date), ['2026-10-31', '2026-10-30']);
-    assert.deepEqual(view.asked[1], {
-        date: '2026-10-30', requests: 2, firstLooks: 1, refreshes: 1, routeNames: 0, routeTests: 0, network: '–', schedules: '–',
-        fromCache: '67%', stops: 2, mostAtOnce: 2, longestWait: '2.4 s', busyMinutes: '1 / 0', dropped: '1 (in 1 min)', paused: 0, limited: 0,
-        planSearches: 0, planAsked: 0, planPerSearch: '–', planMoved: 0, planRide: 0, planOther: 0, planTake: 0, positionsAsked: 0, positionsCached: '–',
-        homeAsked: 0, homeCached: '–', lineAsked: 0, lineCached: '–', collector: 0, collectorSkipped: 0, passes: 0,
+    assert.equal(view.asked[1].date, '2026-10-30');
+    assert.deepEqual(Object.fromEntries(view.askedColumns.map((h, i) => [h, view.asked[1].cells[i]])), {
+        'Requests': 2, 'First looks at a stop': 1, 'Refreshes': 1, 'Route names': 0, 'Route tests': 0, 'Nightly bus network': '–', 'Nightly bus schedules': '–',
+        'Stop answers from the cache': '67%', 'Different stops': 2, 'Most stops in one minute': 2, 'Longest wait for a slot': '2.4 s', 'Minutes waiting over 2 s / 5 s': '1 / 0',
+        'Dropped': '1 (in 1 min)', 'Refused, every route resting': 0, 'Refused, visitor over their share': 0,
+        'Trip page searches': 0, 'Trip page re-plans from where the rider moved': 0, 'Trip page stops asked for the rider\'s own ride': 0,
+        'Trip page stops asked for the other ways': 0, 'Trip page stops checked as another way is taken': 0, 'Trip page stops asked of OASA': 0,
+        'Asked of OASA per Trip page search': '–', 'Trip page bus positions asked of OASA': 0, 'Trip page bus positions from the cache': '–',
+        'Home stops asked of OASA': 0, 'Home stop answers from the cache': '–', 'Line page stops asked of OASA': 0, 'Line page stop answers from the cache': '–',
+        'Collector requests': 0, 'Collector turns skipped': 0, 'Buses seen passing': 0,
     });
     assert.deepEqual(view.answered, [
         { date: '2026-10-31', route: 'home relay', ok: 0, failed: 1, half: 'over 8 s', most: 'over 8 s', downMinutes: 1 },
@@ -263,14 +274,15 @@ test('the Trip page\'s live times: its searches, its re-plans and its stop answe
     assert.deepEqual(usage.status().hour.plans, { searches: 1, moved: 2, ride: 1, other: 2, take: 1, answers: { oasa: 4, cache: 1, old: 1, none: 0 } });
     assert.equal(usage.status().hour.trips, undefined);
     const view = usageView(usage.days());
-    assert.deepEqual(view.asked.map(d => [d.date, d.planSearches, d.planMoved, d.planRide, d.planOther, d.planTake, d.planAsked, d.planPerSearch]), [
+    assert.deepEqual(view.asked.map(d => [d.date, ...cells(view, d, 'Trip page searches', 'Trip page re-plans from where the rider moved', 'Trip page stops asked for the rider\'s own ride',
+        'Trip page stops asked for the other ways', 'Trip page stops checked as another way is taken', 'Trip page stops asked of OASA', 'Asked of OASA per Trip page search')]), [
         ['2026-11-06', 1, 2, 1, 2, 1, 4, '4.0'],
         ['2026-11-05', '–', '–', '–', '–', '–', '–', '–'],
         ['2026-11-04', 2, '–', '–', '–', '–', 8, '4.0'],
     ]);
     const html = view_(view);
     assert.match(html, /<th scope="col">Trip page re-plans from where the rider moved<\/th>/);
-    assert.match(html, /<th scope="col">Trip page stops asked for the rider's own ride<\/th>/);
+    assert.match(html, /<th scope="col">Trip page stops asked for the rider&#x27;s own ride<\/th>/);
     assert.match(html, /<th scope="col">Trip page stops asked for the other ways<\/th>/);
     assert.match(html, /<th scope="col">Trip page stops checked as another way is taken<\/th>/);
     assert.match(html, /<th scope="col">Asked of OASA per Trip page search<\/th>/);
@@ -410,7 +422,7 @@ test('Home\'s "Near you" stop answers are counted apart, by where they came from
     for (const source of ['oasa', 'cache', 'cache', 'oasa']) usage.homeAnswer(source);
     assert.deepEqual(usage.status().hour.home, { answers: { oasa: 2, cache: 2, old: 0, none: 0 } });
     const view = usageView(usage.days());
-    assert.deepEqual(view.asked.map(d => [d.homeAsked, d.homeCached]), [[2, '50%'], ['–', '–']]);
+    assert.deepEqual(view.asked.map(d => cells(view, d, 'Home stops asked of OASA', 'Home stop answers from the cache')), [[2, '50%'], ['–', '–']]);
     assert.match(view_(view), /<th scope="col">Home stops asked of OASA<\/th>/);
 });
 
@@ -423,7 +435,7 @@ test('a bus line\'s page\'s stop answers are counted apart, by where they came f
     for (const source of ['oasa', 'cache', 'cache', 'cache', 'none']) usage.lineAnswer(source);
     assert.deepEqual(usage.status().hour.line, { answers: { oasa: 1, cache: 3, old: 0, none: 1 } });
     const view = usageView(usage.days());
-    assert.deepEqual(view.asked.map(d => [d.lineAsked, d.lineCached]), [[1, '60%'], ['–', '–']]);
+    assert.deepEqual(view.asked.map(d => cells(view, d, 'Line page stops asked of OASA', 'Line page stop answers from the cache')), [[1, '60%'], ['–', '–']]);
     assert.match(view_(view), /<th scope="col">Line page stops asked of OASA<\/th>/);
 });
 
@@ -438,7 +450,31 @@ test('the Trip page\'s bus positions (decision 91): OASA\'s requests for them, a
     for (const source of ['cache', 'cache', 'cache']) usage.busPositions(source);
     assert.deepEqual(usage.status().hour.busPositions.answers, { oasa: 1, cache: 3, old: 0, none: 0 });
     const view = usageView(usage.days());
-    assert.deepEqual(view.asked.map(d => [d.date, d.positionsAsked, d.positionsCached]), [['2026-12-07', 1, '75%'], ['2026-12-06', '–', '–']]);
+    assert.deepEqual(view.asked.map(d => [d.date, ...cells(view, d, 'Trip page bus positions asked of OASA', 'Trip page bus positions from the cache')]), [['2026-12-07', 1, '75%'], ['2026-12-06', '–', '–']]);
     const html = view_(view);
     assert.match(html, /<th scope="col">Trip page bus positions asked of OASA<\/th>\s*<th scope="col">Trip page bus positions from the cache<\/th>/);
+});
+
+test('the usage page shows the newest 10 days in each table by day, or every day kept when asked; how far ahead OASA predicts keeps its 7', () => {
+    const day = { ...createUsage().status().today, routes: { direct: { ok: 1, failed: 0, ms: [], downMinutes: 0 } }, trains: { asked: 1, looks: 1, failed: 0, bytes: 0 }, pages: { asked: { el: 1 }, served: { el: 1 } }, horizon: { '040': 20 } };
+    const days = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`2026-11-${String(i + 1).padStart(2, '0')}`, day]));
+    const newest = usageView(days);
+    const tables = view => [view.asked, view.answered, view.trains, view.pages].map(rows => rows.map(r => r.date));
+    const ten = Array.from({ length: 10 }, (_, i) => `2026-11-${String(12 - i).padStart(2, '0')}`);
+    assert.deepEqual(tables(newest), [ten, ten, ten, ten]);
+    assert.deepEqual([newest.shownDays, newest.moreDays, newest.all], [10, 12, false]);
+    assert.deepEqual(newest.horizon, [{ line: '040', most: 20, typical: 20, days: 7 }]);
+    assert.match(view_(newest), /<p class="small">The newest 10 days of the 12 kept\. <a href="\/admin\/usage\?days=all">Show all 12 days<\/a><\/p>/);
+
+    const all = usageView(days, { all: true });
+    assert.deepEqual(tables(all).map(dates => dates.length), [12, 12, 12, 12]);
+    assert.deepEqual([all.moreDays, all.all], [0, true]);
+    assert.match(view_(all), /<p class="small">Every day kept\. <a href="\/admin\/usage">Show the newest 10 days<\/a><\/p>/);
+
+    // 10 days or fewer: all of them, and nothing said about it
+    const few = Object.fromEntries(Object.entries(days).slice(0, 10));
+    for (const view of [usageView(few), usageView(few, { all: true })]) {
+        assert.equal(view.asked.length, 10);
+        assert.doesNotMatch(view_(view), /newest 10 days|Every day kept/);
+    }
 });
