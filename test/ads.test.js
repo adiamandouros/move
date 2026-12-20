@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { loadConfig } from '../server/config.js';
 import { createPages, renderPages } from '../server/pages/index.js';
-import { loadTools } from '../server/pages/registry.js';
 import { stationPageOf } from './support/station-pages.js';
 import { rail } from './fixtures/rail.js';
 import { listen } from './support/listen.js';
@@ -12,17 +11,16 @@ import { listen } from './support/listen.js';
 // unit. (Which settings count, and the problems with wrong ones: config.test.js.)
 
 const CLIENT = 'ca-pub-1234567890123456';
-const tools = loadTools();
 
 function withEnv(env) {
-    const rendered = renderPages(tools, loadConfig(env));
+    const rendered = renderPages(loadConfig(env));
     const station = rendered.renderPage(stationPageOf('metro', 'x', { rail }), 'en');
     return { ...rendered, station };
 }
 
 async function adsTxt(env) {
     const app = express();
-    app.use(createPages(tools, { config: loadConfig(env) }).router);
+    app.use(createPages({ config: loadConfig(env) }).router);
     const server = await listen(app);
     try {
         const res = await fetch(`${server.url}/ads.txt`);

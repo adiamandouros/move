@@ -5,7 +5,6 @@ import { contentSecurityPolicy, cspHeaders, hashOf, inlineScripts } from '../ser
 import { loadConfig } from '../server/config.js';
 import { cspChecks } from '../server/diagnostics/site.js';
 import { createPages, renderPages } from '../server/pages/index.js';
-import { loadTools } from '../server/pages/registry.js';
 import { stationPageOf } from './support/station-pages.js';
 import { readFileSync } from 'fs';
 import { athensNow, planTrip } from '../tools/subway/client/network.js';
@@ -22,11 +21,10 @@ const directive = (policy, name) => policy.split('; ').find(d => d.startsWith(`$
 // Every page: the registry's in both languages, the 404s, the error pages, the station pages,
 // a page rendered for the admin, and the pages with every ad setting on
 function everyPage() {
-    const tools = loadTools();
-    const { pages, notFound, errorPage, renderAdmin, renderPage } = renderPages(tools);
+    const { pages, notFound, errorPage, renderAdmin, renderPage } = renderPages();
     const all = { ...pages, '(404)': notFound('/nope'), '(404, Greek)': notFound('/el/nope'), '(error)': errorPage('/x'), '(error, Greek)': errorPage('/el/x'), '(admin)': renderAdmin({ title: 'Admin', content: '<p>x</p>' }) };
     for (const lang of ['en', 'el']) for (const id of [null, 'x', 'a']) all[`(station ${id ?? 'index'}, ${lang})`] = renderPage(stationPageOf('metro', id, { rail }), lang);
-    const withAds = renderPages(tools, loadConfig({ ADSENSE_CLIENT: 'ca-pub-1234567890123456', ADSENSE_SLOT_HOME: '1111111111', ADSENSE_SLOT_INFO: '2222222222', ADSENSE_SLOT_STATION: '3333333333' }));
+    const withAds = renderPages(loadConfig({ ADSENSE_CLIENT: 'ca-pub-1234567890123456', ADSENSE_SLOT_HOME: '1111111111', ADSENSE_SLOT_INFO: '2222222222', ADSENSE_SLOT_STATION: '3333333333' }));
     all['/ (with ads)'] = withAds.pages['/'];
     all['/el/privacy (with ads)'] = withAds.pages['/el/privacy'];
     all['/el/terms (with ads)'] = withAds.pages['/el/terms'];
@@ -44,7 +42,7 @@ test('a hash is the base64 SHA-256 of the script\'s exact text', () => {
 });
 
 test('every inline script on every page is allowed by the policy', () => {
-    const policy = contentSecurityPolicy({ scripts: createPages(undefined, {}).inlineScripts });
+    const policy = contentSecurityPolicy({ scripts: createPages({}).inlineScripts });
     const allowed = directive(policy, 'script-src');
     for (const [page, html] of Object.entries(everyPage())) {
         for (const script of inlineScripts(html)) assert.ok(allowed.includes(hashOf(script)), `${page}: an inline script the policy doesn't allow:\n${script.slice(0, 200)}`);

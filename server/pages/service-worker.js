@@ -2,15 +2,14 @@ import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { listFiles, shellFiles, shellUrls, urlPath, VENDOR, versioned } from './assets.js';
+import { clientDir, listFiles, shellFiles, shellUrls, toolUrls, VENDOR, versioned } from './assets.js';
 import { LANGS, localPath } from './i18n.js';
+import { TOOLS } from './registry.js';
 import { fill } from './templates.js';
-
-/** @typedef {import('../../types/pages.js').Tool} Tool */
 
 // The service worker (server/views/sw.js), with what it caches for offline
 // use filled in: the home and offline pages, the files every page needs, and
-// the tools marked "offline" with their scripts and data.
+// the tools marked offline (registry.js TOOLS) with their scripts and data.
 
 const VIEWS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'views');
 // Sent with the pages the service worker fetches because one was opened, so
@@ -18,21 +17,17 @@ const VIEWS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'views');
 export const OPENED_HEADER = 'Wayhop-Opened';
 
 // pages: every rendered page by path, so the version changes with any of them
-/** @param {Tool[]} tools @param {Record<string, string>} pages */
-export function renderServiceWorker(tools, pages) {
-    const offlineTools = tools.filter(t => t.offline);
+/** @param {Record<string, string>} pages */
+export function renderServiceWorker(pages) {
+    const offlineTools = TOOLS.filter(t => t.offline);
     // Pages in every language, so the Greek ones work offline too
     /** @param {string} path */
     const inLangs = path => LANGS.map(lang => localPath(path, lang));
-    // A tool's scripts and those of the tools it borrows from (tool.json "borrows")
-    /** @param {Tool} t */
-    const withBorrowed = t => [t, ...(t.borrows ?? []).map(id => /** @type {Tool} */ (tools.find(other => other.id === id)))];
-    /** @param {Tool} t */
-    const scripts = t => listFiles(t.clientDir).map(f => versioned(urlPath(`/tools/${t.id}`, t.clientDir, f)));
     const precache = [...new Set([
         ...inLangs('/'), ...inLangs('/offline'),
         ...shellUrls(),
-        ...offlineTools.flatMap(t => [...inLangs(t.path), ...withBorrowed(t).flatMap(scripts)]),
+        // A tool's scripts and those of the tools it uses (`cached`)
+        ...offlineTools.flatMap(t => [...inLangs(t.path), ...[t.id, ...t.cached].flatMap(toolUrls).map(versioned)]),
     ])];
     const precacheData = [...new Set(offlineTools.flatMap(t => t.precache))];
     // The home page is where the installed app opens
@@ -43,7 +38,7 @@ export function renderServiceWorker(tools, pages) {
     for (const html of Object.values(pages)) hash.update(html);
     for (const file of [
         ...shellFiles(),
-        ...tools.flatMap(t => listFiles(t.clientDir)),
+        ...TOOLS.flatMap(t => listFiles(clientDir(t.id))),
         join(VIEWS_DIR, 'sw.js'),
     ]) hash.update(readFileSync(file));
     for (const dir of Object.values(VENDOR)) hash.update(readFileSync(join(dir, '..', 'package.json')));

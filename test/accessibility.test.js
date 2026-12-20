@@ -4,8 +4,7 @@ import { readFileSync } from 'fs';
 import { BAR_COLOURS } from '../public/js/core/theme.js';
 import { loadConfig } from '../server/config.js';
 import { renderPages } from '../server/pages/index.js';
-import { mergeStrings } from '../server/pages/i18n.js';
-import { loadTools, stringTables } from '../server/pages/registry.js';
+import { STRINGS } from '../server/pages/registry.js';
 import { stationPageOf } from './support/station-pages.js';
 import { lineData, linePage } from '../server/pages/bus-lines.js';
 import { lineSlug } from '../public/js/core/lines.js';
@@ -18,7 +17,6 @@ import { bareLineProblems, dashProblems, formProblems, headingProblems, iconProb
 // test/browser/ (axe-core and a keyboard walk on every page).
 
 const { pages, notFound, errorPage, renderPage } = renderPages();
-const tools = loadTools();
 // The station pages, from a small network (the real rail.json isn't in the repository)
 const stationPages = Object.fromEntries(['en', 'el'].flatMap(lang => [null, 'x', 'a', 'b', 'c'].map(id =>
     [`(station ${id ?? 'index'}, ${lang})`, renderPage(stationPageOf('metro', id, { rail }), lang)])));
@@ -36,10 +34,10 @@ const networkPages = Object.fromEntries(['en', 'el'].flatMap(lang => [
 // The bus line pages, both directions, from the same data (decision 86)
 const buses = lineData(browserData('bus-lines.json'), browserData('bus-stops.json'), browserData('bus-schedules.json'), testRail, testTrains, { kind: 'weekday', holiday: true });
 const linePages = Object.fromEntries(['en', 'el'].flatMap(lang => [['040', 0], ['040', 1], ['Χ95', 0]].map(([line, dir]) =>
-    [`(bus line ${line}, way ${dir}, ${lang})`, renderPage(linePage(buses, buses.bySlug.get(lineSlug(line)), { tools, dir }), lang)])));
+    [`(bus line ${line}, way ${dir}, ${lang})`, renderPage(linePage(buses, buses.bySlug.get(lineSlug(line)), { dir }), lang)])));
 // And the pages that have ads, with every ad setting on
 const adPages = (() => {
-    const withAds = renderPages(tools, loadConfig({ ADSENSE_CLIENT: 'ca-pub-1234567890123456', ADSENSE_SLOT_HOME: '1111111111', ADSENSE_SLOT_INFO: '2222222222', ADSENSE_SLOT_STATION: '3333333333' }));
+    const withAds = renderPages(loadConfig({ ADSENSE_CLIENT: 'ca-pub-1234567890123456', ADSENSE_SLOT_HOME: '1111111111', ADSENSE_SLOT_INFO: '2222222222', ADSENSE_SLOT_STATION: '3333333333' }));
     return {
         '/ (with ads)': withAds.pages['/'], '/el/info (with ads)': withAds.pages['/el/info'],
         '/privacy (with ads)': withAds.pages['/privacy'], '/el/privacy (with ads)': withAds.pages['/el/privacy'],
@@ -49,8 +47,6 @@ const adPages = (() => {
 })();
 const all = { ...pages, '(404)': notFound('/nope'), '(404, Greek)': notFound('/el/nope'), '(error)': errorPage('/subway/stations/x'), '(error, Greek)': errorPage('/el/subway/stations/x'), ...stationPages, ...networkPages, ...linePages, ...adPages };
 
-// Every string in each language: the shell's, the station pages', each tool's and the tools' names
-const STRINGS = mergeStrings(...stringTables(tools));
 
 const main = html => html.match(/<main[^>]*>([\s\S]*)<\/main>/)[1];
 

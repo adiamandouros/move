@@ -59,7 +59,7 @@ lists them all and says where the rest are:
 | Page | Defined in | Its content |
 |---|---|---|
 | Home, offline | `registry.js` | `server/views/home.hbs` (its own strings `home.json`, filled in by `/js/core/home.js`), `offline.hbs` |
-| Subway, Buses, Info | `tools/<id>/tool.json` | `tools/<id>/page.hbs`, see [tools/README.md](tools/README.md) |
+| Trip, Subway, Buses, Info | `registry.js` (`TOOLS`) | `tools/<id>/page.hbs`, see [tools/README.md](tools/README.md) |
 | About, Privacy, Terms of use, Contact | `registry.js` | `server/views/pages/<name>.<lang>.hbs`, one file per language |
 | Metro stations, tram stops, suburban railway stations | `server/pages/stations.js` | `server/views/stations/*.hbs`, from `rail.json` and `trains.json` on request; the walks between networks from `station-changes.js`, "Buses here" from `bus-stops.json` (`bus-near.js`) |
 | Bus lines (`/buses/040`) | `server/pages/bus-lines.js` | `server/views/buses/line.hbs` (its own strings `bus-lines.json`), from `bus-lines.json`, `bus-stops.json`, `bus-schedules.json`, `rail.json` and `trains.json` on request ([decision 99](docs/decisions/0099-each-bus-line-its-own-days.md), which replaced 86) |
@@ -192,9 +192,14 @@ pages use.
 - **Short text**: `{{t "key"}}` in a view, in text or in an attribute
   (`aria-label="{{t "nav.menu"}}"`). Strings live in
   `server/views/strings.json` (shared: navigation, home, menu,
-  announcements), `tools/<id>/strings.json` (a tool's) and
-  `server/views/stations.json` (station pages), each with `en` and `el`; a
-  string missing in Greek shows in English.
+  announcements), `tools/<id>/strings.json` (a tool's, its names among
+  them), `server/views/home.json`, `stations.json` (station pages) and
+  `bus-lines.json` (bus line pages), each with `en` and `el` and the same
+  keys in both. They're one table per language (`STRINGS` in `registry.js`,
+  [decision 104](docs/decisions/0104-tools-listed-strings-one-table.md)):
+  every key starts with what it's for, and no two files share one. A page
+  sends its scripts the strings its `send` names by the start of their keys
+  (`send: ['trip', 'subway', 'buses']`), with the shared ones.
 - **Prices**: typed once, in the Info page's `data.json` `"fares"`
   (`server/pages/fares.js` formats them for Info). A string elsewhere names
   the airport ticket's as `{airportFare}`, `{airportReturn}` and
@@ -362,9 +367,10 @@ pages use.
 
 `server/views/sw.js` is the service worker; `service-worker.js` fills in its
 version and what it caches at install: the home and offline pages, the files
-every page needs, and the tools with `"offline": true` in `tool.json`
-(Trip, Subway and Info) with their data (`rail.json`, `trains.json`, and
-the Trip page's `buses.json`) and the scripts of the tools they borrow from.
+every page needs, and the tools marked `offline` in `TOOLS` (`registry.js`:
+Trip, Subway and Info) with their data (`rail.json`, `trains.json`, and
+the Trip page's `buses.json`) and the scripts of the tools they use
+(`cached`).
 The home page and those tools open from the cache at once and update in the
 background. Other pages come from the network first, for 3 seconds if there's
 a saved copy to fall back on and 8 if there's only the offline page, because
@@ -800,8 +806,8 @@ controller picks the half hour's ways for the departure shown
 suburban ride of the way shown in full as the Subway page's own card
 (`legCard` in its `render.js`, the ride made into a leg by `client/legs.js`),
 and each stop of a last bus that can be any of several as the Buses page's
-stop row (`stopRow` in its `render.js`), with those pages' words (tool.json
-`borrows`). For the suburban rides'
+stop row (`stopRow` in its `render.js`), with those pages' words (its
+`send` in `TOOLS`). For the suburban rides'
 cards the page loads `trains.json` itself and draws on the network with the
 day's trains joined (`withSuburban`, which keeps each train's number), while
 it plans on the metro and the tram alone; a late train's badges are when it
@@ -916,7 +922,7 @@ slots come after a page's content, never inside results.
 `server/canonical-host.js`: other addresses redirect to `SITE_URL`, and a
 page's address with a slash at its end to the one without (`/subway/` →
 `/subway`). A page's title in the tab and in search results can differ from
-its name in the navigation (`tool.json`'s `pageTitle`, `home.page-title`,
+its name in the navigation (`tool.<id>.page-title`, `home.page-title`,
 `stations.page-title`), worded the way people search.
 The sitemap gives each page the day it last changed (`<lastmod>`, decision
 85): `server/pages/page-dates.js` keeps a fingerprint of each page's title,
@@ -990,9 +996,10 @@ test that would have caught it ([CLAUDE.md](CLAUDE.md);
 
 - **A string**: add it to the right strings file in both `en` and `el`, then
   use `{{t "key"}}` in a view or `t()` in a script.
-- **A tool**: copy a `tools/<id>/` folder ([tools/README.md](tools/README.md)).
+- **A tool**: copy a `tools/<id>/` folder and add it to `TOOLS` in
+  `registry.js` ([tools/README.md](tools/README.md)).
 - **Another page**: add an entry to `sitePages` in `registry.js`, with a
   view in `server/views/`.
 - **The layout**: `server/views/layout.hbs` (the admin pages': `admin/layout.hbs`),
   the head both share in `server/views/partials/head.hbs`, and `server/pages/layout.js`.
-- **What works offline**: `"offline"` and `"precache"` in `tool.json`.
+- **What works offline**: `offline` and `precache` in `TOOLS` (`registry.js`).

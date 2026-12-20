@@ -1,66 +1,45 @@
-// The pages: the tools (tools/<id>/) and the list in server/pages/registry.js.
+// The pages: the tools (tools/<id>/) and the list, both in server/pages/registry.js.
 // Only for checking (npm run typecheck) and editor hints.
 
-import type { Names } from './data.js';
 import type { Html } from '../public/js/core/html.js';
 
 export type Lang = 'en' | 'el';
 
-/** Strings by language: { en: { key: text }, el: { … } } */
-export interface Strings {
-    en?: Record<string, string>;
-    el?: Record<string, string>;
-}
-
 /** Gives the page's string for a key, in its language */
 export type StringGetter = (key: string) => string;
 
-/** A tool's data.json: the values its page.hbs gets, typed where the server reads them too */
-export interface ToolData {
-    /** With "rail" in tool.json: the trains whose times its rows get (server/pages/last-trains.js) */
-    lastTrains?: { table: Asked[]; facts: Record<string, Asked> };
+/** tools/info/data.json: the facts the Info page's view shows, typed where the server reads them too (INFO in registry.js) */
+export interface InfoData {
+    /** The trains whose times its rows get (server/pages/last-trains.js) */
+    lastTrains: { table: Asked[]; facts: Record<string, Asked> };
     /** The fares its page shows as prices (server/pages/fares.js) */
-    fares?: import('../server/pages/fares.js').Fares;
+    fares: import('../server/pages/fares.js').Fares;
     /** The suburban railway's trains to a station its page names, from trains.json (server/pages/airport-railway.js) */
-    airportRailway?: { to: string; from: string[] };
+    airportRailway: { to: string; from: string[] };
     /** When each section's facts were last checked, by its heading ({{> checked}}, /admin/diagnostics) */
-    checked?: Record<string, { date: string }>;
+    checked: Record<string, { date: string }>;
     [key: string]: unknown;
 }
 
 type Asked = import('../server/pages/last-trains.js').Asked;
 
-/** A tools/<id>/ folder, as loadTools reads it (see tools/README.md) */
+/** A tool: a page in the navigation, tools/<id>/ (TOOLS in registry.js, tools/README.md) */
 export interface Tool {
     id: string;
+    /** /<id> */
     path: string;
-    order: number;
     icon: string;
-    title: Names;
-    shortTitle?: Names;
-    description?: Names;
-    /** Its title in search results and the browser's tab, if not its title (tool.<id>.page-title) */
-    pageTitle?: Names;
-    /** Its description in search results, if not its description (tool.<id>.page-description) */
-    pageDescription?: Names;
+    /** Kept for offline use (sw.js) */
     offline: boolean;
-    scripts: string[];
+    /** The other tools whose browser files it uses, cached with its own */
+    cached: string[];
+    /** Data URLs to cache for offline use */
     precache: string[];
+    /** The strings its scripts use, by the start of their keys */
+    send: string[];
     ad?: string;
-    /** Drawn from rail.json too: its data.json "lastTrains" rows get their times (server/pages/last-trains.js) */
-    rail?: boolean;
     /** Fetches the Trip page's buses.json in the background (/js/core/ready-buses.js) */
     readyBuses?: boolean;
-    /** The other tools whose strings its page and scripts use too */
-    borrows?: string[];
-    /** Full path of page.hbs, its view (server/pages/templates.js) */
-    view: string;
-    /** strings.json */
-    strings: Strings;
-    /** data.json: the values its page.hbs gets ({} without one) */
-    data: ToolData;
-    /** Full path of client/ */
-    clientDir: string;
 }
 
 /** An entry in sitePages (registry.js) */
@@ -79,7 +58,8 @@ export interface Page {
     content: (lang: Lang, strings: Record<string, string>) => string;
     /** Its content without what changes by itself every day (the suburban stations' rows by date), for the sitemap's dates (page-dates.js, decision 85); without it, content */
     steadyContent?: (lang: Lang, strings: Record<string, string>) => string;
-    strings?: Strings;
+    /** The strings its scripts use, by the start of their keys ('trip' sends trip.*) */
+    send?: string[];
     scripts?: string[];
     /** Its schema.org data, for <head> (seo.js) */
     structuredData?: (lang: Lang, s: StringGetter) => object | null;
@@ -102,7 +82,8 @@ export interface RenderOptions {
     description?: string;
     /** The HTML inside <main>: a string, or built with html`` */
     content: string | Html;
-    strings?: Strings;
+    /** The strings its scripts use, by the start of their keys */
+    send?: string[];
     scripts?: string[];
     /** schema.org data for <head> (seo.js) */
     structuredData?: object | null;

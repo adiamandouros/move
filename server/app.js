@@ -15,7 +15,7 @@ import { boardsDir } from './data/railway.js';
 import { createTrainTimes } from './railway/index.js';
 import { VENDOR, staticFiles } from './pages/assets.js';
 import { createPages } from './pages/index.js';
-import { checkedFacts, loadTools } from './pages/registry.js';
+import { checkedFacts } from './pages/registry.js';
 import { canonicalHost, noTrailingSlash } from './canonical-host.js';
 import { createAnnouncements } from './info/announcements.js';
 import { createLifts } from './info/lifts.js';
@@ -90,7 +90,7 @@ export function createApp({
 } = {}) {
     const { relays, cspMode } = config;
     // Pages first: the Content-Security-Policy is built from their inline scripts
-    const pages = createPages(undefined, {
+    const pages = createPages({
         railFile: path.join(buildDir, 'rail.json'),
         trainsFile: path.join(buildDir, 'trains.json'),
         busFiles: { linesFile: path.join(buildDir, 'bus-lines.json'), stopsFile: path.join(buildDir, 'bus-stops.json'), schedulesFile: path.join(buildDir, 'bus-schedules.json') },
@@ -178,7 +178,7 @@ export function createApp({
             await Promise.all([announcements.refreshNow(), lifts.refreshNow()]);
             return runDiagnostics({
                 config, dataDir: DATA_DIR, appStatus: busApi.status(), announcements: announcements.status(), lifts: lifts.status(),
-                csp: { mode: cspMode, ...cspReports.status() }, facts: checkedFacts(loadTools()), account: processGuard.status(), riderTimes: riderTimes.status(),
+                csp: { mode: cspMode, ...cspReports.status() }, facts: checkedFacts(), account: processGuard.status(), riderTimes: riderTimes.status(),
             });
         },
     });

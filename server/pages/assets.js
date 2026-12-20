@@ -76,7 +76,7 @@ export const versionOf = url => versionOfFile(url === '/icons.svg' ? url : fileA
 /** @param {string} url */
 function fileAt(url) {
     const tool = url.match(/^\/tools\/([^/]+)\/(.+)$/);
-    if (tool) return join(TOOLS_DIR, tool[1], 'client', tool[2]);
+    if (tool) return join(clientDir(tool[1]), tool[2]);
     const vendor = Object.keys(VENDOR).find(prefix => url.startsWith(`${prefix}/`));
     if (vendor) return join(VENDOR[vendor], url.slice(vendor.length));
     return join(PUBLIC_DIR, url);
@@ -117,12 +117,9 @@ export const staticFiles = (dir, options = {}) => express.static(dir, {
 
 // Every page script, mapped to its versioned URL, so that their imports
 // (import … from '/js/core/i18n.js', './map.js') load the same version
-/** @param {import('../../types/pages.js').Tool[]} tools */
+/** @param {string[]} tools their ids */
 export function importMap(tools) {
-    const modules = [
-        ...listFiles(join(PUBLIC_DIR, 'js', 'core')).map(f => urlPath('', PUBLIC_DIR, f)),
-        ...tools.flatMap(t => listFiles(t.clientDir).map(f => urlPath(`/tools/${t.id}`, t.clientDir, f))),
-    ].filter(url => url.endsWith('.js'));
+    const modules = [...listFiles(join(PUBLIC_DIR, 'js', 'core')).map(f => urlPath('', PUBLIC_DIR, f)), ...tools.flatMap(toolUrls)].filter(url => url.endsWith('.js'));
     return { imports: Object.fromEntries(modules.map(url => [url, versioned(url)])) };
 }
 
@@ -139,6 +136,12 @@ export function listFiles(dir) {
 
 /** @param {string} base @param {string} dir @param {string} file */
 export const urlPath = (base, dir, file) => `${base}/${relative(dir, file).split(sep).join('/')}`;
+
+// A tool's browser files (tools/<id>/client/), served at /tools/<id>/
+/** @param {string} id */
+export const clientDir = id => join(TOOLS_DIR, id, 'client');
+/** @param {string} id */
+export const toolUrls = id => listFiles(clientDir(id)).map(f => urlPath(`/tools/${id}`, clientDir(id), f));
 
 // URLs of the files every page needs (stylesheets, core scripts, icons)
 export function shellUrls() {

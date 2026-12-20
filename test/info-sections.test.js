@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderPages } from '../server/pages/index.js';
-import { loadTools } from '../server/pages/registry.js';
 
 // The Info page's sections as search finds them (SEO · 4): each has an
 // address (/info#airport), is in the page's HTML though closed
@@ -9,7 +8,7 @@ import { loadTools } from '../server/pages/registry.js';
 // it), and opens with a line answering its question in the words people
 // search with. What a person does with them: test/browser/info.spec.js.
 
-const { pages } = renderPages(loadTools());
+const { pages } = renderPages();
 const SECTIONS = ['map', 'hours', 'tickets', 'airport', 'night', 'access', 'contacts'];
 
 // Each <section> of the page: its id and the start of its body

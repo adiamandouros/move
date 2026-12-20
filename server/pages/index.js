@@ -7,11 +7,11 @@ import { loadConfig } from '../config.js';
 import { messageOf } from '../errors.js';
 import { format } from '../../public/js/core/html.js';
 import { athensDate } from '../../tools/subway/client/network.js';
-import { askedLanguage, basePath, langOf, LANGS, localPath, pageStrings, stringGetter } from './i18n.js';
-import { cacheControl, staticFiles } from './assets.js';
+import { askedLanguage, basePath, langOf, LANGS, localPath, stringGetter } from './i18n.js';
+import { cacheControl, clientDir, staticFiles } from './assets.js';
 import { iconSprite } from './icons.js';
 import { createRenderer } from './layout.js';
-import { loadTools, NOT_FOUND, SERVER_ERROR, sitePages, STATION_PATHS } from './registry.js';
+import { NOT_FOUND, SERVER_ERROR, sitePages, STATION_PATHS, STRINGS, TOOLS } from './registry.js';
 import { OPENED_HEADER, renderServiceWorker } from './service-worker.js';
 import { robotsTxt, sitemapXml } from './seo.js';
 import { fingerprint, pageDates } from './page-dates.js';
@@ -25,7 +25,7 @@ const READY_BUSES = '/js/core/ready-buses.js';
 
 // The public pages, and what goes with them: the service worker, robots.txt,
 // the sitemap and the tools' browser files. How it fits together:
-//   registry.js         the list of pages
+//   registry.js         the list of pages, the tools and the site's strings
 //   layout.js           render(): a page in the site's layout or the admin pages'
 //   i18n.js             languages, strings and putting a page into its language
 //   seo.js              meta tags, structured data, robots.txt, sitemap
@@ -44,22 +44,21 @@ const READY_BUSES = '/js/core/ready-buses.js';
 // rail and trains: rail.json and trains.json as they are now, for the pages
 // drawn from them (registry.js, `rail`)
 /**
- * @param {import('../../types/pages.js').Tool[]} [tools] @param {import('../../types/config.js').Config} [config]
+ * @param {import('../../types/config.js').Config} [config]
  * @param {() => import('../../types/data.js').Rail | null} [rail]
  * @param {() => import('../../types/data.js').Trains | null} [trains]
  */
-export function renderPages(tools = loadTools(), config = loadConfig({}), rail = () => null, trains = () => null) {
-    const list = sitePages(tools, config, rail, trains);
+export function renderPages(config = loadConfig({}), rail = () => null, trains = () => null) {
+    const list = sitePages(config, rail, trains);
     const pagePaths = [...list.flatMap(page => page.path ? [page.path] : []), ...STATION_PATHS, `${BUS_LINES_PATH}/*`];
-    const render = createRenderer(tools, pagePaths, config);
-    const renderAdmin = createRenderer(tools, pagePaths, config, 'admin/layout.hbs');
-    const stringsFor = pageStrings(tools);
+    const render = createRenderer(pagePaths, config);
+    const renderAdmin = createRenderer(pagePaths, config, 'admin/layout.hbs');
 
     // A page's title and description in one language, with its strings:
     // what renderPage draws and fingerprintPage fingerprints
     /** @param {import('../../types/pages.js').Page} page @param {import('../../types/pages.js').Lang} lang */
     const pageText = (page, lang) => {
-        const strings = stringsFor(lang, page.strings);
+        const strings = STRINGS[lang];
         const s = stringGetter(strings, lang);
         const values = page.values?.(lang) ?? {};
         return { strings, s, title: format(s(page.title), values), description: page.description ? format(s(page.description), values) : '' };
@@ -76,9 +75,9 @@ export function renderPages(tools = loadTools(), config = loadConfig({}), rail =
             title,
             description,
             content: page.content(lang, strings),
-            // Its own strings go to the browser only for its own scripts;
+            // Its strings go to the browser only for its own scripts;
             // ready-buses.js needs none
-            strings: page.scripts?.length ? page.strings : undefined,
+            send: page.scripts?.length ? page.send : undefined,
             scripts: [...page.scripts ?? [], ...page.readyBuses ? [READY_BUSES] : []],
             structuredData: page.structuredData?.(lang, s) ?? null,
             active: page.active,
@@ -150,17 +149,16 @@ function appManifest(lang, description) {
 // schedule(pass): when the pass that works it out runs (scheduleDating; tests
 // give their own)
 /**
- * @param {import('../../types/pages.js').Tool[]} [tools]
  * @param {{ railFile?: string, trainsFile?: string, busFiles?: { linesFile: string, stopsFile: string, schedulesFile: string },
  *   config?: import('../../types/config.js').Config, usage?: Pick<import('../oasa/usage.js').Usage, 'page'>,
  *   pageDatesFile?: string | null, schedule?: (pass: () => Promise<boolean>) => void, now?: () => Date }} [options]
  */
-export function createPages(tools = loadTools(), { railFile, trainsFile, busFiles, config = loadConfig({}), usage = { page() {} }, pageDatesFile = null, schedule = scheduleDating, now } = {}) {
+export function createPages({ railFile, trainsFile, busFiles, config = loadConfig({}), usage = { page() {} }, pageDatesFile = null, schedule = scheduleDating, now } = {}) {
     const rail = railFile ? railReader(railFile) : () => ({ key: null, rail: null });
     /** @type {() => { key: string | null, rail: import('../../types/data.js').Trains | null }} */
     const trains = trainsFile ? railReader(trainsFile) : () => ({ key: null, rail: null });
-    const { pages, railPages, indexed, notFound, errorPage, renderAdmin, renderPage, fingerprintPage, indexedPages } = renderPages(tools, config, () => rail().rail, () => trains().rail);
-    const serviceWorker = renderServiceWorker(tools, pages);
+    const { pages, railPages, indexed, notFound, errorPage, renderAdmin, renderPage, fingerprintPage, indexedPages } = renderPages(config, () => rail().rail, () => trains().rail);
+    const serviceWorker = renderServiceWorker(pages);
     const router = express.Router();
     // A page sent because someone opened it: a browser's own request for it
     // (or a bot's, which says nothing of its mode), or the service worker's
@@ -173,9 +171,9 @@ export function createPages(tools = loadTools(), { railFile, trainsFile, busFile
         }
     };
     // The station pages of each network, built from rail.json and trains.json (when there is one)
-    const stations = railFile ? createStationPages({ railFile, trainsFile, busStopsFile: busFiles?.stopsFile, renderPage, tools, origin: config.siteUrl, opened }) : [];
+    const stations = railFile ? createStationPages({ railFile, trainsFile, busStopsFile: busFiles?.stopsFile, renderPage, origin: config.siteUrl, opened }) : [];
     // The bus line pages, from the bus files, and the stations near their stops
-    const lines = railFile && busFiles ? createLinePages({ ...busFiles, railFile, trainsFile, renderPage, tools, origin: config.siteUrl, opened, ...now && { now } }) : null;
+    const lines = railFile && busFiles ? createLinePages({ ...busFiles, railFile, trainsFile, renderPage, origin: config.siteUrl, opened, ...now && { now } }) : null;
     // Every page drawn from the data, by network, for the sitemap and its dates
     const fromData = [...stations, ...lines ? [lines] : []];
     // A page drawn from rail.json (and trains.json), drawn again once either
@@ -241,9 +239,8 @@ export function createPages(tools = loadTools(), { railFile, trainsFile, busFile
         res.set('Cache-Control', cacheControl('/icons.svg', typeof req.query.v === 'string' ? req.query.v : undefined)).type('svg').send(iconSprite());
     });
 
-    const stringsFor = pageStrings(tools);
     for (const lang of LANGS) {
-        const manifest = JSON.stringify(appManifest(lang, stringsFor(lang)['app.description']), null, 2);
+        const manifest = JSON.stringify(appManifest(lang, STRINGS[lang]['app.description']), null, 2);
         router.get(localPath('/manifest.webmanifest', lang), (_req, res) => {
             sendFresh(res, 'application/manifest+json', manifest);
         });
@@ -273,7 +270,7 @@ export function createPages(tools = loadTools(), { railFile, trainsFile, busFile
 
     for (const pages of stations) router.use(pages.router);
 
-    for (const tool of tools) router.use(`/tools/${tool.id}`, staticFiles(tool.clientDir));
+    for (const { id } of TOOLS) router.use(`/tools/${id}`, staticFiles(clientDir(id)));
 
     return {
         router,

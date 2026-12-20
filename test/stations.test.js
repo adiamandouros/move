@@ -7,7 +7,7 @@ import express from 'express';
 import { loadConfig } from '../server/config.js';
 import { createPages } from '../server/pages/index.js';
 import { euro } from '../server/pages/fares.js';
-import { loadTools } from '../server/pages/registry.js';
+import { INFO, STRINGS } from '../server/pages/registry.js';
 import { renderPages } from '../server/pages/index.js';
 import { firstAndLast, mainDestination } from '../server/pages/stations.js';
 import { stringGetter } from '../server/pages/i18n.js';
@@ -19,7 +19,6 @@ import { listen } from './support/listen.js';
 
 // The station pages (/subway/stations/<id>), built from rail.json
 
-const tools = loadTools();
 const railFile = join(mkdtempSync(join(tmpdir(), 'stations-')), 'rail.json');
 writeFileSync(railFile, JSON.stringify(rail));
 
@@ -27,7 +26,7 @@ let server;
 let base;
 before(async () => {
     const app = express();
-    const pages = createPages(tools, { railFile, config: loadConfig({ SITE_URL: 'https://wayhop.example' }) });
+    const pages = createPages({ railFile, config: loadConfig({ SITE_URL: 'https://wayhop.example' }) });
     app.use(pages.router);
     app.use(pages.notFound);
     server = await listen(app);
@@ -148,7 +147,7 @@ test('the table\'s destination is where most of the stop\'s trains go', () => {
 });
 
 test('a station with STASY\'s times shows its note, and the other destinations under the table, in both languages', () => {
-    const { renderPage } = renderPages(tools);
+    const { renderPage } = renderPages();
     const english = text(renderPage(stationPageOf('metro', 'p', { rail: branching() }), 'en'));
     for (const expected of [
         'Mon-Thu 05:30 23:57', 'Sat 05:30 All night', 'Sun All night 23:57',
@@ -273,7 +272,7 @@ test('a line 1 station is named in search results as people search for it: Ilekt
     const onM1 = { ...rail, lines: { ...rail.lines, M1: rail.lines.L1 }, stations: { ...rail.stations, x: { ...rail.stations.x, lines: ['M1', 'L2'] } } };
     const page = stationPageOf('metro', 'x', { rail: onM1, origin: 'https://wayhop.example' });
     assert.deepEqual([page.title, page.description], ['stations.station-title-m1', 'stations.description-m1']);
-    const { renderPage } = renderPages(tools, loadConfig({ SITE_URL: 'https://wayhop.example' }));
+    const { renderPage } = renderPages(loadConfig({ SITE_URL: 'https://wayhop.example' }));
     const el = renderPage(page, 'el');
     assert.match(el, /<title>Σταθμός μετρό Κόμβος \(Ηλεκτρικός\) - Wayhop<\/title>/);
     assert.match(el, /<meta name="description" content="Σταθμός μετρό Κόμβος \(L1, L2\), στον Ηλεκτρικό \(πρώην ΗΣΑΠ\): σε ποιο βαγόνι/);
@@ -308,31 +307,27 @@ test('the subway page links to the station index', async () => {
     assert.match((await get('/subway')).html, /href="\/subway\/stations">All metro stations</);
 });
 
-test('a station page is a page like the others: title and description with its values, structured data, strings', () => {
+test('a station page is a page like the others: title and description with its values, structured data', () => {
     const page = stationPageOf('metro', 'x', { rail, origin: 'https://wayhop.example' });
     assert.deepEqual([page.path, page.title, page.description, page.active, page.ad], ['/subway/stations/x', 'stations.station-title', 'stations.description', 'subway', 'station']);
     assert.deepEqual(page.values('el'), { name: 'Κόμβος', lines: 'L1, L2' });
     assert.equal(page.structuredData('en', key => key)['@graph'][0].name, 'Cross');
-    // Its strings: its own and the subway page's
-    assert.ok(page.strings.en['stations.next'] && page.strings.el['subway.doors-left']);
     const index = stationPageOf('metro', null, { rail });
     assert.deepEqual([index.path, index.title, index.values], ['/subway/stations', 'stations.page-title', undefined]);
 });
 
 test('a string a station page needs but doesn\'t have fails, as in every other view', () => {
-    const { renderPage } = renderPages(tools);
-    // Without the subway page's strings (its train positions, among others)
-    const withoutSubway = tools.map(t => t.id === 'subway' ? { ...t, strings: {} } : t);
-    assert.throws(() => renderPage(stationPageOf('metro', 'x', { rail, tools: withoutSubway }), 'el'), /There's no string "subway\.[\w.-]+" \(el\)/);
+    const { renderPage } = renderPages();
+    assert.throws(() => renderPage({ ...stationPageOf('metro', 'x', { rail }), title: 'stations.no-such-title' }, 'el'), /There's no string "stations\.no-such-title" \(el\)/);
 });
 
 test('a page\'s own strings go to the browser only when it has scripts of its own', () => {
-    const { pages, renderPage } = renderPages(tools);
+    const { pages, renderPage } = renderPages();
     const sent = html => JSON.parse(html.match(/<script type="application\/json" id="strings">(.*?)<\/script>/)[1]);
     const station = sent(renderPage(stationPageOf('metro', 'x', { rail }), 'en'));
     assert.equal(station['stations.next'], undefined);
     assert.equal(station['shell.new-tab'], '(opens in a new tab)');
-    assert.equal(sent(pages['/subway'])['subway.doors-left'], tools.find(t => t.id === 'subway').strings.en['subway.doors-left']);
+    assert.equal(sent(pages['/subway'])['subway.doors-left'], STRINGS.en['subway.doors-left']);
 });
 
 test('the breadcrumb: from the subway page to the page itself, on the page and in the structured data alike', () => {
@@ -356,7 +351,7 @@ test('a station page keeps its date in the sitemap until its page changes; a loo
     const config = loadConfig({ SITE_URL: 'https://wayhop.example' });
     /** @param {() => Promise<boolean>} [pass] */
     const start = (pass = async () => false) => {
-        createPages(tools, { railFile: railCopy, config, pageDatesFile: file, schedule: run => { pass = run; } });
+        createPages({ railFile: railCopy, config, pageDatesFile: file, schedule: run => { pass = run; } });
         return () => pass();
     };
     const read = () => JSON.parse(readFileSync(file, 'utf8'));
@@ -384,7 +379,7 @@ test('the pass draws one page at a time, so what else is waiting (visitors\' req
     writeFileSync(railCopy, JSON.stringify({ ...rail, tram: { stations: {}, lines: {} } }));
     /** @type {() => Promise<boolean>} */
     let pass = async () => false;
-    createPages(tools, { railFile: railCopy, schedule: run => { pass = run; } });
+    createPages({ railFile: railCopy, schedule: run => { pass = run; } });
     // Something else waiting all along, counted each time it gets to run
     let others = 0;
     let passing = true;
@@ -404,7 +399,7 @@ test('before rail.json is there, the pass waits: the station pages would look go
     const dir = mkdtempSync(join(tmpdir(), 'station-dates-'));
     /** @type {() => Promise<boolean>} */
     let pass = async () => true;
-    createPages(tools, { railFile: join(dir, 'rail.json'), pageDatesFile: join(dir, 'page-dates.json'), schedule: run => { pass = run; } });
+    createPages({ railFile: join(dir, 'rail.json'), pageDatesFile: join(dir, 'page-dates.json'), schedule: run => { pass = run; } });
     assert.equal(await pass(), false);
 });
 
@@ -420,7 +415,7 @@ test('a page that can\'t be drawn stops the pass and keeps every date: none drop
     const log = console.error;
     console.error = message => errors.push(message);
     try {
-        createPages(tools, { railFile: railCopy, pageDatesFile: file, schedule: run => { pass = run; } });
+        createPages({ railFile: railCopy, pageDatesFile: file, schedule: run => { pass = run; } });
         assert.equal(await pass(), false);
     } finally {
         console.error = log;
@@ -430,8 +425,8 @@ test('a page that can\'t be drawn stops the pass and keeps every date: none drop
 });
 
 test('a station page links to Info\'s closing times by the section\'s name, the Airport to getting to the airport', () => {
-    const { renderPage } = renderPages(tools);
-    const info = tools.find(t => t.id === 'info').strings;
+    const { renderPage } = renderPages();
+    const info = STRINGS;
     const en = renderPage(stationPageOf('metro', 'x', { rail }), 'en');
     assert.ok(en.includes(`<a href="/info#hours">${info.en['info.hours']}</a> of the metro and the tram, with the exceptions.`));
     assert.doesNotMatch(en, /info#airport/);
@@ -444,13 +439,11 @@ test('a station page links to Info\'s closing times by the section\'s name, the 
         direction.stops = direction.stops.map(stop => stop.station === 'x' ? { ...stop, station: 'airport' } : stop);
     }
     assert.ok(renderPage(stationPageOf('metro', 'airport', { rail: airport }), 'el').includes(`<a href="/el/info#airport">${info.el['info.airport']}</a>: μετρό, Προαστιακός και λεωφορεία express, με τις τιμές.`));
-    // Only those two names, of Info's strings
-    assert.deepEqual(Object.keys(stationPageOf('metro', 'x', { rail }).strings.en).filter(key => key.startsWith('info.')), ['info.hours', 'info.airport']);
 });
 
 test('the Airport\'s page says it needs the airport ticket, with Info\'s prices; another station says nothing of tickets', () => {
-    const { renderPage } = renderPages(tools);
-    const { fares } = tools.find(t => t.id === 'info').data;
+    const { renderPage } = renderPages();
+    const { fares } = INFO;
     const airport = structuredClone(rail);
     airport.stations.airport = airport.stations.x;
     for (const line of Object.values(airport.lines)) for (const direction of Object.values(line.directions)) {

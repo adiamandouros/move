@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
-import { loadTools, stringTables } from '../server/pages/registry.js';
+import { STRINGS, TOOLS } from '../server/pages/registry.js';
 import { aboutTime, countBadges, epochAt, minutesBadge, minutesLeft, minutesMark, minutesWords, soonTier, timeBadge } from '../public/js/core/times.js';
 import { strings } from './support/browser-modules.js';
 
@@ -150,18 +150,16 @@ test('counting badges: the last badge of a holder marked data-badges takes all i
 test('no string writes minutes: no ′, no "min", no "{minutes} minutes"; the helpers fill {minutes}', () => {
     const OWN = new Set(['shell.minute', 'shell.minutes', 'shell.minutes-range']);
     const writesMinutes = /′|\bmin\b|(\{\w+\}|\d)\s*(minutes?|λεπτά|λεπτό)(?!\p{L})/u;
-    for (const table of stringTables(loadTools())) {
-        for (const [lang, texts] of Object.entries(table)) {
-            for (const [key, text] of Object.entries(texts)) {
-                if (!OWN.has(key)) assert.doesNotMatch(text, writesMinutes, `${lang} ${key}`);
-            }
+    for (const [lang, texts] of Object.entries(STRINGS)) {
+        for (const [key, text] of Object.entries(texts)) {
+            if (!OWN.has(key)) assert.doesNotMatch(text, writesMinutes, `${lang} ${key}`);
         }
     }
 });
 
 test('no script draws minutes but times.js: no ′, no "${n}\'" of its own', () => {
     const ROOT = new URL('..', import.meta.url).pathname;
-    const dirs = ['public/js/core', ...loadTools().map(t => `tools/${t.id}/client`)];
+    const dirs = ['public/js/core', ...TOOLS.map(t => `tools/${t.id}/client`)];
     const files = dirs.flatMap(dir => readdirSync(join(ROOT, dir)).filter(f => f.endsWith('.js')).map(f => join(dir, f)));
     assert.ok(files.length > 30);
     for (const file of files.filter(f => f !== 'public/js/core/times.js')) {

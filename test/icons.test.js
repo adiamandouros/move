@@ -5,7 +5,7 @@ import { createRequire } from 'module';
 import { dirname, join } from 'path';
 import { listFiles } from '../server/pages/assets.js';
 import { ICONS_DIR, MEANINGS, bothForms, iconFiles, iconSprite } from '../server/pages/icons.js';
-import { loadTools } from '../server/pages/registry.js';
+import { TOOLS } from '../server/pages/registry.js';
 
 // Icons by meaning (server/pages/icons.js, DESIGN.md): every icon the code
 // shows is a meaning in the list, every meaning is shown, and no picture
@@ -29,7 +29,7 @@ const used = new Set([
     ...sources.flatMap(text => [...text.matchAll(/\biconName: '([a-z0-9-]+)'/g)].map(m => m[1])),
     // and to a partial ({{#> section iconName="map"}}: the info page's sections)
     ...sources.flatMap(text => [...text.matchAll(/\biconName="([a-z0-9-]+)"/g)].map(m => m[1])),
-    ...loadTools().map(tool => tool.icon),
+    ...TOOLS.map(tool => tool.icon),
     ...sources.flatMap(text => [...text.matchAll(/showMessage\('([a-z0-9-]+)/g)].map(m => m[1])),
     ...sources.flatMap(text => [...text.matchAll(/\btoast\([^;]*?, '([a-z0-9-]+)'\)/g)].map(m => m[1])),
     ...sources.flatMap(text => [...text.matchAll(/\bbutton\('\w+', '[\w.-]+', '([a-z0-9-]+)'\)/g)].map(m => m[1])),
@@ -52,7 +52,7 @@ test('no picture means two things', () => {
 
 test('status icons and the symbols in the train are filled; the tools have both forms, for the current tab', () => {
     for (const name of ['ok', 'warning', 'error', 'exit', 'escalator', 'stairs', 'lift']) assert.equal(MEANINGS[name].filled, true, name);
-    for (const tool of loadTools()) assert.equal(MEANINGS[tool.icon]?.tab, true, `${tool.id}'s icon`);
+    for (const tool of TOOLS) assert.equal(MEANINGS[tool.icon]?.tab, true, `${tool.id}'s icon`);
     assert.ok(Object.entries(MEANINGS).filter(([, m]) => m.filled).length <= 7, 'outline beside words: few icons are filled');
 });
 

@@ -10,9 +10,9 @@ import { loadConfig } from '../server/config.js';
 import { clock, dayNames, dayOn, inDayOrder, lineData, lineFacts, linePage, lineView, todayDay, wholeTrips, KEPT_PAGES } from '../server/pages/bus-lines.js';
 import { busesNear, nearStop, stationPlaces, stationPoints, NEAR_METRES } from '../server/pages/bus-near.js';
 import { drawn } from './support/station-pages.js';
-import { mergeStrings, stringGetter } from '../server/pages/i18n.js';
+import { stringGetter } from '../server/pages/i18n.js';
 import { createPages, renderPages } from '../server/pages/index.js';
-import { loadTools, stringTables } from '../server/pages/registry.js';
+import { STRINGS } from '../server/pages/registry.js';
 import { stationRouter } from '../server/pages/stations.js';
 
 import { distanceMeters } from '../public/js/core/geo.js';
@@ -26,9 +26,6 @@ import { listen } from './support/listen.js';
 
 const browserData = name => JSON.parse(readFileSync(new URL(`./browser/data/${name}`, import.meta.url), 'utf8'));
 const [rail, trains, lines, stops, schedules] = ['rail.json', 'trains.json', 'bus-lines.json', 'bus-stops.json', 'bus-schedules.json'].map(browserData);
-const tools = loadTools();
-// Every string, the line pages' own (line.*) and the tools' names among them
-const STRINGS = mergeStrings(...stringTables(tools));
 const s = lang => stringGetter(STRINGS[lang], lang);
 // A Wednesday
 const WEEKDAY = { day: 3, holiday: false };
@@ -298,29 +295,29 @@ test('a line\'s own days: a button each, today\'s pressed; its buses, its hours 
 
 // The pages' markup is checked with every page's in accessibility.test.js
 test('a line\'s page as a page of the site: its title and description by mode, and its breadcrumb for search engines', () => {
-    const { renderPage } = renderPages(tools, loadConfig({ SITE_URL: 'https://wayhop.example' }));
-    const page = linePage(data, line('040'), { tools, origin: 'https://wayhop.example' });
+    const { renderPage } = renderPages(loadConfig({ SITE_URL: 'https://wayhop.example' }));
+    const page = linePage(data, line('040'), { origin: 'https://wayhop.example' });
     const html = renderPage(page, 'el');
     assert.match(html, /<title>Λεωφορείο 040 ΠΕΙΡΑΙΑΣ - ΣΥΝΤΑΓΜΑ: δρομολόγια, ώρες και στάσεις - Wayhop<\/title>/);
     assert.match(html, /<meta name="description" content="Πότε περνά το 040: το πρώτο και το τελευταίο, κάθε πόσο, οι στάσεις του προς ΣΥΝΤΑΓΜΑ και προς ΠΕΙΡΑΙΑΣ, και το επόμενο σε πραγματικό χρόνο.">/);
     assert.match(html, /"@type":"BreadcrumbList","itemListElement":\[\{"@type":"ListItem","position":1,"name":"Λεωφορεία","item":"https:\/\/wayhop.example\/el\/buses"\},\{"@type":"ListItem","position":2,"name":"040","item":"https:\/\/wayhop.example\/el\/buses\/040"\}\]/);
     assert.match(html, /<h1 class="line-heading" tabindex="-1"><span class="bus-plate pill-l"><span class="sr-only">Γραμμή <\/span>040<\/span>/);
     assert.match(html, /<script type="module" src="\/tools\/buses\/line.js\?v=/);
-    const trolley = linePage({ ...data, schedules: new Map([['040', { ...data.schedules.get('040'), mode: 'trolley' }]]) }, line('040'), { tools });
+    const trolley = linePage({ ...data, schedules: new Map([['040', { ...data.schedules.get('040'), mode: 'trolley' }]]) }, line('040'));
     assert.match(renderPage(trolley, 'en'), /<title>Trolley 040 PEIRAIAS - SINTAGMA: timetable, stops and live times - Wayhop<\/title>/);
     // No public address, no structured data
-    assert.equal(linePage(data, line('040'), { tools }).structuredData('en', s('en')), null);
+    assert.equal(linePage(data, line('040')).structuredData('en', s('en')), null);
 });
 
 test('the sitemap\'s dates don\'t count the day\'s kind, nor the day the times were fetched', () => {
-    const { renderPage, fingerprintPage } = renderPages(tools, loadConfig({}));
+    const { renderPage, fingerprintPage } = renderPages(loadConfig({}));
     const main = html => html.match(/<main[\s\S]*<\/main>/)[0];
     const sunday = { ...data, today: { day: 0, holiday: true }, schedules: new Map([...data.schedules].map(([k, v]) => [k, { ...v, at: '2026-10-27' }])) };
     for (const lang of /** @type {const} */ (['en', 'el'])) {
-        const [weekday, holiday] = [data, sunday].map(d => linePage(d, line('040'), { tools }));
+        const [weekday, holiday] = [data, sunday].map(d => linePage(d, line('040')));
         assert.notEqual(main(renderPage(weekday, lang)), main(renderPage(holiday, lang)));
         assert.equal(fingerprintPage(weekday, lang), fingerprintPage(holiday, lang));
-        assert.notEqual(fingerprintPage(weekday, lang), fingerprintPage(linePage(data, line('Χ95'), { tools }), lang));
+        assert.notEqual(fingerprintPage(weekday, lang), fingerprintPage(linePage(data, line('Χ95')), lang));
     }
 });
 
@@ -395,7 +392,7 @@ let get;
 let pages;
 before(async () => {
     const app = express();
-    pages = createPages(tools, {
+    pages = createPages({
         railFile: file('rail.json'), trainsFile: file('trains.json'),
         busFiles: { linesFile: file('bus-lines.json'), stopsFile: file('bus-stops.json'), schedulesFile: file('bus-schedules.json') },
         config: loadConfig({ SITE_URL: 'https://wayhop.example' }),

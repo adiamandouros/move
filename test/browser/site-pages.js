@@ -1,10 +1,10 @@
 // The pages every-page specs visit (pages.spec.js, text-size.spec.js): each
 // page in the registry, plus the states of a page that draw something else.
 // New pages in the registry are picked up by themselves.
-import { loadTools, sitePages } from '../../server/pages/registry.js';
+import { sitePages } from '../../server/pages/registry.js';
 
 export const PAGES = [
-    ...sitePages(loadTools()).map(p => p.path),
+    ...sitePages().map(p => p.path),
     '/subway?from=kifisia&to=airport',
     '/buses?stop=10341',
     // A bus line's page, both ways (decision 86)

@@ -1,9 +1,5 @@
-import { readFileSync } from 'fs';
-
 /** @typedef {import('../../types/data.js').Rail} Rail */
 /** @typedef {import('../../types/pages.js').Lang} Lang */
-import { dirname, join } from 'path';
-import { fileURLToPath } from 'url';
 import express from 'express';
 import { favouriteButton } from '../../public/js/core/favourites.js';
 import { format, formatDate, heardAfter, localName, walkingUrl } from '../../public/js/core/html.js';
@@ -11,7 +7,7 @@ import { linePill, pillList, stationSign } from '../../public/js/core/lines.js';
 import { centralPlatformBadge, clockTime, diagramLegend, diagramSymbols, exitDiagram, lineEnd, liftCaution, STATION_PAGES, stopNote } from '../../public/js/core/metro.js';
 import { athensDate, suburbanId, withSuburban, withTram } from '../../tools/subway/client/network.js';
 import { sendFresh } from '../http.js';
-import { LANGS, localPath, mergeStrings, stringGetter } from './i18n.js';
+import { LANGS, localPath, stringGetter } from './i18n.js';
 import { railReader } from './rail-file.js';
 import { stationChanges, stationWalks } from './station-changes.js';
 import { view } from './templates.js';
@@ -27,8 +23,6 @@ import { busesHere, stationPoints } from './bus-near.js';
 //   /tram/stops[/id]        rail.json's tram, by its timetable's typical week; every stop step-free (decision 101)
 //   /suburban/stations[/id] trains.json, by date, for the days it holds; access not known yet
 
-// The station pages' own strings; they use the subway page's too
-export const STATION_STRINGS = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'views', 'stations.json'), 'utf8'));
 // Before the first data build there's no rail.json: the pages can't be drawn
 // yet, which isn't the same as there being no such page (errors.js: 503)
 const NOT_BUILT_YET = Object.assign(new Error('rail.json is not built yet'), { status: 503, retryAfter: 300 });
@@ -412,18 +406,8 @@ function networkIndexView(network, data, lang, s) {
 // (tools/info/strings.json's info.<section>), so the link reads as the
 // heading it opens: /info#hours for the closing times, /info#airport at the
 // Airport. → [{ href, name, rest }] for server/views/stations/station.hbs
-const INFO_SECTIONS = /** @type {const} */ (['hours', 'airport']);
-/** @param {(typeof INFO_SECTIONS)[number][]} sections @param {(key: string) => string} s */
+/** @param {('hours' | 'airport')[]} sections @param {(key: string) => string} s */
 const infoLinks = (sections, s) => sections.map(section => ({ href: `/info#${section}`, name: s(`info.${section}`), rest: s(`stations.info-${section}`) }));
-
-// Every station page's strings: its own, the Subway tool's, and the names of
-// the Info sections it links to
-/** @param {import('../../types/pages.js').Tool[]} tools */
-function stationStrings(tools) {
-    const info = tools.find(t => t.id === 'info')?.strings ?? {};
-    const names = Object.fromEntries(Object.entries(info).map(([lang, table]) => [lang, Object.fromEntries(INFO_SECTIONS.map(id => [`info.${id}`, table[`info.${id}`]]))]));
-    return mergeStrings(STATION_STRINGS, tools.find(t => t.id === 'subway')?.strings ?? {}, names);
-}
 
 // The other networks' indexes, for the foot of a network's index
 /** @param {Network} network @param {(key: string) => string} s */
@@ -465,12 +449,12 @@ export const breadcrumbData = (crumbs, lang, origin) => origin
 // address (SITE_URL), for the structured data; today: Athens' date (the tests')
 /**
  * @param {Network} network @param {Data} data @param {string | null} id
- * @param {{ tools: import('../../types/pages.js').Tool[], origin?: string, today?: string }} options
+ * @param {{ origin?: string, today?: string }} options
  * @returns {import('../../types/pages.js').Page}
  */
-export function networkPage(network, data, id, { tools, origin = '', today }) {
+export function networkPage(network, data, id, { origin = '', today }) {
     const { prefix, type, of } = NETWORKS[network];
-    const common = { active: 'subway', ad: 'station', readyBuses: true, strings: stationStrings(tools) };
+    const common = { active: 'subway', ad: 'station', readyBuses: true };
     if (!id) {
         return {
             ...common, path: STATION_PAGES[network], title: `stations.${prefix}page-title`, description: `stations.${prefix}index-description`,
@@ -588,10 +572,9 @@ export function stationRouter({ base, read, ids, page, renderPage, opened = () =
 // has trains (before: 503)
 /**
  * @param {{ railFile: string, trainsFile?: string, busStopsFile?: string, renderPage: (page: import('../../types/pages.js').Page, lang: Lang) => string,
- *   tools: import('../../types/pages.js').Tool[], origin?: string,
- *   opened?: (req: import('express').Request, lang: Lang) => void }} options
+ *   origin?: string, opened?: (req: import('express').Request, lang: Lang) => void }} options
  */
-export function createStationPages({ railFile, trainsFile, busStopsFile, renderPage, tools, origin = '', opened }) {
+export function createStationPages({ railFile, trainsFile, busStopsFile, renderPage, origin = '', opened }) {
     const rail = railReader(railFile);
     /** @type {() => { key: string | null, rail: Data['trains'] }} */
     const trains = trainsFile ? railReader(trainsFile) : () => ({ key: null, rail: null });
@@ -605,7 +588,7 @@ export function createStationPages({ railFile, trainsFile, busStopsFile, renderP
             return { key: r.key && `${r.key} ${t.key} ${b.key}`, data: data && (network !== 'suburban' || (data.trains && suburbanNetwork(data.trains))) ? data : null };
         },
         ids: data => Object.keys(NETWORKS[network].of(data)?.stations ?? {}),
-        page: (data, id) => networkPage(network, data, id, { tools, origin }),
+        page: (data, id) => networkPage(network, data, id, { origin }),
         renderPage,
         opened,
     }));

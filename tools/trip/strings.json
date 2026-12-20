@@ -1,5 +1,10 @@
 {
   "en": {
+    "tool.trip.title": "Plan a trip",
+    "tool.trip.short": "Trip",
+    "tool.trip.description": "From one address to another: walks, the metro, the tram and buses, door to door",
+    "tool.trip.page-title": "Athens trip planner: metro, tram and bus",
+    "tool.trip.page-description": "From one address to another across Athens: walks, the metro, the tram and buses, door to door.",
     "trip.from": "From",
     "trip.to": "To",
     "trip.placeholder": "An address, a place or a station",
@@ -134,6 +139,11 @@
     "trip.send-times": "Send my metro and tram times"
   },
   "el": {
+    "tool.trip.title": "Σχεδιασμός διαδρομής",
+    "tool.trip.short": "Διαδρομή",
+    "tool.trip.description": "Από διεύθυνση σε διεύθυνση: περπάτημα, μετρό, τραμ και λεωφορεία, από πόρτα σε πόρτα",
+    "tool.trip.page-title": "Σχεδιασμός διαδρομής στην Αθήνα: μετρό, τραμ, λεωφορείο",
+    "tool.trip.page-description": "Από διεύθυνση σε διεύθυνση στην Αθήνα: περπάτημα, μετρό, τραμ και λεωφορεία, από πόρτα σε πόρτα.",
     "trip.from": "Από",
     "trip.to": "Προς",
     "trip.placeholder": "Διεύθυνση, μέρος ή σταθμός",

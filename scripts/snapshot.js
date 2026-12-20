@@ -10,7 +10,7 @@ import { spawn } from 'child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { loadTools, sitePages } from '../server/pages/registry.js';
+import { sitePages } from '../server/pages/registry.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = process.argv[2];
@@ -32,7 +32,7 @@ try {
     }
 
     const rail = JSON.parse(readFileSync(join(ROOT, 'test', 'browser', 'data', 'rail.json'), 'utf8'));
-    const english = [...sitePages(loadTools()).flatMap(p => p.path ? [p.path] : []), '/subway/stations',
+    const english = [...sitePages().flatMap(p => p.path ? [p.path] : []), '/subway/stations',
         ...Object.keys(rail.stations).map(id => `/subway/stations/${id}`),
         '/tram/stops', ...Object.keys(rail.tram?.stations ?? {}).map(id => `/tram/stops/${id}`),
         '/suburban/stations', '/suburban/stations/piraeus', '/nope'];
